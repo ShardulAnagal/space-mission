@@ -12,6 +12,9 @@ export interface RunReport {
   timeMs: number;
   /** True if a dev tool changed the gravity, so the result must not be saved. */
   gravityOverridden: boolean;
+  /** Combat levels: destroyed enemy ids, and hits taken (shield or hull). */
+  destroyedEnemyIds: string[];
+  hitsTaken: number;
 }
 
 export interface FlightLaunch {

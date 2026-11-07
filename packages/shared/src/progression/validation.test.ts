@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { enemyIdsOf } from '../combat.js';
 import { getLevel } from '../levels/registry.js';
 import { validateCompletedRun, validateGuestRecord } from './validation.js';
 
@@ -59,5 +60,94 @@ describe('validateGuestRecord', () => {
       ok: false,
       code: 'INVALID_RECORD',
     });
+  });
+});
+
+describe('validateCompletedRun: combat', () => {
+  const hrLevel = getLevel('hr8799-e');
+  const keplerLevel = getLevel('kepler90-b');
+  if (!hrLevel || !keplerLevel) throw new Error('missing levels');
+  const hrRun = {
+    levelId: 'hr8799-e',
+    timeMs: 30_000,
+    collectedCoinIds: hrLevel.coins.map((c) => c.id),
+    destroyedEnemyIds: ['w1-1', 'w2-3'],
+    hitsTaken: 1,
+  };
+  const combatCode = (changes: Partial<typeof hrRun>) => {
+    const result = validateCompletedRun({ ...hrRun, ...changes });
+    return result.ok ? 'OK' : result.code;
+  };
+
+  it('accepts valid enemy ids and adds their points', () => {
+    const result = validateCompletedRun(hrRun);
+    // 30 s against a 36 s par: 6 s × 50 time bonus.
+    expect(result.ok && result.score).toBe(16 * 100 + 6 * 50 + 2 * 100);
+    expect(result.ok && result.stars).toBe(3);
+  });
+
+  it('rejects unknown, duplicate and too many enemy ids', () => {
+    expect(combatCode({ destroyedEnemyIds: ['w9-1'] })).toBe('INVALID_ENEMY_ID');
+    expect(combatCode({ destroyedEnemyIds: ['w1-1', 'w1-1'] })).toBe('DUPLICATE_ENEMY_ID');
+    expect(combatCode({ destroyedEnemyIds: Array.from({ length: 20 }, (_, i) => `x${i}`) })).toBe(
+      'TOO_MANY_ENEMIES',
+    );
+  });
+
+  it('rejects bad hit counts', () => {
+    expect(combatCode({ hitsTaken: -1 })).toBe('INVALID_HITS');
+    expect(combatCode({ hitsTaken: 1.5 })).toBe('INVALID_HITS');
+    expect(combatCode({ hitsTaken: 10_000 })).toBe('INVALID_HITS');
+  });
+
+  it('needs at most 1 hit for 3 stars on combat levels', () => {
+    const two = validateCompletedRun({ ...hrRun, hitsTaken: 2 });
+    expect(two.ok && two.stars).toBe(2);
+  });
+
+  it('requires the boss on Kepler-90 b, and the recalculated minimum time', () => {
+    const all = enemyIdsOf(keplerLevel);
+    const base = {
+      levelId: 'kepler90-b',
+      timeMs: 60_000,
+      collectedCoinIds: [],
+      destroyedEnemyIds: all.filter((id) => id !== 'boss'),
+      hitsTaken: 0,
+    };
+    expect(validateCompletedRun(base)).toEqual({ ok: false, code: 'BOSS_NOT_DEFEATED' });
+    expect(validateCompletedRun({ ...base, destroyedEnemyIds: all }).ok).toBe(true);
+    const tooFast = {
+      ...base,
+      destroyedEnemyIds: all,
+      timeMs: keplerLevel.minPlausibleTimeSeconds * 1000 - 1,
+    };
+    expect(validateCompletedRun(tooFast)).toEqual({ ok: false, code: 'TIME_TOO_FAST' });
+  });
+
+  it('allows no enemies or hits on non-combat levels', () => {
+    const solar = { levelId: 'sol-earth', timeMs: 25_000, collectedCoinIds: [] };
+    expect(validateCompletedRun({ ...solar, destroyedEnemyIds: ['w1-1'] })).toEqual({
+      ok: false,
+      code: 'INVALID_ENEMY_ID',
+    });
+    expect(validateCompletedRun({ ...solar, hitsTaken: 1 })).toEqual({
+      ok: false,
+      code: 'INVALID_HITS',
+    });
+    expect(validateCompletedRun(solar).ok).toBe(true);
+  });
+
+  it('caps guest scores at the coins, time and every enemy', () => {
+    const record = {
+      bestStars: 3,
+      bestTimeMs: 30_000,
+      bestCoins: 16,
+      bestScore: 999_999,
+      completions: 1,
+    } as const;
+    const result = validateGuestRecord('hr8799-e', record);
+    expect(result.ok && result.record.bestScore).toBe(16 * 100 + 6 * 50 + 12 * 100);
+    const tooFast = validateGuestRecord('kepler90-b', { ...record, bestTimeMs: 10_000 });
+    expect(tooFast).toEqual({ ok: false, code: 'TIME_TOO_FAST' });
   });
 });

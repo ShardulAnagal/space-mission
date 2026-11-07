@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { dust, wind } from './builders.js';
+import { dust, flare, geyser, wind } from './builders.js';
 import {
   dustDensityAt,
   fastestPossibleSeconds,
+  flarePhase,
+  geyserHeightAt,
+  geyserPhase,
+  inGeyser,
+  isShadowed,
   gustFactor,
   rampWeight,
   stepDrift,
@@ -118,5 +123,55 @@ describe('fastestPossibleSeconds', () => {
       1800 / 560 + 1000 / 660,
       2,
     );
+  });
+});
+
+describe('geysers', () => {
+  const g = geyser('g', 2000, 400, { period: 5, warn: 1.4, erupt: 1.6 });
+  it('cycles idle → warning → eruption', () => {
+    expect(geyserPhase(g, 0).state).toBe('idle');
+    expect(geyserPhase(g, 2.5).state).toBe('warning');
+    expect(geyserPhase(g, 3.5).state).toBe('active');
+    expect(geyserPhase(g, 5.1).state).toBe('idle');
+  });
+
+  it('always warns before erupting', () => {
+    for (let t = 0; t < 20; t += 0.05) {
+      if (geyserPhase(g, t).state === 'active')
+        expect(geyserPhase(g, t - 1.3).state).not.toBe('idle');
+    }
+  });
+
+  it('rises, holds and sinks; only hurts inside the column', () => {
+    expect(geyserHeightAt(g, 3.4 + 0.25)).toBeCloseTo(400);
+    expect(geyserHeightAt(g, 2)).toBe(0);
+    expect(inGeyser(g, 4, 2000, 700, 14)).toBe(true);
+    expect(inGeyser(g, 4, 2000, 200, 14)).toBe(false);
+    expect(inGeyser(g, 4, 2200, 700, 14)).toBe(false);
+    expect(inGeyser(g, 1, 2000, 700, 14)).toBe(false);
+  });
+
+  it('can be offset', () => {
+    const later = geyser('g', 2000, 400, { period: 5, offset: 2 });
+    expect(geyserPhase(later, 3.5).state).toBe('idle');
+  });
+});
+
+describe('flares', () => {
+  const f = flare('f', 1000, 3000, { period: 9, warn: 3, duration: 1.2 });
+  it('warns for 3 s, then burns for 1.2 s', () => {
+    expect(flarePhase(f, 1).state).toBe('idle');
+    const warning = flarePhase(f, 5);
+    expect(warning.state).toBe('warning');
+    expect(warning.remaining).toBeCloseTo(2.8);
+    expect(flarePhase(f, 8.5).state).toBe('active');
+  });
+
+  it('is blocked by an obstacle directly above the ship', () => {
+    const rocks = [{ x: 2000, y: 300, radius: 80 }];
+    expect(isShadowed(2000, 600, rocks)).toBe(true);
+    expect(isShadowed(2060, 600, rocks)).toBe(true);
+    expect(isShadowed(2070, 600, rocks)).toBe(false); // beyond 0.8 × radius
+    expect(isShadowed(2000, 200, rocks)).toBe(false); // above the rock
   });
 });

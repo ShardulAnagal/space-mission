@@ -1,7 +1,7 @@
 # Space Mission: Fact sources
 
-Every Solar System fact card, every gravity value and every star-system distance shown in the game
-was checked against NASA sources on **2026-11-07** (Phase 4). The text lives in
+Every fact card for the 12 MVP stages, every gravity value and every star-system distance shown in the game
+was checked against NASA sources on **2026-11-07** (Solar System in Phase 4, the four exoplanet planets in Phase 5). The text lives in
 [`packages/shared/src/catalogue.ts`](../packages/shared/src/catalogue.ts).
 
 Wording was kept close to NASA's. Numbers are rounded the way NASA rounds them ("about", "more than").
@@ -18,6 +18,32 @@ Wording was kept close to NASA's. Numbers are rounded the way NASA rounds them (
 | Saturn  | Rings made of billions of small chunks of ice and rock; only planet with an average density less than water ("could float in a bathtub if such a colossal thing existed"); a day lasts 10.7 hours          | <https://science.nasa.gov/saturn/facts/>          |
 | Uranus  | Equator nearly at a right angle to its orbit, tilt 97.77°; first planet found with the aid of a telescope, by William Herschel in 1781; a year is about 84 Earth years                                     | <https://science.nasa.gov/uranus/facts/>          |
 | Neptune | Windiest world in the solar system, winds of more than 1,200 mph (2,000 km/h); first planet located through mathematical predictions (found by Galle in 1846); a year is about 165 Earth years             | <https://science.nasa.gov/neptune/neptune-facts/> |
+
+## Fact cards (exoplanets, Phase 5)
+
+Only claims a NASA page states were used. Claims I could not confirm on a NASA page were left out:
+HR 8799's age, the "first directly imaged multi-planet system" claim, a possible atmosphere and
+temperature for 55 Cancri e, and the machine-learning discovery of Kepler-90i.
+
+| Planet       | Facts used                                                                                                                                                                                                           | Source                                                                                                      |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| HR 8799 e    | Gas giant, "Its mass is 10 Jupiters"; "takes 57 years to complete one orbit of its star, and is 16.4 AU from its star"; discovered 2010 by direct imaging                                                            | <https://science.nasa.gov/exoplanet-catalog/hr-8799-e/>                                                     |
+| 55 Cancri e  | 7.99 Earth masses, 1.875 Earth radii (super-Earth); orbit 0.7 days; "covered in a global ocean of lava"                                                                                                              | <https://science.nasa.gov/exoplanet-catalog/55-cancri-e/>                                                   |
+| TRAPPIST-1 b | 1.374 Earth masses, one orbit in 1.5 days around a red dwarf; "All seven planets … could easily fit inside the orbit of Mercury"; Webb "revealed its dayside temperature and found little evidence of an atmosphere" | <https://science.nasa.gov/exoplanet-catalog/trappist-1-b/>, <https://science.nasa.gov/exoplanets/trappist1> |
+| Kepler-90 b  | Eight confirmed planets; small ones close in, larger ones farther out; b: 1.31 Earth radii, orbit 7.01 days                                                                                                          | NASA Exoplanet Archive, <https://exoplanetarchive.ipac.caltech.edu/overview/Kepler-90>                      |
+
+### Corrections made in Phase 5
+
+- HR 8799 e: dropped "first multi-planet system ever photographed" (not on the NASA page).
+- 55 Cancri e: "a year under 18 hours" → **0.7 days**; "may be covered in molten lava" → NASA's
+  "covered in a global ocean of lava".
+- TRAPPIST-1 b: "all seven orbit closer than Mercury does" → NASA's wording, "could easily fit
+  inside the orbit of Mercury".
+- Kepler-90 b: dropped "tying our Solar System" (comparison not made on the source page); the card
+  now describes the small-inside, large-outside layout.
+- System descriptions: HR 8799 is "a bright star circled by four giant planets"; 55 Cancri is "an
+  orange star with a lava world and a distant red-dwarf companion" (companion 55 Cnc B is listed
+  in the NASA Exoplanet Archive, <https://exoplanetarchive.ipac.caltech.edu/overview/55%20Cnc>).
 
 ## Gravity
 
@@ -50,7 +76,8 @@ effect of rotation). The game now follows NASA's fact sheet.
 | Kepler-90 b  | radius 1.31 Earth radii, **no mass published**                                          | 1.3, marked `gameplay` | <https://exoplanetarchive.ipac.caltech.edu/overview/Kepler-90> |
 
 HR 8799 e and Kepler-90 b keep chosen gameplay values (`gravitySource: 'gameplay'` in the catalogue).
-A real value is either unknown or would make the level unplayable.
+A real value is either unknown or would make the level unplayable. **These two numbers are gameplay
+values, not measurements**, and the level intro screen labels them "(gameplay value)".
 
 ## Distances (galaxy map)
 
@@ -74,6 +101,3 @@ The Kepler-90 b fact card said "about 2,500 light-years"; it now says "about 2,8
   Neptune in some places).
 - Gravity: Jupiter 2.53 → 2.36, Saturn 1.07 → 0.92, Neptune 1.14 → 1.12, 55 Cancri e 2.2 → 2.27.
 - Distances: HR 8799 133 → 135 ly, TRAPPIST-1 41 → 40 ly, Kepler-90 2,500 → 2,770 ly.
-
-Exoplanet fact cards other than the Kepler-90 distance are re-checked when their levels get
-content in Phase 5.

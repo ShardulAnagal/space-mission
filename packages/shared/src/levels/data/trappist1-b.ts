@@ -1,144 +1,63 @@
-import { coins, patrol, rock } from '../builders.js';
+import { asKind, coins, flare, powerUp, rock, wave } from '../builders.js';
 import { DEFAULT_LEVEL_START, type LevelDefinition } from '../levelTypes.js';
 
 /**
- * TRAPPIST-1 b (1.1 g): star flares. Fast rocks sweep sideways along fixed lanes; the gaps
- * between lanes are always safe, and the riskier coins sit on the lanes. Then a rock gate, a
- * square loop, a second flare field, a static field and three fast vertical sweepers.
+ * TRAPPIST-1 b (1.1 g): star flares. In two flare zones the dim red star flares on a cycle:
+ * the screen tints, the HUD counts down, then the flare burns anything not in the shadow of a
+ * metal rock (shadows are drawn below them) unless the shield takes it. Swarms of drones weave
+ * through in formation. Other TRAPPIST-1 planets hang close by in the sky.
  */
 export const trappist1b: LevelDefinition = {
   id: 'trappist1-b',
-  width: 7800,
+  width: 8200,
   start: DEFAULT_LEVEL_START,
-  finish: { x: 7550, width: 60 },
+  finish: { x: 7950, width: 60 },
   coins: coins([
     [500, 650],
-    [800, 500],
-    [1100, 325],
-    [1300, 575],
-    [1500, 325],
-    [1650, 575],
-    [2200, 480],
-    [2950, 425],
-    [3400, 700],
-    [3800, 450],
-    [4100, 450],
-    [4400, 450],
-    [5000, 450],
-    [5300, 330],
-    [5600, 540],
-    [5900, 380],
-    [6575, 420],
-    [6925, 420],
-    [7350, 500],
+    [900, 500],
+    [1300, 400],
+    [1650, 650],
+    [2000, 550],
+    [2400, 450],
+    [2800, 600],
+    [3150, 450],
+    [3500, 520],
+    [4000, 400],
+    [4200, 350],
+    [4800, 560],
+    [5200, 450],
+    [5600, 520],
+    [6400, 600],
+    [7300, 550],
+    [7650, 400],
   ]),
   asteroids: [
-    // Flare lanes (safe gaps at y ≈ 325 and y ≈ 575).
-    patrol(
-      'f1',
-      45,
-      [
-        [900, 200],
-        [1700, 200],
-      ],
-      320,
-      { spin: 40 },
+    rock('r1', 1300, 600, 50, 15),
+    // Shelters (metal, so they can't be shot away).
+    ...asKind(
+      'metal',
+      rock('s1', 2000, 280, 85, 4),
+      rock('s2', 2800, 320, 90, -4),
+      rock('s3', 3500, 260, 80, 5),
+      rock('s4', 4800, 300, 85, -5),
+      rock('s5', 5600, 260, 90, 4),
+      rock('s6', 6400, 320, 85, -4),
     ),
-    patrol(
-      'f2',
-      45,
-      [
-        [1700, 450],
-        [900, 450],
-      ],
-      300,
-      { spin: -40 },
-    ),
-    patrol(
-      'f3',
-      45,
-      [
-        [900, 700],
-        [1700, 700],
-      ],
-      280,
-      { spin: 40 },
-    ),
-    rock('g1', 2200, 250, 100, 6),
-    rock('g2', 2200, 700, 90, -6),
-    patrol(
-      'sq',
-      50,
-      [
-        [2700, 200],
-        [3200, 200],
-        [3200, 650],
-        [2700, 650],
-      ],
-      300,
-      {
-        spin: 45,
-        mode: 'loop',
-      },
-    ),
-    // Second flare field (safe lane at y ≈ 450).
-    patrol(
-      'f4',
-      50,
-      [
-        [3600, 300],
-        [4600, 300],
-      ],
-      360,
-      { spin: -45 },
-    ),
-    patrol(
-      'f5',
-      50,
-      [
-        [4600, 600],
-        [3600, 600],
-      ],
-      360,
-      { spin: 45 },
-    ),
-    // Static field.
-    rock('s1', 5000, 200, 90, 8),
-    rock('s2', 5300, 600, 100, -8),
-    rock('s3', 5600, 280, 90, 10),
-    rock('s4', 5900, 650, 90, -10),
-    // Vertical sweepers.
-    patrol(
-      'v1',
-      50,
-      [
-        [6400, 120],
-        [6400, 720],
-      ],
-      360,
-      { spin: 50 },
-    ),
-    patrol(
-      'v2',
-      50,
-      [
-        [6750, 720],
-        [6750, 120],
-      ],
-      360,
-      { spin: -50 },
-    ),
-    patrol(
-      'v3',
-      45,
-      [
-        [7100, 120],
-        [7100, 720],
-      ],
-      400,
-      { spin: 55 },
-    ),
+    rock('r2', 4200, 550, 60, -12),
+    rock('r3', 7300, 350, 55, 14),
   ],
-  parTimeSeconds: 36,
-  minPlausibleTimeSeconds: 13.0,
+  hazards: [
+    flare('f1', 1800, 3700, { period: 9, warn: 3, duration: 1.2 }),
+    flare('f2', 4600, 7000, { period: 8, warn: 2.5, duration: 1.5, offset: 4 }),
+  ],
+  enemyWaves: [
+    wave('a1', 2500, 'swarm', 6, 450, { formation: 'v' }),
+    wave('b1', 3400, 'scout', 3, 600, { path: 'sine', formation: 'line' }),
+    wave('a2', 4300, 'swarm', 8, 350, { formation: 'line', drop: 'shield' }),
+    wave('a3', 5800, 'swarm', 8, 500, { formation: 'column' }),
+    wave('b2', 6600, 'scout', 4, 300, { path: 'swoop', formation: 'v', drop: 'repair' }),
+  ],
+  powerUps: [powerUp('p1', 'shield', 3800, 400), powerUp('p2', 'rapid', 5000, 300)],
+  parTimeSeconds: 38,
+  minPlausibleTimeSeconds: 12.4,
 };

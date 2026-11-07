@@ -19,6 +19,7 @@ import {
 } from '@space-mission/shared';
 import { BACKDROPS } from '../../art/backdrops';
 import { audio } from '../../audio/audioManager';
+import { gameSettings } from '../../settings/gameSettings';
 import { hexToColour, shadeColour } from '../colours';
 import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
 import type { DebugSnapshot } from '../debugHook';
@@ -36,6 +37,7 @@ import { SCENES } from '../sceneKeys';
 import {
   ANIMS,
   ATLAS,
+  COMBAT_FRAMES,
   COIN_FRAME,
   ensureCanvasTexture,
   ensureTextures,
@@ -45,6 +47,10 @@ import {
   SHIP_SIZE,
 } from '../textures';
 import { tuning } from '../tuning';
+import { CombatSystem, isCombatLevel, type TutorialEvent } from '../combat/CombatSystem';
+import type { HitResult } from '../combat/logic/defense';
+import { COMBAT_TUNING } from '../combat/combatTuning';
+import type { WaveEnemyType } from '@space-mission/shared';
 import { BackdropLayers } from './backdrop';
 import { HazardLayer } from './hazardLayer';
 
@@ -57,6 +63,8 @@ interface Asteroid {
 }
 
 interface Controls {
+  fireX: Phaser.Input.Keyboard.Key;
+  fireJ: Phaser.Input.Keyboard.Key;
   up: Phaser.Input.Keyboard.Key;
   w: Phaser.Input.Keyboard.Key;
   space: Phaser.Input.Keyboard.Key;
@@ -86,9 +94,12 @@ const WARNING_DISTANCE = 1100;
 /** "Wind ahead →" style heads-up for the next hazard within WARNING_DISTANCE, else null. */
 function hazardWarning(hazards: readonly Hazard[] | undefined, x: number): string | null {
   for (const zone of hazards ?? []) {
-    const ahead = zone.fromX - x;
+    const start = zone.type === 'geyser' ? zone.x - zone.width / 2 : zone.fromX;
+    const ahead = start - x;
     if (ahead <= 0 || ahead > WARNING_DISTANCE) continue;
     if (zone.type === 'dust') return 'Dust storm ahead';
+    if (zone.type === 'geyser') return 'Lava geysers ahead';
+    if (zone.type === 'flare') return 'Flare zone ahead: find shadows';
     const arrow = zone.force.x < 0 ? '←' : '→';
     return zone.gust && zone.gust.minFactor < 0.5
       ? `Gusty wind ahead ${arrow}`
@@ -157,6 +168,12 @@ export class FlightScene extends Phaser.Scene {
   private coinTracker!: CoinTracker;
   private tutorial!: TutorialProgress;
   private coinThisFrame = false;
+  /** Combat levels only (never the Solar System). */
+  private combat: CombatSystem | undefined;
+  private gateBarrier: Phaser.GameObjects.Image | undefined;
+  /** During the boss fight the camera stays on the final screen. */
+  private arenaLocked = false;
+  private readonly tutorialEvents = new Set<TutorialEvent>();
 
   constructor() {
     super(SCENES.flight);
@@ -201,6 +218,10 @@ export class FlightScene extends Phaser.Scene {
     this.thrustSounding = false;
     this.coinTracker = new CoinTracker(this.level.coins.map((c) => c.id));
     this.tutorial = new TutorialProgress();
+    this.combat = undefined;
+    this.gateBarrier = undefined;
+    this.arenaLocked = false;
+    this.tutorialEvents.clear();
   }
 
   create(): void {
@@ -238,6 +259,8 @@ export class FlightScene extends Phaser.Scene {
       this.hazardLayer = undefined;
     }
     this.createShip();
+    // The dev test level flies under Earth's rules, so it never has combat.
+    if (isCombatLevel(this.levelPlanet)) this.createCombat();
     this.createControls();
 
     this.deadZoneGuide = this.add.graphics().setScrollFactor(0).setDepth(50).setVisible(false);
@@ -269,6 +292,15 @@ export class FlightScene extends Phaser.Scene {
 
     // Step Arcade Physics ourselves so it uses exactly the same dt as the flight model.
     this.physics.world.update(time, dt * 1000);
+    if (this.combat) {
+      const fire = this.controls.fireX.isDown || this.controls.fireJ.isDown;
+      this.combat.update(
+        dt,
+        this.levelSeconds,
+        flying && fire,
+        flying && this.run.status === 'playing',
+      );
+    }
 
     if (this.run.status === 'playing' && !this.respawning) {
       this.resolveBounds();
@@ -458,7 +490,7 @@ export class FlightScene extends Phaser.Scene {
     this.physics.add.overlap(
       this.ship,
       this.asteroids.map((a) => a.image),
-      () => this.crash(),
+      (_ship, rock) => this.onRockContact(rock as Phaser.GameObjects.GameObject),
     );
     this.physics.add.overlap(this.ship, this.finishZone, () => this.complete());
   }
@@ -469,6 +501,8 @@ export class FlightScene extends Phaser.Scene {
     const K = Phaser.Input.Keyboard.KeyCodes;
     // Held keys are polled each frame (flight).
     this.controls = {
+      fireX: keyboard.addKey(K.X),
+      fireJ: keyboard.addKey(K.J),
       up: keyboard.addKey(K.UP),
       w: keyboard.addKey(K.W),
       space: keyboard.addKey(K.SPACE),
@@ -503,6 +537,15 @@ export class FlightScene extends Phaser.Scene {
         if (planet) onPress(keyName, () => this.selectGravity(planet.id));
       });
       onPress('ZERO', () => this.selectGravity(undefined));
+      if (this.combat) {
+        let god = false;
+        onPress('G', () => {
+          god = !god;
+          this.devGodMode(god);
+        });
+        onPress('H', () => this.combat?.refill());
+        onPress('K', () => this.devSkipToBoss());
+      }
     }
   }
 
@@ -606,11 +649,21 @@ export class FlightScene extends Phaser.Scene {
 
   private updateTutorial(input: FlightInput, dt: number): void {
     const prompt = activePrompt(this.level.tutorialPrompts, this.ship.x, this.tutorial.completed);
+    const events = this.tutorialEvents;
     const done = this.tutorial.update(
       prompt,
-      { thrust: input.thrust, steer: input.horizontal !== 0, coin: this.coinThisFrame },
+      {
+        thrust: input.thrust,
+        steer: input.horizontal !== 0,
+        coin: this.coinThisFrame,
+        fire: events.has('fire'),
+        destroy: events.has('destroy'),
+        overheat: events.has('overheat'),
+        split: events.has('split'),
+      },
       dt,
     );
+    events.clear();
     if (done) {
       this.run.promptDoneUntilMs = this.run.elapsedMs + 1100;
       audio.play('prompt');
@@ -637,8 +690,9 @@ export class FlightScene extends Phaser.Scene {
     this.tiltDeg += (targetTilt - this.tiltDeg) * (1 - Math.exp(-tuning.tiltResponsiveness * dt));
     ship.setAngle(this.tiltDeg);
     ship.setFlipX(this.facing < 0);
-    // Blink while invulnerable after a respawn.
-    const safe = this.levelSeconds < this.invulnerableUntil;
+    // Blink while invulnerable (after a respawn, or after a hit in combat).
+    const safe =
+      this.levelSeconds < this.invulnerableUntil || this.combat?.defense.invulnerable === true;
     ship.setAlpha(safe ? 0.45 + 0.4 * Math.sin(this.levelSeconds * 30) : 1);
 
     const rot = ship.rotation;
@@ -692,6 +746,10 @@ export class FlightScene extends Phaser.Scene {
       sharpness: tuning.cameraSharpness,
       dt,
     });
+    if (this.arenaLocked) {
+      const target = this.level.width - GAME_WIDTH;
+      cam.scrollX += (target - cam.scrollX) * (1 - Math.exp(-4 * dt));
+    }
     cam.scrollY = 0;
 
     if (this.deadZoneGuide.visible) {
@@ -712,6 +770,7 @@ export class FlightScene extends Phaser.Scene {
       activePrompt(this.level.tutorialPrompts, x, this.tutorial.completed)?.text ?? null;
     if (this.run.message && this.run.elapsedMs >= this.run.messageUntilMs) this.run.message = null;
     this.run.dust = dustDensityAt(this.level.hazards, x);
+    this.run.combat = this.combat?.hud() ?? null;
     this.run.warning = hazardWarning(this.level.hazards, x);
     this.run.coinsCollected = this.coinTracker.collected;
     this.run.cameraScrollX = this.cameras.main.scrollX;
@@ -792,7 +851,9 @@ export class FlightScene extends Phaser.Scene {
       duration: 220,
       onComplete: () => flash.destroy(),
     });
-    this.cameras.main.shake(tuning.crashShakeDurationMs, tuning.crashShakeIntensity);
+    if (!gameSettings.get().reducedMotion) {
+      this.cameras.main.shake(tuning.crashShakeDurationMs, tuning.crashShakeIntensity);
+    }
 
     if (this.training) {
       // Training: never a game over. Respawn at the last checkpoint (timer and coins kept).
@@ -816,7 +877,7 @@ export class FlightScene extends Phaser.Scene {
   }
 
   private complete(): void {
-    if (this.run.status !== 'playing' || this.respawning) return;
+    if (this.run.status !== 'playing' || this.respawning || this.combat?.gateLocked) return;
     this.run.status = 'complete';
     this.run.countdown = null;
     this.velocity = { x: 0, y: 0 };
@@ -850,6 +911,8 @@ export class FlightScene extends Phaser.Scene {
       coinsTotal: this.coinTracker.total,
       timeMs: this.run.elapsedMs,
       gravityOverridden: this.run.gravityOverridden,
+      destroyedEnemyIds: [...(this.combat?.destroyedEnemyIds ?? [])],
+      hitsTaken: this.combat?.defense.hitsTaken ?? 0,
     };
     this.launch.onRunFinished(report);
   }
@@ -887,7 +950,131 @@ export class FlightScene extends Phaser.Scene {
     }
   }
 
+  // ── Combat ─────────────────────────────────────────────────────────────────
+
+  private createCombat(): void {
+    this.combat = new CombatSystem(
+      this,
+      this.level,
+      this.ship,
+      this.asteroids.map(({ spawn, image }) => ({ spawn, image })),
+      {
+        onShipHit: (result, from) => this.onShipHit(result, from),
+        onBossStart: () => this.lockArena(),
+        onBossDefeated: () => this.openGate(),
+        onTutorialEvent: (event) => this.tutorialEvents.add(event),
+      },
+    );
+    audio.setMusic('combat');
+    if (this.combat.gateLocked) {
+      const { finish } = this.level;
+      // The gate is sealed until the boss falls: the world ends just before it.
+      this.physics.world.setBounds(0, 0, finish.x - 24, LEVEL_GROUND_Y);
+      this.gateBarrier = this.add
+        .image(finish.x + finish.width / 2, LEVEL_GROUND_Y / 2, ATLAS, COMBAT_FRAMES.barrier)
+        .setDisplaySize(finish.width + 60, LEVEL_GROUND_Y)
+        .setDepth(2.5);
+      this.tweens.add({
+        targets: this.gateBarrier,
+        alpha: 0.6,
+        duration: 400,
+        yoyo: true,
+        repeat: -1,
+      });
+    }
+  }
+
+  /** Ship touched an asteroid: a crash outside combat, damage inside combat. */
+  private onRockContact(rock: Phaser.GameObjects.GameObject): void {
+    if (this.combat) this.combat.shipTouchedRock(rock);
+    else this.crash();
+  }
+
+  private onShipHit(result: HitResult, from: Vec2): void {
+    if (result === 'destroyed') {
+      this.crash();
+      return;
+    }
+    // Knock the ship away from whatever hit it.
+    const dx = this.ship.x - from.x;
+    const dy = this.ship.y - from.y;
+    const length = Math.hypot(dx, dy) || 1;
+    this.velocity = {
+      x: (dx / length) * COMBAT_TUNING.knockbackSpeed,
+      y: (dy / length) * COMBAT_TUNING.knockbackSpeed,
+    };
+    const reduced = gameSettings.get().reducedMotion;
+    if (result === 'hull') {
+      this.cameras.main.flash(140, 255, 60, 60);
+      if (!reduced) this.cameras.main.shake(120, 0.006);
+    } else {
+      this.burstRing(this.ship.x, this.ship.y, 0x4aa8ff);
+    }
+  }
+
+  private burstRing(x: number, y: number, colour: number): void {
+    const ring = this.add.circle(x, y, 24).setStrokeStyle(4, colour).setDepth(21);
+    ring.isFilled = false;
+    this.tweens.add({
+      targets: ring,
+      scale: 3,
+      alpha: 0,
+      duration: 380,
+      onComplete: () => ring.destroy(),
+    });
+  }
+
+  /** Boss fight: the camera holds the final screen and the arena closes behind the ship. */
+  private lockArena(): void {
+    this.arenaLocked = true;
+    const left = this.level.width - GAME_WIDTH;
+    this.physics.world.setBounds(left, 0, this.level.finish.x - 24 - left, LEVEL_GROUND_Y);
+    if (this.ship.x < left + 60) this.ship.body.reset(left + 60, this.ship.y);
+  }
+
+  private openGate(): void {
+    this.arenaLocked = false;
+    this.physics.world.setBounds(0, 0, this.level.width, LEVEL_GROUND_Y);
+    if (this.gateBarrier) {
+      this.tweens.killTweensOf(this.gateBarrier);
+      this.tweens.add({
+        targets: this.gateBarrier,
+        alpha: 0,
+        scaleX: 0,
+        duration: 600,
+        onComplete: () => this.gateBarrier?.destroy(),
+      });
+    }
+    this.tweens.add({ targets: this.gateCurtain, alpha: 1, duration: 200, yoyo: true, repeat: 3 });
+    audio.play('gateUnlock');
+    audio.setMusic('combat');
+    this.showMessage('Warp gate open!', 2200);
+  }
+
   // ── Dev tools ──────────────────────────────────────────────────────────────
+
+  devGodMode(on: boolean): void {
+    if (!import.meta.env.DEV) return; // dev tool: compiled out of production builds
+    this.combat?.setGodMode(on);
+    this.showMessage(on ? 'God mode on' : 'God mode off', 900);
+  }
+
+  devSkipToBoss(): void {
+    if (!import.meta.env.DEV) return; // dev tool: compiled out of production builds
+    const boss = this.level.boss;
+    if (!this.combat || !boss) return;
+    this.combat.skipWavesBefore(boss.x + 400);
+    this.velocity = { x: 0, y: 0 };
+    this.drift = { x: 0, y: 0 };
+    this.ship.body.reset(boss.x - 1000, 450);
+    this.cameras.main.scrollX = Math.max(0, boss.x - 1000 - 400);
+    this.combat.forceBoss();
+  }
+
+  devSpawn(type: WaveEnemyType): void {
+    if (!import.meta.env.DEV) return; // dev tool: compiled out of production builds
+    this.combat?.devSpawn(type);
+  }
 
   private applyDebug(enabled: boolean): void {
     const world = this.physics.world;
@@ -913,6 +1100,19 @@ export class FlightScene extends Phaser.Scene {
       coins: this.coinTracker.collected,
       elapsedMs: this.run.elapsedMs,
       prompt: this.run.prompt,
+      combat: this.combat
+        ? {
+            hull: this.combat.defense.hull,
+            shield: this.combat.defense.shield,
+            hitsTaken: this.combat.defense.hitsTaken,
+            heat: this.combat.weapon.heatFraction,
+            shotsFired: this.combat.shotsFired,
+            rocksDestroyed: this.combat.rocksDestroyed,
+            enemiesDestroyed: this.combat.destroyedEnemyIds.length,
+            gateLocked: this.combat.gateLocked,
+            ...this.combat.stats(),
+          }
+        : null,
       cameraScrollX: this.cameras.main.scrollX,
     });
     const teleport = (x: number, y: number) => {
@@ -925,7 +1125,17 @@ export class FlightScene extends Phaser.Scene {
       finish: { ...this.level.finish },
       minPlausibleTimeSeconds: this.level.minPlausibleTimeSeconds,
     });
-    const hook = { ready: true, snapshot, layout, teleport };
+    const hook = {
+      ready: true,
+      snapshot,
+      layout,
+      teleport,
+      godMode: (on: boolean) => this.devGodMode(on),
+      refill: () => this.combat?.refill(),
+      skipToBoss: () => this.devSkipToBoss(),
+      spawn: (type: WaveEnemyType) => this.devSpawn(type),
+      damageBoss: (amount: number) => this.combat?.devDamageBoss(amount),
+    };
     window.__SPACE_MISSION_DEBUG__ = hook;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       if (window.__SPACE_MISSION_DEBUG__ === hook) delete window.__SPACE_MISSION_DEBUG__;

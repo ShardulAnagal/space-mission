@@ -263,6 +263,90 @@ try {
     }
     console.log('all 8 Solar System levels rendered');
 
+    // ── Solar System levels stay combat-free: no weapon, one hit = crash ──
+    await page.goto(`${url}/play/sol-earth?dev=1`, { waitUntil: 'networkidle' });
+    await waitForGame();
+    await waitForStatus('playing');
+    await page.keyboard.down('KeyX');
+    await page.waitForTimeout(400);
+    await page.keyboard.up('KeyX');
+    expect((await debug()).combat === null, 'Earth must have no combat');
+    await page.evaluate(() => window.__SPACE_MISSION_DEBUG__.teleport(3950, 420)); // into a rock
+    await page.waitForSelector('[data-testid="results"][data-outcome="crashed"]', {
+      timeout: 5000,
+    });
+    console.log('Solar System unchanged: no weapon, one hit crashes');
+
+    // ── Combat levels: fire, break a rock, take a hit ──
+    const combatChecks = [
+      { id: 'hr8799-e', target: [1000, 790], metal: [3000, 230] },
+      { id: '55cnc-e', target: [1650, 320], metal: [2700, 250] },
+      { id: 'trappist1-b', target: [1050, 600], metal: [2000, 280] },
+      { id: 'kepler90-b', target: [950, 550], metal: [2700, 600] },
+    ];
+    for (const { id, target, metal } of combatChecks) {
+      await page.goto(`${url}/play/${id}?dev=1`, { waitUntil: 'networkidle' });
+      await waitForGame();
+      await waitForStatus('playing');
+      await page.keyboard.down('KeyX');
+      // Hold position level with the target while firing (gravity would pull the ship down).
+      for (let i = 0; i < 24; i++) {
+        await page.evaluate(([x, y]) => window.__SPACE_MISSION_DEBUG__.teleport(x, y), target);
+        await page.waitForTimeout(100);
+      }
+      await page.keyboard.up('KeyX');
+      const fired = (await debug()).combat;
+      expect(fired.shotsFired > 0, `${id}: no shots fired`);
+      expect(fired.rocksDestroyed >= 1, `${id}: no rock destroyed`);
+      await shot(`combat-${id}`);
+      await page.evaluate(([x, y]) => window.__SPACE_MISSION_DEBUG__.teleport(x, y), metal);
+      await page.waitForFunction(
+        () => window.__SPACE_MISSION_DEBUG__.snapshot().combat.hitsTaken >= 1,
+        null,
+        {
+          timeout: 3000,
+        },
+      );
+      const hit = (await debug()).combat;
+      expect(hit.shield === false || hit.hull < 3, `${id}: the hit did no damage`);
+    }
+    console.log('all 4 combat levels: fired, broke a rock, took a hit');
+
+    // ── The Kepler-90 b mini-boss: the gate opens only when it is destroyed ──
+    await page.goto(`${url}/play/kepler90-b?dev=1`, { waitUntil: 'networkidle' });
+    await waitForGame();
+    await waitForStatus('playing');
+    await page.evaluate(() => {
+      window.__SPACE_MISSION_DEBUG__.godMode(true);
+      window.__SPACE_MISSION_DEBUG__.skipToBoss();
+    });
+    await page.waitForFunction(
+      () => window.__SPACE_MISSION_DEBUG__.snapshot().combat.bossAlive,
+      null,
+      {
+        timeout: 5000,
+      },
+    );
+    expect((await debug()).combat.gateLocked, 'the gate must be locked while the boss lives');
+    await page.waitForTimeout(2500); // let it fly in
+    await page.keyboard.down('KeyX');
+    await page.waitForTimeout(1500);
+    await page.keyboard.up('KeyX');
+    await shot('boss');
+    await page.evaluate(() => window.__SPACE_MISSION_DEBUG__.damageBoss(100));
+    await page.waitForFunction(
+      () => !window.__SPACE_MISSION_DEBUG__.snapshot().combat.gateLocked,
+      null,
+      {
+        timeout: 5000,
+      },
+    );
+    const afterBoss = (await debug()).combat;
+    expect(afterBoss.enemiesDestroyed >= 1 && !afterBoss.bossAlive, 'the boss should be destroyed');
+    await page.waitForTimeout(800);
+    await shot('gate-open');
+    console.log('mini-boss destroyed; warp gate opened');
+
     // ── Dev tools on the Phase 1 test level ──
     await page.goto(`${url}/dev`, { waitUntil: 'networkidle' });
     await page.click('[data-testid="dev-play-test"]');

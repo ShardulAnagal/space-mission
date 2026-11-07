@@ -55,6 +55,7 @@ packages/shared ── imported by both client and server:
 │   │       ├── hooks/          useHotkeys, useLeaderboard, useAudioSettings
 │   │       ├── art/            procedural painters (planets, stars, sprites), backdrops data, atlas
 │   │       ├── audio/          AudioManager (Web Audio), music patterns, settings
+│   │       ├── settings/       gameSettings (auto-fire, reduced motion)
 │   │       ├── game/
 │   │       │   ├── createGame.ts  game factory (preview | flight + FlightLaunch), restartFlight
 │   │       │   ├── launch.ts   FlightLaunch / RunReport: the React ↔ Phaser contract
@@ -62,6 +63,8 @@ packages/shared ── imported by both client and server:
 │   │       │   ├── logic/      pure, unit-tested logic: flightModel, camera, coinTracker, routeEstimate,
 │   │       │   │               tutorial (prompt steps), checkpoints
 │   │       │   ├── levels/     TEST_LEVEL (dev only), level pacing test
+│   │       │   ├── combat/     CombatSystem (Phaser), combatTuning, logic/ (weapon, defense, rocks,
+│   │       │   │               enemyMotion, waves, boss: pure + tested)
 │   │       │   ├── scenes/     FlightScene, HudScene, backdrop, hazardLayer, devHud (dev only), StarfieldScene
 │   │       │   └── textures.ts builds the runtime sprite atlas + animations from src/art
 │   │       └── lib/            small pure helpers: format, mapLayout (+ tests)
@@ -90,6 +93,7 @@ packages/shared ── imported by both client and server:
 │           │   └── data/       one file per MVP level
 │           ├── progression/    stars.ts (stars, score), progress.ts (bests, unlocks, wallet, merge),
 │           │                   validation.ts (run + guest record checks)
+│           ├── combat.ts       ENEMY_STATS (health, points), enemy ids, COMBAT_REFERENCE, boss timing
 │           ├── accounts.ts     username / password rules
 │           └── api.ts          API contracts (request/response types)
 ├── docs/                       GDD, ARCHITECTURE, ROADMAP
@@ -172,11 +176,28 @@ Launch pushes `/play/:id` (so back returns to the intro). Next level and Back to
   - Validation also checks:
     - hazard zones start ≥ 700 px into the level, end before the gate, and stay within `HAZARD_LIMITS` (|wind x| ≤ 900, |wind y| ≤ 350 px/s²);
     - gust periods are ≥ 2 s, dust density is ≤ 0.85, and wind bands lie inside the sky.
+- **Phase 5 additions** (combat levels only; a test asserts they appear only on combat planets):
+  - `hazards[]` gains two timed types:
+    - `{ type: 'geyser', id, x, width, height, periodSeconds, warnSeconds, eruptSeconds, offsetSeconds? }`;
+    - `{ type: 'flare', id, fromX, toX, periodSeconds, warnSeconds, durationSeconds, offsetSeconds? }`.
+  - `enemyWaves[]`: `{ id, triggerX, type: 'scout'|'shooter'|'kamikaze'|'swarm', count, y, formation?, path?, drop? }`. A wave spawns when the camera's right edge reaches `triggerX`. **Enemy ids are `${wave.id}-1 … -count`**, plus `boss.id` (`enemyIdsOf(level)`), so the server can validate them.
+  - `powerUps[]`: `{ id, type: 'repair'|'shield'|'rapid', x, y }`.
+  - `boss?`: `{ id, x, y }`.
+  - `asteroids[].kind` gains `'metal'` (indestructible).
+  - `tutorialPrompts[].completeOn` gains `'fire' | 'destroy' | 'overheat' | 'split'`.
+  - **Validation** also checks:
+    - geysers: width 40–160, height 120–720, ≥ 1 s warning, eruption ≤ 3 s, ≥ 1 s calm per cycle;
+    - flares: ≥ 2 s warning, ≤ 2 s burn, ≥ 3 s between flares, and **static shelters at most 1,000 px apart** across the zone;
+    - waves: known type and formation, 1–12 enemies (swarms ≥ 3), trigger between x = 2000 and the gate, enemies inside the sky, paths only for scouts, known drop types, unique derived enemy ids;
+    - power-ups: inside the level, before the gate, clear of static rocks;
+    - the boss: hovers in the last 900 px before the gate, no asteroid paths in that arena.
+  - The plausible-time limit includes the boss fight (see `fastestPossibleSeconds`).
 - **Hazard maths** (`packages/shared/src/levels/hazards.ts`, pure, unit-tested; shared so a future server-side replay can use it):
   - `windAt(hazards, x, y, t)` sums the zones, each ramped over 160 px at its edges and scaled by its gust;
   - `dustDensityAt(hazards, x)` gives the dust strength at a position;
   - `stepDrift(drift, push, k, dt)` gives the exact drift: `d(drift)/dt = push − k·drift` (k = `tuning.windDriftDamping` = 2/s; frame-rate independent like the flight model);
   - `fastestPossibleSeconds(level)` gives the fastest possible run including tailwind drift, so `minPlausibleTimeSeconds` can't reject honest runs. The client test asserts `windDriftDamping ≥ HAZARD_LIMITS.referenceDriftDamping`.
+  - Phase 5: `geyserPhase` / `geyserHeightAt` / `inGeyser` and `flarePhase` give idle → warning → active cycles, and `isShadowed(x, y, casters)` checks the flare shadow (light comes straight down; a shadow is 0.8 × an obstacle's radius wide). `fastestPossibleSeconds` adds `bossMinSeconds` = boss health ÷ `COMBAT_REFERENCE.maxPlayerDps` + the phase change (60 ÷ 10 + 1.5 = 7.5 s).
 - `registry.ts` maps planet id → level. A test checks that every MVP planet has a level and every level belongs to an MVP planet. The client-only `TEST_LEVEL` uses the same format.
 - Colours: `getPlanetPalette(planet)` = the planet's own palette (Solar System planets) or its system's. `background` → camera background, `primary` → horizon glow and map orb, `secondary` → surface line (darkened for the ground).
 
@@ -190,6 +211,29 @@ Launch pushes `/play/:id` (so back returns to the intro). Next level and Back to
 - **Frame-time cap:** `tuning.maxFrameDeltaSeconds` (1/30 s) prevents tunnelling after a hitch.
 - **Countdown and timing (Phase 2):** each run starts in `countdown` (3-2-1, `tuning.countdownStepMs`), with no control and patrols frozen, so every attempt starts from the same layout. Then `playing` begins at "GO" (the timer starts here), and the run ends in `crashed` or `complete`.
 - **Dev-only tools** (`import.meta.env.DEV`; not in production bundles): the gravity override (keys 1–8 or click; 0 = the level's own; results then aren't saved), the debug overlay (backtick: hitboxes, camera dead zone, FPS, velocity, tuning values), the live tuning panel (React, lazy-loaded), the dev menu at `/dev` (unlock everything, reset, level jump), and `window.__SPACE_MISSION_DEBUG__` (snapshot, layout and teleport, used by `scripts/smoke.mjs`).
+
+### Combat (Phase 5)
+
+- **On/off:** `isCombatLevel(planet)` = the catalogue's `combatEnabled`. FlightScene creates a `CombatSystem` only then. Solar System levels never construct one, so they keep no weapon and a one-hit crash (also checked by the smoke test).
+- **Pure logic** (`game/combat/logic/`, unit-tested):
+  - `Weapon`: fire interval, heat, overheat lock, rapid fire; frame-rate independent.
+  - `Defense`: hull, recharging shield, invulnerability, hits taken, god mode.
+  - `rockHp` / `splitRock`: health by size, fragments.
+  - `enemyMotion`: formations, scout sine and swoop, swarm weave, the shooter timeline with its charge-up, kamikaze lock → dash, aiming.
+  - `dueWaves`: wave triggers.
+  - `BossBrain`: phases, the telegraph → attack schedule, ring and spread angles.
+  - All numbers are in `combatTuning.ts`, one commented config. Enemy health and points are in shared `ENEMY_STATS`.
+- **`CombatSystem`** (Phaser) runs it each frame: input (or auto-fire) → weapon → spawning waves and the boss → moving everything → circle-collision tests → damage, scoring and drops.
+  - **Pooling:** player bullets, enemy bullets, fragments and particles come from Phaser groups (`get` / `killAndHide`).
+  - **Enemy bullets** only spawn from enemies that are on screen.
+  - **Flashes** use the Phaser 4 tint mode (`setTint().setTintMode(FILL)`); `setTintFill` no longer exists.
+  - **Boss fight:** the camera holds the final screen and the world bounds close the arena. The gate stays outside the world until the boss is destroyed.
+- **Reporting:** the run report adds `destroyedEnemyIds` (level ids only; boss minions have no id and score nothing) and `hitsTaken` (every shield or hull hit).
+- **HUD:** hull pips, the shield ring, the heat bar (rapid-fire timer / OVERHEATED), the boss bar, and the flare tint with its countdown.
+- **Settings:** auto-fire and reduced motion live in `settings/gameSettings.ts` (localStorage; reduced motion defaults to `prefers-reduced-motion`).
+- **Dev tools** (development builds only; their bodies are compiled out of production, and the bundle scan checks for their strings):
+  - G god mode, H refill, K skip to boss, and spawn buttons in the dev HUD;
+  - debug-hook `godMode`, `refill`, `skipToBoss`, `spawn` and `damageBoss` (used by the smoke test).
 
 ### Asset pipeline (Phase 4)
 
@@ -271,7 +315,7 @@ Content (levels, systems, upgrades) is **not** stored in the database. Tables re
 | `users`               | Accounts (no email)                                        | `id` uuid; `username` (display form, public); `username_key` (lower-case, **unique**: names are unique case-insensitively); `password_hash` (Argon2id)                                                                                                                                                 |
 | `sessions`            | Server-side sessions behind the cookie                     | `token_hash` (unique, SHA-256 of the cookie token), `user_id`, `expires_at` (sliding), `last_seen_at`, `revoked_at`, `user_agent`; indexes on `user_id`, `expires_at`                                                                                                                                  |
 | `level_progress`      | Each player's bests per level (one row per user and level) | PK (`user_id`, `level_id`); `best_stars`, `best_time_ms`, `best_coins`, `best_score`, `completions`, `best_time_at`, `best_score_at`, `first_completed_at`. Indexes (`level_id`, `best_time_ms`, `best_time_at`) and (`level_id`, `best_score` DESC, `best_score_at`) serve the per-level leaderboards |
-| `runs`                | Every accepted, server-validated run                       | `user_id`, `level_id`, `time_ms`, `coins_collected`, `coin_ids` (text[]), `stars`, `score`, `coins_banked` (all server-computed); indexes (`user_id`, `created_at`), (`level_id`, `time_ms`)                                                                                                           |
+| `runs`                | Every accepted, server-validated run                       | `user_id`, `level_id`, `time_ms`, `coins_collected`, `coin_ids` (text[]), `destroyed_enemy_ids` (text[]), `hits_taken` (self-reported), `stars`, `score`, `coins_banked` (all server-computed); indexes (`user_id`, `created_at`), (`level_id`, `time_ms`)                                             |
 | `wallet_transactions` | Append-only coin ledger                                    | `user_id`, `amount` (±), `reason` enum (`LEVEL_BEST`, `GUEST_MERGE`, `SHOP_PURCHASE`, `ADMIN_ADJUSTMENT`), `reference` (level id), `run_id`; index (`user_id`, `created_at`)                                                                                                                           |
 | `merged_guests`       | Guest saves already merged (idempotency)                   | `guest_id` (PK: a guest id merges once), `user_id`, `levels_count`, `coins_banked`, `merged_at`                                                                                                                                                                                                        |
 | `user_upgrades`       | Owned ship upgrades (post-MVP shop)                        | unique (`user_id`, `upgrade_id`), `tier`                                                                                                                                                                                                                                                               |
@@ -313,19 +357,19 @@ Notes:
 
 All routes are under `/api`, JSON in and out. 🔒 = needs a session (401 `UNAUTHENTICATED` otherwise). Types are in `packages/shared/src/api.ts`.
 
-| Method | Path                                                        | Purpose                                                                                                                                                                                                                                                  |
-| ------ | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/api/health`                                               | Liveness: `{ status, timestamp, uptimeSeconds }`                                                                                                                                                                                                         |
-| POST   | `/api/auth/register`                                        | `{ username, password }` → 201 `{ user }`, sets the session cookie. 400 `INVALID_USERNAME` / `INVALID_PASSWORD`, 409 `USERNAME_TAKEN`                                                                                                                    |
-| POST   | `/api/auth/login`                                           | `{ username, password }` (any casing) → `{ user }`, sets the cookie. 401 `INVALID_CREDENTIALS`                                                                                                                                                           |
-| POST   | `/api/auth/logout`                                          | Revokes the current session and clears the cookie → 204 (also fine without a session)                                                                                                                                                                    |
-| GET    | `/api/auth/me`                                              | `{ user: { username } \| null }`                                                                                                                                                                                                                         |
-| DELETE | `/api/auth/account` 🔒                                      | `{ password }` → 204; deletes the user and **everything** that cascades from it (sessions, level progress, runs, coin ledger, merged guest records, upgrades), clears the cookie. 401 `INVALID_CREDENTIALS` on a wrong password; rate-limited like login |
-| GET    | `/api/progress` 🔒                                          | `{ levels, totalStars, wallet, unlocks: { levels, systems } }`; unlocks are computed with the shared rules                                                                                                                                               |
-| POST   | `/api/runs` 🔒                                              | `{ levelId, timeMs, collectedCoinIds }` → `{ result: { stars, score, coinsBanked, firstClear, newBest, unlockedLevelIds, unlockedSystemIds }, progress }`. 422 with a rejection code (see §9)                                                            |
-| POST   | `/api/progress/merge` 🔒                                    | `{ guestId, levels }` → `{ progress, merge: { alreadyMerged, levelsMerged, coinsBanked, rejected[] } }`. 409 `GUEST_ALREADY_MERGED` if another account merged that guest id                                                                              |
-| GET    | `/api/leaderboards/levels/:levelId?type=time\|score&limit=` | Top entries `{ rank, username, value }[]` + `me: { rank, value } \| null`. `limit` is 1–50 (default 10); 404 for non-playable levels                                                                                                                     |
-| GET    | `/api/leaderboards/global?limit=`                           | Total stars, ties broken by the lower sum of best times; same shape                                                                                                                                                                                      |
+| Method | Path                                                        | Purpose                                                                                                                                                                                                                                                                                                 |
+| ------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/health`                                               | Liveness: `{ status, timestamp, uptimeSeconds }`                                                                                                                                                                                                                                                        |
+| POST   | `/api/auth/register`                                        | `{ username, password }` → 201 `{ user }`, sets the session cookie. 400 `INVALID_USERNAME` / `INVALID_PASSWORD`, 409 `USERNAME_TAKEN`                                                                                                                                                                   |
+| POST   | `/api/auth/login`                                           | `{ username, password }` (any casing) → `{ user }`, sets the cookie. 401 `INVALID_CREDENTIALS`                                                                                                                                                                                                          |
+| POST   | `/api/auth/logout`                                          | Revokes the current session and clears the cookie → 204 (also fine without a session)                                                                                                                                                                                                                   |
+| GET    | `/api/auth/me`                                              | `{ user: { username } \| null }`                                                                                                                                                                                                                                                                        |
+| DELETE | `/api/auth/account` 🔒                                      | `{ password }` → 204; deletes the user and **everything** that cascades from it (sessions, level progress, runs, coin ledger, merged guest records, upgrades), clears the cookie. 401 `INVALID_CREDENTIALS` on a wrong password; rate-limited like login                                                |
+| GET    | `/api/progress` 🔒                                          | `{ levels, totalStars, wallet, unlocks: { levels, systems } }`; unlocks are computed with the shared rules                                                                                                                                                                                              |
+| POST   | `/api/runs` 🔒                                              | `{ levelId, timeMs, collectedCoinIds, destroyedEnemyIds?, hitsTaken? }` (defaults `[]` / `0`, so runs queued offline by older clients still sync) → `{ result: { stars, score, coinsBanked, firstClear, newBest, unlockedLevelIds, unlockedSystemIds }, progress }`. 422 with a rejection code (see §9) |
+| POST   | `/api/progress/merge` 🔒                                    | `{ guestId, levels }` → `{ progress, merge: { alreadyMerged, levelsMerged, coinsBanked, rejected[] } }`. 409 `GUEST_ALREADY_MERGED` if another account merged that guest id                                                                                                                             |
+| GET    | `/api/leaderboards/levels/:levelId?type=time\|score&limit=` | Top entries `{ rank, username, value }[]` + `me: { rank, value } \| null`. `limit` is 1–50 (default 10); 404 for non-playable levels                                                                                                                                                                    |
+| GET    | `/api/leaderboards/global?limit=`                           | Total stars, ties broken by the lower sum of best times; same shape                                                                                                                                                                                                                                     |
 
 Leaderboards are public (guests get `me: null`). **Only usernames leave the server**: no ids, no timestamps.
 
@@ -366,18 +410,24 @@ Logout: back to guest mode with a FRESH local save (new guestId); the merged sav
 
 The client is untrusted. Every `POST /api/runs` goes through these checks, in order. Rejections are HTTP 422 with a stable `code` (`ResultRejection` in shared) and are logged, not stored.
 
-| Check          | Rule                                                                                                                               | Code                   |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| Shape          | JSON Schema: `levelId` (slug), `timeMs` ≥ 0, `collectedCoinIds` (≤ 200 strings); unknown fields (e.g. client `stars`) are rejected | 400 `VALIDATION_ERROR` |
-| Level exists   | id is in the catalogue                                                                                                             | `UNKNOWN_LEVEL`        |
-| Level playable | in the MVP and has a level definition                                                                                              | `LEVEL_NOT_PLAYABLE`   |
-| Time           | finite, 0 ≤ timeMs ≤ 1 h                                                                                                           | `INVALID_TIME`         |
-| Plausible      | `timeMs ≥ level.minPlausibleTimeSeconds × 1000`                                                                                    | `TIME_TOO_FAST`        |
-| Coins          | no more ids than the level has coins                                                                                               | `TOO_MANY_COINS`       |
-| Coins          | every id exists in that level                                                                                                      | `INVALID_COIN_ID`      |
-| Coins          | no id repeated                                                                                                                     | `DUPLICATE_COIN_ID`    |
-| Unlocked       | `canPlay(progress, levelId)` on the player's stored progress                                                                       | `LEVEL_LOCKED`         |
-| Rate           | per-user limit                                                                                                                     | 429 `RATE_LIMITED`     |
+| Check          | Rule                                                                                                                               | Code                                    |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Shape          | JSON Schema: `levelId` (slug), `timeMs` ≥ 0, `collectedCoinIds` (≤ 200 strings); unknown fields (e.g. client `stars`) are rejected | 400 `VALIDATION_ERROR`                  |
+| Level exists   | id is in the catalogue                                                                                                             | `UNKNOWN_LEVEL`                         |
+| Level playable | in the MVP and has a level definition                                                                                              | `LEVEL_NOT_PLAYABLE`                    |
+| Time           | finite, 0 ≤ timeMs ≤ 1 h                                                                                                           | `INVALID_TIME`                          |
+| Plausible      | `timeMs ≥ level.minPlausibleTimeSeconds × 1000`                                                                                    | `TIME_TOO_FAST`                         |
+| Coins          | no more ids than the level has coins                                                                                               | `TOO_MANY_COINS`                        |
+| Coins          | every id exists in that level                                                                                                      | `INVALID_COIN_ID`                       |
+| Coins          | no id repeated                                                                                                                     | `DUPLICATE_COIN_ID`                     |
+| Enemies        | Non-combat levels: none allowed                                                                                                    | `INVALID_ENEMY_ID`                      |
+| Enemies        | No more ids than the level has enemies                                                                                             | `TOO_MANY_ENEMIES`                      |
+| Enemies        | Every id is one of `enemyIdsOf(level)`                                                                                             | `INVALID_ENEMY_ID`                      |
+| Enemies        | No id repeated                                                                                                                     | `DUPLICATE_ENEMY_ID`                    |
+| Boss           | Levels with a boss: its id must be in the list (the gate only opens after it)                                                      | `BOSS_NOT_DEFEATED`                     |
+| Hits           | Integer, 0 ≤ hits ≤ 200 (`COMBAT_REFERENCE.maxHitsTaken`); exactly 0 on non-combat levels (self-reported, see below)               | `INVALID_HITS` (or 400 from the schema) |
+| Unlocked       | `canPlay(progress, levelId)` on the player's stored progress                                                                       | `LEVEL_LOCKED`                          |
+| Rate           | per-user limit                                                                                                                     | 429 `RATE_LIMITED`                      |
 
 Then, inside one transaction holding a per-user row lock (`SELECT … FOR UPDATE` on `users`, so concurrent runs and merges can't race):
 
@@ -392,7 +442,11 @@ Hardening options for later: signed run tokens with server timestamps (wall-cloc
 
 **Wallet rule:** coins are banked only when a level's best coin count improves, by `newBestCoins − previousBestCoins`. Replays can't farm, and the balance always equals the sum of best coin counts until the shop exists. Guests see the same number, computed locally as `walletFromProgress`.
 
-**Score rule:** `score = coins × 100 + round(max(0, par − time) × 50)` (par and time in seconds, computed in integer milliseconds). It is defined once as `calculateScore` in shared.
+**Score rule:** `score = coins × 100 + round(max(0, par − time) × 50) + Σ enemy points` (par and time in seconds, computed in integer milliseconds; enemy points from `ENEMY_STATS`, the boss's being the 3,000 bonus). It is defined once as `calculateScore` in shared. Combat stars: 3 stars also need `hitsTaken ≤ STAR_RULES.threeStarMaxHits` (1).
+
+**Limitation: hits taken are self-reported.** The server checks that the number is a sensible, non-negative integer, but it **cannot know** how many hits a run really took, because the fight happens on the client. A modified client could claim 0 hits for a third star, or list enemies it never shot (only ids that exist in the level, each once). The other checks narrow this down but don't close it: the time floor, coin and enemy validation, and the boss-required rule. Possible future approaches are in the ROADMAP: replaying recorded inputs on the deterministic simulation for leaderboard runs, signed run tokens, and outlier review.
+
+Guest merges get the same checks where a record allows them: the boss level's time floor, and `bestScore` capped at the coins + time bonus + **every** enemy's points. Records contain no hit counts, so merged stars are capped by coins and time only.
 
 ---
 

@@ -1,7 +1,15 @@
 /** Small helpers that keep the level data files short and readable. */
 import type {
   AsteroidSpawn,
+  BossSpawn,
   Checkpoint,
+  EnemyWave,
+  FlareZone,
+  Formation,
+  GeyserZone,
+  PowerUpSpawn,
+  PowerUpType,
+  WaveEnemyType,
   CoinSpawn,
   DustZone,
   Gust,
@@ -88,5 +96,64 @@ export function dust(
 }
 
 export function checkpoint(id: string, x: number, y: number): Checkpoint {
+  return { id, x, y };
+}
+
+/** An enemy wave, spawned when the camera's right edge reaches triggerX. */
+export function wave(
+  id: string,
+  triggerX: number,
+  type: WaveEnemyType,
+  count: number,
+  y: number,
+  options: { formation?: Formation; path?: 'sine' | 'swoop'; drop?: PowerUpType } = {},
+): EnemyWave {
+  return { id, triggerX, type, count, y, ...options };
+}
+
+export function powerUp(id: string, type: PowerUpType, x: number, y: number): PowerUpSpawn {
+  return { id, type, x, y };
+}
+
+/** A lava geyser at x erupting `height` px high. */
+export function geyser(
+  id: string,
+  x: number,
+  height: number,
+  options: { width?: number; period?: number; warn?: number; erupt?: number; offset?: number } = {},
+): GeyserZone {
+  return {
+    type: 'geyser',
+    id,
+    x,
+    height,
+    width: options.width ?? 80,
+    periodSeconds: options.period ?? 5,
+    warnSeconds: options.warn ?? 1.4,
+    eruptSeconds: options.erupt ?? 1.6,
+    ...(options.offset ? { offsetSeconds: options.offset } : {}),
+  };
+}
+
+/** A star-flare zone between fromX and toX. */
+export function flare(
+  id: string,
+  fromX: number,
+  toX: number,
+  options: { period?: number; warn?: number; duration?: number; offset?: number } = {},
+): FlareZone {
+  return {
+    type: 'flare',
+    id,
+    fromX,
+    toX,
+    periodSeconds: options.period ?? 9,
+    warnSeconds: options.warn ?? 3,
+    durationSeconds: options.duration ?? 1.2,
+    ...(options.offset ? { offsetSeconds: options.offset } : {}),
+  };
+}
+
+export function boss(id: string, x: number, y: number): BossSpawn {
   return { id, x, y };
 }

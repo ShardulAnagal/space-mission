@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router';
+import { getPlanetById } from '@space-mission/shared';
 import { audio } from './audio/audioManager';
 import { paths } from './paths';
 import { ProgressProvider } from './progress/ProgressProvider';
@@ -54,7 +55,13 @@ function AudioDirector() {
     return () => document.removeEventListener('click', onClick);
   }, []);
   useEffect(() => {
-    audio.setMusic(pathname.startsWith('/play/') ? 'gameplay' : 'menu');
+    if (!pathname.startsWith('/play/')) {
+      audio.setMusic('menu');
+      return;
+    }
+    // Combat levels get the more intense track (the level switches to the boss track itself).
+    const levelId = pathname.slice('/play/'.length);
+    audio.setMusic(getPlanetById(levelId)?.combatEnabled ? 'combat' : 'gameplay');
   }, [pathname]);
   return null;
 }

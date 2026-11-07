@@ -11,8 +11,11 @@ import { fbm, valueNoise } from './noise';
 export interface PlanetArt {
   /** Surface colour gradient sampled by the noise/band value (dark → light). */
   stops: readonly string[];
-  /** "bands": gas giant stripes; "patches": rocky/continental noise; "clouds": soft swirls. */
-  pattern: 'bands' | 'patches' | 'clouds';
+  /**
+   * "bands": gas giant stripes; "patches": rocky/continental noise; "clouds": soft swirls;
+   * "lava": dark crust with glowing cracks.
+   */
+  pattern: 'bands' | 'patches' | 'clouds' | 'lava';
   /** Noise scale (bigger = finer detail). */
   detail: number;
   /** Band count for "bands". */
@@ -115,6 +118,89 @@ export const PLANET_ART: Readonly<Record<string, PlanetArt>> = {
     atmosphere: { colour: '#8fb4ff', strength: 0.55 },
     seed: 88,
   },
+  // ── Exoplanets (Phase 5) ──
+  hrGiant: {
+    stops: ['#3a1a4a', '#7a3a8a', '#c86aa8', '#ffb38a'],
+    pattern: 'bands',
+    bands: 10,
+    detail: 1.5,
+    atmosphere: { colour: '#ff8ad8', strength: 0.9 },
+    seed: 101,
+  },
+  hrGiantB: {
+    stops: ['#4a1a2a', '#9a3a4a', '#e07a6a', '#ffd0a0'],
+    pattern: 'bands',
+    bands: 8,
+    detail: 1.2,
+    atmosphere: { colour: '#ff9a7a', strength: 0.9 },
+    seed: 102,
+  },
+  hrGiantC: {
+    stops: ['#2a1a5a', '#5a3aa8', '#a07ae0', '#e0c8ff'],
+    pattern: 'bands',
+    bands: 12,
+    detail: 1.6,
+    atmosphere: { colour: '#b48cff', strength: 0.9 },
+    seed: 103,
+  },
+  lava: {
+    stops: ['#1a0d0a', '#3a1d14', '#ff9a2a'],
+    pattern: 'lava',
+    detail: 3,
+    atmosphere: { colour: '#ff6a2a', strength: 0.8 },
+    seed: 111,
+  },
+  trappistB: {
+    stops: ['#2a1410', '#5a2a1e', '#8a4a32', '#b87a5a'],
+    pattern: 'patches',
+    detail: 2.8,
+    craters: 12,
+    seed: 121,
+  },
+  trappistC: {
+    stops: ['#3a2a24', '#6a4a3a', '#9a7a5a', '#c8a888'],
+    pattern: 'patches',
+    detail: 2.5,
+    craters: 6,
+    seed: 122,
+  },
+  trappistE: {
+    stops: ['#1a3a5a', '#3a6a8a', '#a0b8c8', '#e8f0f4'],
+    pattern: 'clouds',
+    detail: 2,
+    atmosphere: { colour: '#9ad0ff', strength: 0.5 },
+    seed: 123,
+  },
+  trappistF: {
+    stops: ['#8aa8c0', '#b8d0e0', '#dde8f0', '#ffffff'],
+    pattern: 'patches',
+    detail: 2.2,
+    seed: 124,
+  },
+  keplerB: {
+    stops: ['#4a3a30', '#7a5a42', '#a88a62', '#d8c0a0'],
+    pattern: 'patches',
+    detail: 2.6,
+    craters: 10,
+    atmosphere: { colour: '#ffd8a0', strength: 0.25 },
+    seed: 131,
+  },
+  keplerGiant: {
+    stops: ['#6a4a2a', '#a8805a', '#d8c09a', '#f4ead8'],
+    pattern: 'bands',
+    bands: 11,
+    detail: 1.4,
+    atmosphere: { colour: '#ffe8c0', strength: 0.35 },
+    seed: 132,
+  },
+  keplerIce: {
+    stops: ['#2a5a8a', '#4a8ac0', '#8ac0e0', '#d0ecff'],
+    pattern: 'bands',
+    bands: 6,
+    detail: 1,
+    atmosphere: { colour: '#a8d8ff', strength: 0.5 },
+    seed: 133,
+  },
 };
 
 /** Which art a catalogue planet uses. */
@@ -127,6 +213,10 @@ export const PLANET_ART_BY_ID: Readonly<Record<string, keyof typeof PLANET_ART>>
   'sol-saturn': 'saturn',
   'sol-uranus': 'uranus',
   'sol-neptune': 'neptune',
+  'hr8799-e': 'hrGiant',
+  '55cnc-e': 'lava',
+  'trappist1-b': 'trappistB',
+  'kepler90-b': 'keplerB',
 };
 
 /** Generic art for planets without a hand-made look (exoplanets), from their palette colours. */
@@ -232,6 +322,12 @@ export function drawPlanet(
         const turbulence = noise(u * art.detail * 3 + 5, v * art.detail * 6) - 0.5;
         const band = Math.sin((v + turbulence * 0.12) * (art.bands ?? 8) * Math.PI) * 0.5 + 0.5;
         colour = ramp(stops, band * 0.75 + noise(u * 2, v * 9) * 0.25);
+      } else if (art.pattern === 'lava') {
+        // Dark crust; bright lava where the noise crosses a narrow band (smooth edges).
+        const n = noise(u * art.detail + 3, v * art.detail + 7);
+        const crust = ramp(stops.slice(0, 2), noise(u * 6, v * 6));
+        const crack = Math.max(0, 1 - Math.abs(n - 0.5) / 0.035);
+        colour = mix(crust, stops[stops.length - 1] ?? [255, 200, 80], crack);
       } else if (art.pattern === 'clouds') {
         const swirl = noise(u * art.detail + noise(v * 3, u * 3) * 1.5, v * art.detail * 1.8);
         colour = ramp(stops, swirl);

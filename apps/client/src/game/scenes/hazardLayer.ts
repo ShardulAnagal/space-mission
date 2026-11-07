@@ -87,7 +87,7 @@ export class HazardLayer {
           }
         }
         this.chevrons.push({ graphics, zone });
-      } else {
+      } else if (zone.type === 'dust') {
         const wallKey = ensureCanvasTexture(scene, 'dust-wall', 256, 900, (ctx) => {
           const wallRand = seededRandom(31);
           for (let i = 0; i < 60; i++) {

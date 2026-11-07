@@ -6,9 +6,9 @@
  *   and the first planet of each exoplanet system.
  * - Gravity multipliers for Solar System bodies are real surface gravity relative to Earth.
  *   Exoplanet values are rounded estimates or gameplay choices (see `gravitySource`).
- * - Solar System facts, gravity and every system distance were checked against NASA sources in
- *   Phase 4 (see docs/FACTS.md). Exoplanet fact text and some exoplanet gravity values are still
- *   placeholders (`gravitySource: 'gameplay'`) until their levels get content in Phase 5.
+ * - Facts for the 12 MVP stages, gravity and every system distance were checked against NASA
+ *   sources (Phases 4 and 5; see docs/FACTS.md). `gravitySource: 'gameplay'` marks values that are
+ *   chosen for play, not measured. Fact text for planets that are not in the MVP is still a draft.
  */
 import type { Galaxy, Palette, Planet, StarSystem } from './types.js';
 
@@ -145,7 +145,7 @@ const hr8799: StarSystem = {
   name: 'HR 8799',
   galaxyId: 'milky-way',
   order: 2,
-  description: 'A young system of four huge glowing giants and two debris belts. Combat begins.',
+  description: 'A bright star circled by four giant planets. Combat begins.',
   distanceLightYears: 135,
   starsRequiredToUnlock: 10,
   combatEnabled: true,
@@ -161,7 +161,7 @@ const hr8799: StarSystem = {
       gravitySource: 'gameplay',
       combatEnabled: true,
       hazard: 'Inner debris belt. Tutorial: shooting asteroids; first alien scouts.',
-      fact: 'HR 8799 was the first multi-planet system ever directly photographed. Planet e, found in 2010, is the innermost of the four imaged giants.',
+      fact: 'HR 8799 e is a gas giant about 10 times the mass of Jupiter. It was found in 2010 by taking pictures of the star, and it needs 57 years to circle it once, about 16 times farther out than Earth is from the Sun.',
     },
     {
       id: 'hr8799-d',
@@ -201,7 +201,8 @@ const cancri55: StarSystem = {
   name: '55 Cancri',
   galaxyId: 'milky-way',
   order: 3,
-  description: 'A binary star system with an orange and pink lava theme. Shooter aliens appear.',
+  description:
+    'An orange star with a lava world and a distant red-dwarf companion. Shooter aliens appear.',
   distanceLightYears: 41,
   starsRequiredToUnlock: 13,
   combatEnabled: true,
@@ -217,7 +218,7 @@ const cancri55: StarSystem = {
       gravitySource: 'estimated',
       combatEnabled: true,
       hazard: 'Lava eruptions from below.',
-      fact: '55 Cancri e (Janssen) orbits its star in under 18 hours and is so hot its surface may be covered in molten lava.',
+      fact: "55 Cancri e is a super-Earth about 8 times Earth's mass and nearly twice as wide. It races around its star in just 0.7 Earth days, and NASA describes it as a super-hot world covered in a global ocean of lava.",
     },
     {
       id: '55cnc-b',
@@ -283,7 +284,7 @@ const trappist1: StarSystem = {
       gravitySource: 'estimated',
       combatEnabled: true,
       hazard: 'Star flares.',
-      fact: 'All seven TRAPPIST-1 planets orbit closer to their star than Mercury does to the Sun. Planet b completes a year in about 1.5 days.',
+      fact: "TRAPPIST-1 b is a little bigger than Earth and orbits its red dwarf star in about 1.5 days. All seven TRAPPIST-1 planets could easily fit inside Mercury's orbit. In 2023 the Webb telescope measured b's dayside temperature and found little evidence of an atmosphere.",
     },
     {
       id: 'trappist1-c',
@@ -370,7 +371,7 @@ const kepler90: StarSystem = {
       gravitySource: 'gameplay',
       combatEnabled: true,
       hazard: 'Mixed asteroid fields; kamikaze aliens.',
-      fact: 'Kepler-90 has eight known planets, tying our Solar System for the most planets known around a single star.',
+      fact: 'Kepler-90 has eight confirmed planets, as many as our Solar System, with small worlds close to the star and bigger ones farther out. Kepler-90 b, about 1.3 times as wide as Earth, circles its star in about 7 days.',
     },
     {
       id: 'kepler90-c',

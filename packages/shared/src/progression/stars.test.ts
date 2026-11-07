@@ -58,7 +58,7 @@ describe('calculateStars', () => {
   });
 
   it('accepts custom thresholds', () => {
-    const rules = { twoStarCoinPercent: 50, threeStarCoinPercent: 90 };
+    const rules = { twoStarCoinPercent: 50, threeStarCoinPercent: 90, threeStarMaxHits: 1 };
     expect(calculateStars(run(5, 10, 99_000), level, rules)).toBe(2);
     expect(calculateStars(run(9, 10, 40_000), level, rules)).toBe(3);
   });
@@ -82,5 +82,22 @@ describe('calculateScore', () => {
     expect(calculateScore(7, 40_000, 40)).toBe(700);
     expect(calculateScore(7, 90_000, 40)).toBe(700);
     expect(calculateScore(0, 90_000, 40)).toBe(0);
+  });
+});
+
+describe('combat stars', () => {
+  const combat = { isDemo: false, parTimeSeconds: 40, combat: true };
+  it('needs at most one hit for 3 stars', () => {
+    expect(calculateStars({ ...run(10, 10, 30_000), hitsTaken: 1 }, combat)).toBe(3);
+    expect(calculateStars({ ...run(10, 10, 30_000), hitsTaken: 2 }, combat)).toBe(2);
+    expect(calculateStars({ ...run(7, 10, 30_000), hitsTaken: 5 }, combat)).toBe(2);
+  });
+
+  it('ignores hits on non-combat levels', () => {
+    expect(calculateStars({ ...run(10, 10, 30_000), hitsTaken: 5 }, level)).toBe(3);
+  });
+
+  it('adds enemy points to the score', () => {
+    expect(calculateScore(10, 30_000, 40, 750)).toBe(1000 + 500 + 750);
   });
 });

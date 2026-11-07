@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { getMvpPlanets, getPlanetById } from '../catalogueQueries.js';
-import { checkpoint, coins, dust, patrol, rock, wind } from './builders.js';
+import {
+  boss,
+  checkpoint,
+  coins,
+  dust,
+  flare,
+  geyser,
+  patrol,
+  powerUp,
+  rock,
+  wave,
+  wind,
+} from './builders.js';
 import { DEFAULT_LEVEL_START, type LevelDefinition } from './levelTypes.js';
 import { getAllLevels, getLevel, LEVELS } from './registry.js';
 import { validateLevel } from './validateLevel.js';
@@ -46,9 +58,9 @@ describe('level registry', () => {
   });
 
   it('makes scored levels longer and busier as the Solar System goes on', () => {
-    const ids = ['sol-earth', 'sol-uranus', 'sol-neptune', 'kepler90-b'];
+    const ids = ['sol-earth', 'sol-uranus', 'sol-neptune'];
     const hazards = ids.map((id) => getLevel(id)?.asteroids.length ?? 0);
-    const widths = ids.map((id) => getLevel(id)?.width ?? 0);
+    const widths = [...ids, 'kepler90-b'].map((id) => getLevel(id)?.width ?? 0);
     expect([...hazards].sort((a, b) => a - b)).toEqual(hazards);
     expect([...widths].sort((a, b) => a - b)).toEqual(widths);
   });
@@ -281,5 +293,90 @@ describe('validateLevel: hazards, checkpoints and prompts', () => {
     const bad = [{ id: 'p', text: 'Go', fromX: 0, toX: 100, completeOn: 'dance' as never }];
     expect(check({ tutorialPrompts: bad }).join()).toContain('unknown completeOn');
     expect(check({ hazards: [wind('a1', 1000, 1800, 300)] })).toContain('duplicate id "a1"');
+  });
+});
+
+describe('validateLevel: combat content', () => {
+  const base: LevelDefinition = {
+    id: 'test',
+    width: 6000,
+    start: DEFAULT_LEVEL_START,
+    finish: { x: 5750, width: 60 },
+    coins: coins([[800, 400]]),
+    asteroids: [rock('m1', 2000, 300, 80), rock('m2', 2800, 300, 80)],
+    parTimeSeconds: 40,
+    minPlausibleTimeSeconds: 5,
+  };
+  const check = (changes: Partial<LevelDefinition>) =>
+    validateLevel({ ...base, ...changes }).join(' | ');
+
+  it('accepts sensible waves, power-ups, geysers, flares and a boss', () => {
+    expect(
+      check({
+        enemyWaves: [wave('w1', 2500, 'scout', 3, 300, { path: 'sine' })],
+        powerUps: [powerUp('p1', 'repair', 1500, 400)],
+        hazards: [geyser('g1', 3500, 400), flare('f1', 1900, 2900)],
+        boss: boss('boss', 5300, 420),
+        minPlausibleTimeSeconds: 12,
+      }),
+    ).toBe('');
+  });
+
+  it('checks waves', () => {
+    expect(check({ enemyWaves: [wave('w1', 1000, 'scout', 3, 300)] })).toContain('trigger');
+    expect(check({ enemyWaves: [wave('w1', 2500, 'scout', 0, 300)] })).toContain('count');
+    expect(check({ enemyWaves: [wave('w1', 2500, 'swarm', 2, 300)] })).toContain(
+      'at least 3 drones',
+    );
+    expect(check({ enemyWaves: [wave('w1', 2500, 'shooter', 1, 20)] })).toContain('inside the sky');
+    expect(
+      check({ enemyWaves: [wave('w1', 2500, 'shooter', 1, 300, { path: 'sine' })] }),
+    ).toContain('only for scouts');
+    expect(check({ enemyWaves: [wave('w1', 2500, 'dragon' as never, 1, 300)] })).toContain(
+      'unknown enemy type',
+    );
+    expect(
+      check({ enemyWaves: [wave('w1', 2500, 'scout', 1, 300, { drop: 'laser' as never })] }),
+    ).toContain('unknown power-up');
+  });
+
+  it('checks power-ups', () => {
+    expect(check({ powerUps: [powerUp('p1', 'repair', 2000, 320)] })).toContain(
+      'too close to static asteroid',
+    );
+    expect(check({ powerUps: [powerUp('p1', 'repair', 5900, 320)] })).toContain(
+      'outside the playable level',
+    );
+  });
+
+  it('checks geysers', () => {
+    expect(check({ hazards: [geyser('g1', 3500, 400, { warn: 0.3 })] })).toContain('warning');
+    expect(check({ hazards: [geyser('g1', 3500, 900)] })).toContain('height');
+    expect(check({ hazards: [geyser('g1', 3500, 400, { period: 2 })] })).toContain('calm');
+  });
+
+  it('checks flares, including shelter spacing', () => {
+    expect(check({ hazards: [flare('f1', 1900, 2900, { warn: 1 })] })).toContain('warning');
+    expect(check({ hazards: [flare('f1', 3000, 4500)] })).toContain('without shelter');
+    expect(check({ hazards: [flare('f1', 1900, 2900, { period: 4 })] })).toContain(
+      'between flares',
+    );
+  });
+
+  it('checks the boss arena', () => {
+    expect(check({ boss: boss('boss', 3000, 420), minPlausibleTimeSeconds: 12 })).toContain(
+      'last 900px',
+    );
+    const crowded = {
+      asteroids: [...base.asteroids, rock('a9', 5300, 300, 50)],
+      boss: boss('boss', 5300, 420),
+    };
+    expect(check({ ...crowded, minPlausibleTimeSeconds: 12 })).toContain('inside the boss arena');
+  });
+
+  it('includes the boss fight in the plausible-time limit', () => {
+    // Without the boss fight the fastest run is about 9.9 s; with it, about 17.4 s.
+    expect(check({ boss: boss('boss', 5300, 420), minPlausibleTimeSeconds: 15 })).toBe('');
+    expect(check({ minPlausibleTimeSeconds: 15 })).toContain('exceeds the fastest possible time');
   });
 });

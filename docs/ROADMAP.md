@@ -109,13 +109,21 @@ Each phase ends with: typecheck, lint, tests green; docs updated; a local git co
 - [ ] Playtesting pass on hazard strengths, layouts and par times (designer)
 - [ ] Optional: swap in public-domain NASA planet imagery if a photographic look is wanted later (would need a style decision)
 
-### Phase 5: Combat + first exoplanet levels
+### Phase 5: Combat + first exoplanet levels ✅
 
-- [ ] Shooting, destructible asteroids, health/shields, damage in star rules
-- [ ] Enemy types: scout, shooter, swarm, kamikaze (MVP versions)
-- [ ] Power-ups
-- [ ] HR 8799 e, 55 Cancri e, TRAPPIST-1 b, Kepler-90 b
-- [ ] Per-system palettes and hazards (lava eruptions, star flares)
+- [x] Combat only where the catalogue says so (Solar System unchanged: no weapon, one-hit crash)
+- [x] Shooting with heat and overheat, pooled bullets/enemy bullets/fragments/particles, Auto-fire and Reduced motion settings
+- [x] Hull (3) + recharging shield + invulnerability; asteroid contact = damage in combat levels
+- [x] Destructible rocks (health by size, splitting, cracks, flashes), indestructible metal rocks
+- [x] Data-driven enemy waves (scout, shooter, kamikaze, swarm) with telegraphs; validated; enemy ids in level data
+- [x] Kepler-90 b mini-boss (2 phases, 4 telegraphed attacks), locked warp gate; boss fight in minimum-time maths
+- [x] Power-ups (repair, shield, rapid fire), placed or dropped
+- [x] HR 8799 e (combat tutorial), 55 Cancri e (lava geysers), TRAPPIST-1 b (star flares + shadows), Kepler-90 b (everything + boss), with their backgrounds and map art
+- [x] Combat star rule (≤ 1 hit for 3 stars), enemy points + boss bonus in the score, server and merge validation of enemy ids, boss and hits
+- [x] Exoplanet fact cards checked against NASA; gameplay gravity values labelled
+- [x] Combat sounds, combat and boss music; dev tools (god mode, refill, skip to boss, spawn enemies)
+- [ ] Playtesting pass on combat balance, waves and par times (designer)
+- [ ] **Stronger result verification:** hits taken (and to some extent which enemies were destroyed) are self-reported by the client; the server can only sanity-check them. Future options: record compact input logs and **replay them server-side** on the deterministic simulation for leaderboard-relevant runs; signed run tokens with server timestamps; statistical outlier review
 
 ### Phase 6: Polish
 

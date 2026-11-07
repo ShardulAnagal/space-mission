@@ -1,133 +1,62 @@
-import { coins, patrol, rock } from '../builders.js';
+import { asKind, coins, geyser, powerUp, rock, wave } from '../builders.js';
 import { DEFAULT_LEVEL_START, type LevelDefinition } from '../levelTypes.js';
 
 /**
- * 55 Cancri e (Janssen, 2.2 g): lava eruptions. Rocks shoot up from the ground and fall back
- * like geysers, in pairs and a triple, while heavy gravity makes recovering height slow.
- * A low "lava flow" patrol and rock gates squeeze the safe band in the middle.
+ * 55 Cancri e (2.27 g): a lava world. Lava geysers erupt from below, each announced by a
+ * glowing bubble, while the first shooters hover and fire slow, aimed shots after a visible
+ * charge-up. Heavy gravity keeps the route low, between eruptions. Two suns in the sky: the
+ * orange main star and its distant red-dwarf companion.
  */
 export const cancri55e: LevelDefinition = {
   id: '55cnc-e',
-  width: 7400,
+  width: 8000,
   start: DEFAULT_LEVEL_START,
-  finish: { x: 7150, width: 60 },
+  finish: { x: 7750, width: 60 },
   coins: coins([
-    [500, 700],
-    [800, 600],
-    [1300, 500],
-    [1700, 650],
-    [2100, 530],
-    [2450, 650],
-    [2850, 550],
-    [3150, 550],
-    [3550, 650],
-    [3900, 445],
-    [4250, 550],
-    [4650, 540],
-    [5100, 600],
-    [5575, 500],
-    [6100, 650],
-    [6400, 700],
-    [7000, 550],
+    [500, 760],
+    [900, 650],
+    [1250, 600],
+    [1900, 520],
+    [2100, 700],
+    [2700, 500],
+    [2900, 700],
+    [3500, 420],
+    [3900, 480],
+    [4300, 450],
+    [4800, 700],
+    [5500, 500],
+    [5800, 420],
+    [6500, 700],
+    [7100, 500],
+    [7450, 650],
   ]),
   asteroids: [
-    patrol(
-      'g1',
-      45,
-      [
-        [1100, 780],
-        [1100, 280],
-      ],
-      280,
-      { spin: 30 },
-    ),
-    patrol(
-      'g2',
-      45,
-      [
-        [1500, 280],
-        [1500, 780],
-      ],
-      280,
-      { spin: -30 },
-    ),
-    rock('r1', 2100, 250, 110, 5),
-    rock('r2', 2100, 760, 60, -8),
-    patrol(
-      'g3',
-      50,
-      [
-        [2700, 780],
-        [2700, 300],
-      ],
-      320,
-      { spin: 35 },
-    ),
-    patrol(
-      'g4',
-      50,
-      [
-        [3000, 300],
-        [3000, 780],
-      ],
-      320,
-      { spin: -35 },
-    ),
-    patrol(
-      'g5',
-      50,
-      [
-        [3300, 780],
-        [3300, 300],
-      ],
-      320,
-      { spin: 35 },
-    ),
-    rock('r3', 3900, 700, 100, 6),
-    rock('r4', 3900, 200, 90, -6),
-    patrol(
-      'flow',
-      50,
-      [
-        [4400, 720],
-        [4900, 720],
-      ],
-      250,
-      { spin: 45 },
-    ),
-    rock('r5', 4650, 300, 100, -5),
-    patrol(
-      'g6',
-      50,
-      [
-        [5400, 780],
-        [5400, 250],
-      ],
-      340,
-      { spin: 40 },
-    ),
-    patrol(
-      'g7',
-      50,
-      [
-        [5750, 250],
-        [5750, 780],
-      ],
-      340,
-      { spin: -40 },
-    ),
-    rock('r6', 6400, 450, 100, 7),
-    patrol(
-      'g8',
-      45,
-      [
-        [6800, 780],
-        [6800, 300],
-      ],
-      300,
-      { spin: 30 },
-    ),
+    rock('r1', 1900, 320, 60, 12),
+    ...asKind('metal', rock('m1', 2700, 250, 90, -6)),
+    rock('r2', 3500, 600, 55, 15),
+    rock('r3', 3900, 280, 70, -10),
+    ...asKind('metal', rock('m2', 4300, 650, 70, 8)),
+    rock('r4', 5500, 300, 65, 14),
+    ...asKind('metal', rock('m3', 5800, 620, 75, -7)),
+    rock('r5', 7100, 300, 60, 16),
   ],
-  parTimeSeconds: 32,
-  minPlausibleTimeSeconds: 12.2,
+  hazards: [
+    geyser('g1', 1500, 380),
+    geyser('g2', 2300, 450, { offset: 2.5 }),
+    geyser('g3', 3100, 500),
+    geyser('g4', 4600, 420, { offset: 1.5 }),
+    geyser('g5', 5000, 520, { offset: 3.5 }),
+    geyser('g6', 6300, 480, { offset: 1 }),
+    geyser('g7', 6700, 400, { offset: 3 }),
+  ],
+  enemyWaves: [
+    wave('s1', 2800, 'shooter', 1, 250),
+    wave('c1', 3600, 'scout', 3, 450, { path: 'sine', formation: 'line' }),
+    wave('s2', 4400, 'shooter', 2, 300, { formation: 'line', drop: 'repair' }),
+    wave('c2', 5600, 'scout', 4, 350, { path: 'swoop', formation: 'v' }),
+    wave('s3', 6400, 'shooter', 2, 220, { formation: 'line', drop: 'rapid' }),
+  ],
+  powerUps: [powerUp('p1', 'shield', 3300, 380)],
+  parTimeSeconds: 42,
+  minPlausibleTimeSeconds: 12.1,
 };

@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { BACKDROPS, type Backdrop, type BodyPlacement } from '../../art/backdrops';
-import { drawPlanet, drawStar, PLANET_ART } from '../../art/planets';
+import { drawPlanet, drawStar, PLANET_ART, STAR_COLOURS } from '../../art/planets';
 import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
 import { seededRandom } from '../logic/random';
 import { hexToColour } from '../colours';
@@ -41,7 +41,8 @@ export class BackdropLayers {
     }
     const spec = this.spec;
     this.createSky(spec);
-    this.createSun(spec.sun, planetId);
+    this.createSun(spec.sun, planetId, spec.star);
+    for (const extra of spec.extraStars ?? []) this.createSun(extra, planetId, extra.star);
     for (const moon of spec.moons ?? []) this.createBody(moon.art, moon, -12, false);
     if (spec.planet) this.createBody(spec.planet.art, spec.planet, -10, spec.planet.horizon);
     this.createHorizonGlow(hexToColour(spec.sky.bottom), 0.35);
@@ -96,10 +97,10 @@ export class BackdropLayers {
       .setDepth(-21);
   }
 
-  private createSun(sun: BodyPlacement, planetId: string): void {
+  private createSun(sun: BodyPlacement, planetId: string, starKey = 'sol'): void {
     const size = Math.ceil(STAR_TEXTURE_R * 6.6);
-    const key = ensureCanvasTexture(this.scene, 'sun', size, size, (ctx) =>
-      drawStar(ctx, size / 2, size / 2, STAR_TEXTURE_R),
+    const key = ensureCanvasTexture(this.scene, `star-${starKey}`, size, size, (ctx) =>
+      drawStar(ctx, size / 2, size / 2, STAR_TEXTURE_R, STAR_COLOURS[starKey] ?? STAR_COLOURS.sol),
     );
     const image = this.scene.add
       .image(sun.x, sun.y, key)
@@ -222,6 +223,18 @@ export class BackdropLayers {
           scale: 1 + rand() * 1.5,
           scaleY: 1,
           alpha: 0.12 + rand() * 0.18,
+        }));
+        break;
+      case 'embers':
+        add(45, () => ({
+          frame: FRAMES.dot,
+          x: anyX(),
+          y: 300 + rand() * 520,
+          vx: -20 - rand() * 20,
+          vy: -30 - rand() * 40,
+          parallax: 0.8 + rand() * 0.4,
+          scale: 0.2 + rand() * 0.35,
+          alpha: 0.5 + rand() * 0.4,
         }));
         break;
       case 'heat':

@@ -44,6 +44,25 @@ export class DevHud {
       fontSize: '18px',
       color: '#7d8bab',
     });
+    const run = scene.registry.get(REGISTRY_KEYS.run) as RunState | undefined;
+    if (run?.combat) {
+      const top = 128 + SOLAR_PLANETS.length * 26 + 36;
+      scene.add.text(32, top, 'G god mode · H refill · K skip to boss', {
+        fontFamily: MONO,
+        fontSize: '18px',
+        color: '#7d8bab',
+      });
+      (['scout', 'shooter', 'kamikaze', 'swarm'] as const).forEach((type, i) => {
+        scene.add
+          .text(32 + i * 110, top + 26, `+${type}`, {
+            fontFamily: MONO,
+            fontSize: '18px',
+            color: '#ff9ae8',
+          })
+          .setInteractive({ useHandCursor: true })
+          .on('pointerdown', () => (scene.scene.get(SCENES.flight) as FlightScene).devSpawn(type));
+      });
+    }
 
     this.debugText = scene.add
       .text(GAME_WIDTH - 32, 110, '', {

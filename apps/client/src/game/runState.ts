@@ -1,3 +1,4 @@
+import type { CombatHud } from './combat/CombatSystem';
 /**
  * State shared between FlightScene (writes) and HudScene (reads) through the game registry.
  * Polling a plain object avoids event-listener cleanup bugs across scene restarts.
@@ -26,6 +27,8 @@ export interface RunState {
   dust: number;
   /** Heads-up for the next hazard just ahead (e.g. "Wind ahead →"), or null. */
   warning: string | null;
+  /** Combat levels: hull, shield, heat, boss and flare state for the HUD (null elsewhere). */
+  combat: CombatHud | null;
   coinsCollected: number;
   coinsTotal: number;
   elapsedMs: number;
@@ -61,6 +64,7 @@ export function createRunState(init: {
     messageUntilMs: 0,
     dust: 0,
     warning: null,
+    combat: null,
     coinsCollected: 0,
     elapsedMs: 0,
     ship: { x: 0, y: 0, vx: 0, vy: 0, onGround: true, thrusting: false },

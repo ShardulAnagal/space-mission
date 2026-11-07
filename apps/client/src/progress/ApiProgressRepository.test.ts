@@ -88,12 +88,18 @@ describe('ApiProgressRepository', () => {
     expect(snapshot.progress.levels['sol-mercury-demo']?.bestCoins).toBe(9);
   });
 
-  it('submits only levelId, time and coin ids, and uses the server’s result', async () => {
+  it('submits level, time, coin ids, enemies and hits (no stars), and uses the server’s result', async () => {
     const { repo, fetchMock } = setup(server);
     await repo.load();
     const { outcome, snapshot } = await repo.saveResult(run());
     expect(sentRuns(fetchMock)).toEqual([
-      { levelId: 'sol-mercury-demo', timeMs: 9000, collectedCoinIds: mercuryIds },
+      {
+        levelId: 'sol-mercury-demo',
+        timeMs: 9000,
+        collectedCoinIds: mercuryIds,
+        destroyedEnemyIds: [],
+        hitsTaken: 0,
+      },
     ]);
     expect(outcome.coinsBanked).toBe(9);
     expect(outcome.unlockedLevelIds).toEqual(['sol-venus-demo']);

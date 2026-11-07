@@ -7,3 +7,4 @@ export * from './progression/stars.js';
 export * from './progression/progress.js';
 export * from './progression/validation.js';
 export * from './accounts.js';
+export * from './combat.js';

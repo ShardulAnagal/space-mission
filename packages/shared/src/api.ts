@@ -63,6 +63,10 @@ export interface RunSubmission {
   levelId: LevelId;
   timeMs: number;
   collectedCoinIds: string[];
+  /** Combat levels: destroyed enemy ids (validated against the level). Default []. */
+  destroyedEnemyIds?: string[];
+  /** Combat levels: hits taken. Self-reported (the server can only sanity-check it). Default 0. */
+  hitsTaken?: number;
 }
 
 export interface RunResultSummary {

@@ -1,6 +1,10 @@
+import { enemyIdsOf, isWaveEnemyType } from '../combat.js';
 import { fastestPossibleSeconds } from './hazards.js';
 import {
   COIN_RADIUS,
+  COMBAT_LIMITS,
+  POWER_UP_TYPES,
+  TUTORIAL_ACTIONS,
   HAZARD_LIMITS,
   LEVEL_GROUND_Y,
   type AsteroidSpawn,
@@ -194,7 +198,7 @@ export function validateLevel(level: LevelDefinition): string[] {
     if (!(p.fromX >= 0 && p.fromX < p.toX && p.toX <= level.width)) {
       errors.push(`prompt ${p.id} range must satisfy 0 <= fromX < toX <= width`);
     }
-    if (p.completeOn && !['thrust', 'steer', 'coin'].includes(p.completeOn)) {
+    if (p.completeOn && !TUTORIAL_ACTIONS.includes(p.completeOn)) {
       errors.push(`prompt ${p.id} has an unknown completeOn action`);
     }
   }
@@ -204,33 +208,137 @@ export function validateLevel(level: LevelDefinition): string[] {
   for (const zone of level.hazards ?? []) {
     checkId(zone.id);
     const name = `${zone.type} zone ${zone.id}`;
-    if (!(zone.fromX < zone.toX) || zone.fromX < 0 || zone.toX > level.width) {
+    const [fromX, toX] =
+      zone.type === 'geyser'
+        ? [zone.x - zone.width / 2, zone.x + zone.width / 2]
+        : [zone.fromX, zone.toX];
+    if (!(fromX < toX) || fromX < 0 || toX > level.width) {
       errors.push(`${name} range must satisfy 0 <= fromX < toX <= width`);
     }
-    if (zone.fromX < level.start.x + H.minLeadInPx) {
+    if (fromX < level.start.x + H.minLeadInPx) {
       errors.push(`${name} starts too close to the start to be seen coming`);
     }
-    if (zone.toX > finish.x) errors.push(`${name} extends past the finish gate`);
-    if (zone.gust) {
-      if (!(zone.gust.periodSeconds >= H.minGustPeriodSeconds)) {
-        errors.push(`${name} gust period must be at least ${H.minGustPeriodSeconds}s`);
+    if (toX > finish.x) errors.push(`${name} extends past the finish gate`);
+
+    if (zone.type === 'wind' || zone.type === 'dust') {
+      if (zone.gust) {
+        if (!(zone.gust.periodSeconds >= H.minGustPeriodSeconds)) {
+          errors.push(`${name} gust period must be at least ${H.minGustPeriodSeconds}s`);
+        }
+        if (!(zone.gust.minFactor >= -1 && zone.gust.minFactor <= 1)) {
+          errors.push(`${name} gust minFactor must be between -1 and 1`);
+        }
       }
-      if (!(zone.gust.minFactor >= -1 && zone.gust.minFactor <= 1)) {
-        errors.push(`${name} gust minFactor must be between -1 and 1`);
+      const force = zone.type === 'wind' ? zone.force : zone.push;
+      if (force && (Math.abs(force.x) > H.maxWindX || Math.abs(force.y) > H.maxWindY)) {
+        errors.push(
+          `${name} is stronger than the ship can fight (max ${H.maxWindX}/${H.maxWindY})`,
+        );
+      }
+      if (zone.type === 'wind') {
+        const top = zone.top ?? 0;
+        const bottom = zone.bottom ?? LEVEL_GROUND_Y;
+        if (!(top >= 0 && top < bottom && bottom <= LEVEL_GROUND_Y)) {
+          errors.push(`${name} band must satisfy 0 <= top < bottom <= ground`);
+        }
+      } else if (!(zone.density > 0 && zone.density <= H.maxDustDensity)) {
+        errors.push(`${name} density must be in (0, ${H.maxDustDensity}]`);
+      }
+    } else if (zone.type === 'geyser') {
+      if (!(zone.width >= 40 && zone.width <= 160)) errors.push(`${name} width must be 40–160px`);
+      if (!(zone.height >= 120 && zone.height <= 720))
+        errors.push(`${name} height must be 120–720px`);
+      if (!(zone.warnSeconds >= H.minWarningSeconds)) {
+        errors.push(`${name} needs at least ${H.minWarningSeconds}s of warning`);
+      }
+      if (!(zone.eruptSeconds > 0 && zone.eruptSeconds <= 3))
+        errors.push(`${name} eruption must last 0–3s`);
+      if (!(zone.periodSeconds >= zone.warnSeconds + zone.eruptSeconds + 1)) {
+        errors.push(`${name} period must leave at least 1s of calm`);
+      }
+    } else {
+      if (!(zone.warnSeconds >= H.minFlareWarningSeconds)) {
+        errors.push(`${name} needs at least ${H.minFlareWarningSeconds}s of warning`);
+      }
+      if (!(zone.durationSeconds > 0 && zone.durationSeconds <= 2)) {
+        errors.push(`${name} flare must last 0–2s`);
+      }
+      if (!(zone.periodSeconds >= zone.warnSeconds + zone.durationSeconds + 3)) {
+        errors.push(`${name} period must leave at least 3s between flares`);
+      }
+      // Shelter must always be close: shadows (static obstacles) no more than maxShadowGap apart.
+      const shelters = staticRocks
+        .filter((r) => r.x >= zone.fromX && r.x <= zone.toX && r.y + r.radius < LEVEL_GROUND_Y - 60)
+        .map((r) => r.x)
+        .sort((a, b) => a - b);
+      const stops = [zone.fromX, ...shelters, zone.toX];
+      const widest = Math.max(...stops.slice(1).map((x, i) => x - (stops[i] ?? x)));
+      if (widest > H.maxShadowGapPx) {
+        errors.push(
+          `${name} has a stretch of ${Math.round(widest)}px without shelter (max ${H.maxShadowGapPx})`,
+        );
       }
     }
-    const force = zone.type === 'wind' ? zone.force : zone.push;
-    if (force && (Math.abs(force.x) > H.maxWindX || Math.abs(force.y) > H.maxWindY)) {
-      errors.push(`${name} is stronger than the ship can fight (max ${H.maxWindX}/${H.maxWindY})`);
+  }
+
+  // ── Enemies, power-ups and the boss ──
+  const W = COMBAT_LIMITS;
+  for (const wave of level.enemyWaves ?? []) {
+    checkId(wave.id);
+    const name = `wave ${wave.id}`;
+    if (!isWaveEnemyType(wave.type)) errors.push(`${name} has an unknown enemy type`);
+    if (!(Number.isInteger(wave.count) && wave.count >= 1 && wave.count <= W.maxWaveSize)) {
+      errors.push(`${name} count must be 1–${W.maxWaveSize}`);
     }
-    if (zone.type === 'wind') {
-      const top = zone.top ?? 0;
-      const bottom = zone.bottom ?? LEVEL_GROUND_Y;
-      if (!(top >= 0 && top < bottom && bottom <= LEVEL_GROUND_Y)) {
-        errors.push(`${name} band must satisfy 0 <= top < bottom <= ground`);
+    if (wave.type === 'swarm' && wave.count < 3)
+      errors.push(`${name} swarm needs at least 3 drones`);
+    if (!(wave.triggerX >= W.minTriggerX && wave.triggerX <= finish.x)) {
+      errors.push(`${name} trigger must be between x=${W.minTriggerX} and the finish gate`);
+    }
+    if (!(wave.y >= W.minEnemyY && wave.y <= LEVEL_GROUND_Y - W.minEnemyY)) {
+      errors.push(`${name} y must keep enemies inside the sky`);
+    }
+    if (wave.formation && !['single', 'line', 'column', 'v'].includes(wave.formation)) {
+      errors.push(`${name} has an unknown formation`);
+    }
+    if (wave.path && (wave.type !== 'scout' || !['sine', 'swoop'].includes(wave.path))) {
+      errors.push(`${name} path is only for scouts (sine or swoop)`);
+    }
+    if (wave.drop && !POWER_UP_TYPES.includes(wave.drop))
+      errors.push(`${name} drops an unknown power-up`);
+  }
+  const enemyIds = enemyIdsOf(level);
+  if (new Set(enemyIds).size !== enemyIds.length) errors.push('enemy ids are not unique');
+
+  for (const power of level.powerUps ?? []) {
+    checkId(power.id);
+    if (!POWER_UP_TYPES.includes(power.type))
+      errors.push(`power-up ${power.id} has an unknown type`);
+    if (!inside(power, COIN_RADIUS) || power.x >= finish.x) {
+      errors.push(`power-up ${power.id} is outside the playable level`);
+    }
+    for (const rock of staticRocks) {
+      if (Math.hypot(power.x - rock.x, power.y - rock.y) < rock.radius + R.coinRockClearance) {
+        errors.push(`power-up ${power.id} is too close to static asteroid ${rock.id}`);
       }
-    } else if (!(zone.density > 0 && zone.density <= H.maxDustDensity)) {
-      errors.push(`${name} density must be in (0, ${H.maxDustDensity}]`);
+    }
+  }
+
+  if (level.boss) {
+    const boss = level.boss;
+    checkId(boss.id);
+    if (!(boss.x >= finish.x - W.bossArenaPx && boss.x <= finish.x - 150)) {
+      errors.push(`boss ${boss.id} must hover in the last ${W.bossArenaPx}px before the gate`);
+    }
+    if (!(boss.y >= 150 && boss.y <= LEVEL_GROUND_Y - 150))
+      errors.push(`boss ${boss.id} must be in the sky`);
+    for (const rock of level.asteroids) {
+      for (const p of pathPoints(rock)) {
+        if (p.x > finish.x - W.bossArenaPx) {
+          errors.push(`asteroid ${rock.id} is inside the boss arena`);
+          break;
+        }
+      }
     }
   }
 

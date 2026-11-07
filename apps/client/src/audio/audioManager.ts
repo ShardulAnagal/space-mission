@@ -17,7 +17,32 @@ import {
 } from './settings';
 
 export type Sfx =
-  'click' | 'coin' | 'crash' | 'complete' | 'countdown' | 'go' | 'unlock' | 'checkpoint' | 'prompt';
+  | 'click'
+  | 'coin'
+  | 'crash'
+  | 'complete'
+  | 'countdown'
+  | 'go'
+  | 'unlock'
+  | 'checkpoint'
+  | 'prompt'
+  // Combat (Phase 5)
+  | 'shot'
+  | 'overheat'
+  | 'bulletHit'
+  | 'rockBreak'
+  | 'enemyExplode'
+  | 'playerHit'
+  | 'shieldBreak'
+  | 'shieldRecharge'
+  | 'powerUp'
+  | 'geyserWarning'
+  | 'flareWarning'
+  | 'bossWarning'
+  | 'bossCharge'
+  | 'gateUnlock'
+  | 'lockOn'
+  | 'enemyShot';
 
 interface PlayingTrack {
   name: TrackName;
@@ -222,8 +247,19 @@ export class AudioManager {
     gain.connect(destination);
     const v = event.velocity;
 
-    if (event.voice === 'hat' || event.voice === 'kick') {
-      if (event.voice === 'hat' && this.noiseBuffer) {
+    if (event.voice === 'hat' || event.voice === 'kick' || event.voice === 'snare') {
+      if (event.voice === 'snare' && this.noiseBuffer) {
+        const source = ctx.createBufferSource();
+        source.buffer = this.noiseBuffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 1800;
+        filter.Q.value = 0.8;
+        source.connect(filter).connect(gain);
+        this.envelope(gain, start, 0.002, v * 0.6, start + 0.14, 0.12);
+        source.start(start);
+        source.stop(start + 0.16);
+      } else if (event.voice === 'hat' && this.noiseBuffer) {
         const source = ctx.createBufferSource();
         source.buffer = this.noiseBuffer;
         const filter = ctx.createBiquadFilter();
@@ -369,6 +405,71 @@ export class AudioManager {
       case 'go':
         this.tone(990, t, 0.3, { peak: 0.24 });
         this.tone(1485, t, 0.3, { type: 'triangle', peak: 0.1 });
+        break;
+      case 'shot':
+        this.tone(1650, t, 0.06, { type: 'square', peak: 0.05, slideTo: 900 });
+        break;
+      case 'enemyShot':
+        this.tone(520, t, 0.14, { type: 'triangle', peak: 0.12, slideTo: 300 });
+        break;
+      case 'overheat':
+        this.noiseBurst(t, 0.45, 5000, 600, 0.22);
+        this.tone(330, t, 0.35, { type: 'sawtooth', peak: 0.08, slideTo: 160 });
+        break;
+      case 'bulletHit':
+        this.tone(900, t, 0.05, { type: 'triangle', peak: 0.08, slideTo: 500 });
+        break;
+      case 'rockBreak':
+        this.noiseBurst(t, 0.35, 1800, 200, 0.35);
+        this.tone(150, t, 0.25, { slideTo: 60, peak: 0.25 });
+        break;
+      case 'enemyExplode':
+        this.noiseBurst(t, 0.5, 3000, 300, 0.4);
+        this.tone(220, t, 0.3, { type: 'square', slideTo: 55, peak: 0.12 });
+        break;
+      case 'playerHit':
+        this.tone(200, t, 0.3, { type: 'sawtooth', slideTo: 80, peak: 0.22 });
+        this.noiseBurst(t, 0.25, 2500, 400, 0.3);
+        break;
+      case 'shieldBreak':
+        [1200, 900, 600].forEach((f, i) =>
+          this.tone(f, t + i * 0.04, 0.18, { type: 'triangle', peak: 0.16 }),
+        );
+        break;
+      case 'shieldRecharge':
+        [600, 900, 1200].forEach((f, i) => this.tone(f, t + i * 0.06, 0.2, { peak: 0.1 }));
+        break;
+      case 'powerUp':
+        [660, 880, 1100, 1320].forEach((f, i) =>
+          this.tone(f, t + i * 0.05, 0.2, { type: 'triangle', peak: 0.18 }),
+        );
+        break;
+      case 'geyserWarning':
+        this.tone(110, t, 0.6, { type: 'sawtooth', peak: 0.06, slideTo: 220 });
+        this.noiseBurst(t, 0.6, 400, 900, 0.12);
+        break;
+      case 'flareWarning':
+        [880, 660].forEach((f, i) =>
+          this.tone(f, t + i * 0.18, 0.16, { type: 'square', peak: 0.08 }),
+        );
+        break;
+      case 'bossWarning':
+        [0, 0.45].forEach((d) =>
+          this.tone(220, t + d, 0.35, { type: 'sawtooth', peak: 0.14, slideTo: 330 }),
+        );
+        break;
+      case 'bossCharge':
+        this.tone(300, t, 0.5, { type: 'sine', peak: 0.1, slideTo: 900 });
+        break;
+      case 'lockOn':
+        [1400, 1400].forEach((f, i) =>
+          this.tone(f, t + i * 0.12, 0.07, { type: 'square', peak: 0.06 }),
+        );
+        break;
+      case 'gateUnlock':
+        [523.3, 784, 1046.5, 1568].forEach((f, i) =>
+          this.tone(f, t + i * 0.08, 0.6, { type: 'triangle', peak: 0.18 }),
+        );
         break;
       case 'unlock':
         [392, 523.3, 659.3, 784, 1046.5].forEach((f, i) =>

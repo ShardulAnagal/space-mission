@@ -28,8 +28,11 @@ export interface CoinSpawn {
   y: number;
 }
 
-/** How an obstacle is drawn. All kinds behave the same (circular hitbox). */
-export type ObstacleKind = 'rock' | 'ice' | 'satellite' | 'debris';
+/**
+ * How an obstacle is drawn. All kinds share the circular hitbox. In combat levels rock, ice and
+ * debris can be shot apart; "metal" is indestructible (and looks clearly different).
+ */
+export type ObstacleKind = 'rock' | 'ice' | 'satellite' | 'debris' | 'metal';
 
 /**
  * An asteroid (or other obstacle). Three behaviours, freely combined:
@@ -51,8 +54,19 @@ export interface AsteroidSpawn {
   patrol?: PatrolPath;
 }
 
-/** Player actions a tutorial prompt can wait for. */
-export type TutorialAction = 'thrust' | 'steer' | 'coin';
+/** Player actions a tutorial prompt can wait for (the last four only happen in combat levels). */
+export type TutorialAction =
+  'thrust' | 'steer' | 'coin' | 'fire' | 'destroy' | 'overheat' | 'split';
+
+export const TUTORIAL_ACTIONS: readonly TutorialAction[] = [
+  'thrust',
+  'steer',
+  'coin',
+  'fire',
+  'destroy',
+  'overheat',
+  'split',
+];
 
 /**
  * On-screen tutorial text, shown while the ship's x is within [fromX, toX).
@@ -101,7 +115,79 @@ export interface DustZone {
   gust?: Gust;
 }
 
-export type Hazard = WindZone | DustZone;
+/**
+ * A lava geyser (combat levels): a warning bubble at the ground for `warnSeconds`, then a
+ * column erupts up to `height` px above the ground for `eruptSeconds`. Repeats every period.
+ */
+export interface GeyserZone {
+  type: 'geyser';
+  id: string;
+  x: number;
+  width: number;
+  /** Eruption height above the ground, px. */
+  height: number;
+  periodSeconds: number;
+  warnSeconds: number;
+  eruptSeconds: number;
+  /** Shifts this geyser's cycle (so neighbours don't erupt together). */
+  offsetSeconds?: number;
+}
+
+/**
+ * Star flares (combat levels): a warning (tint, HUD countdown) for `warnSeconds`, then the flare
+ * hits for `durationSeconds`. Inside [fromX, toX) it damages the ship unless the ship is in a
+ * rock's shadow (light comes straight down) or its shield takes the hit.
+ */
+export interface FlareZone {
+  type: 'flare';
+  id: string;
+  fromX: number;
+  toX: number;
+  periodSeconds: number;
+  warnSeconds: number;
+  durationSeconds: number;
+  offsetSeconds?: number;
+}
+
+export type Hazard = WindZone | DustZone | GeyserZone | FlareZone;
+
+/** Enemy types that come in waves (the boss is placed separately). */
+export type WaveEnemyType = 'scout' | 'shooter' | 'kamikaze' | 'swarm';
+export type Formation = 'single' | 'line' | 'column' | 'v';
+export type PowerUpType = 'repair' | 'shield' | 'rapid';
+
+/**
+ * A wave of enemies, spawned just off the right edge of the screen when the camera's right edge
+ * reaches `triggerX`. Enemy ids are `${id}-1` … `${id}-${count}` (see enemyIdsOf).
+ */
+export interface EnemyWave {
+  id: string;
+  triggerX: number;
+  type: WaveEnemyType;
+  count: number;
+  /** Centre height of the wave, px. */
+  y: number;
+  formation?: Formation;
+  /** Scouts only: wavy flight or a dive towards the middle of the screen. */
+  path?: 'sine' | 'swoop';
+  /** Dropped where the wave's last enemy is destroyed. */
+  drop?: PowerUpType;
+}
+
+export interface PowerUpSpawn {
+  id: string;
+  type: PowerUpType;
+  x: number;
+  y: number;
+}
+
+/** The mini-boss guarding a locked warp gate. Its health comes from ENEMY_STATS.boss. */
+export interface BossSpawn {
+  id: string;
+  /** Where the boss hovers (it must be in the last screen before the gate). */
+  x: number;
+  y: number;
+}
 
 /** A respawn point used by training levels: after a crash the ship restarts here. */
 export interface Checkpoint {
@@ -139,6 +225,11 @@ export interface LevelDefinition {
   hazards?: readonly Hazard[];
   /** Respawn points, left to right (training levels: a crash restarts from the last one passed). */
   checkpoints?: readonly Checkpoint[];
+  /** Combat levels only. */
+  enemyWaves?: readonly EnemyWave[];
+  powerUps?: readonly PowerUpSpawn[];
+  /** A boss locks the warp gate until it is destroyed. */
+  boss?: BossSpawn;
 }
 
 /** World height of every level, px (one screen). */
@@ -174,4 +265,23 @@ export const HAZARD_LIMITS = {
    * client's `tuning.windDriftDamping` must not be lower, or honest runs could look implausible.
    */
   referenceDriftDamping: 2,
+  /** Geysers must bubble for at least this long before erupting. */
+  minWarningSeconds: 1,
+  /** Flares must be announced at least this long before they hit. */
+  minFlareWarningSeconds: 2,
+  /** In a flare zone, shadows (static obstacles) are at most this far apart. */
+  maxShadowGapPx: 1000,
 } as const;
+
+/** Limits for enemy waves, power-ups and the boss. */
+export const COMBAT_LIMITS = {
+  maxWaveSize: 12,
+  /** The camera's right edge starts at x = 1600; triggers further right give a moment to settle. */
+  minTriggerX: 2000,
+  /** Enemies stay at least this far from the ceiling and the ground. */
+  minEnemyY: 80,
+  /** The boss hovers within this distance before the gate; no asteroids may enter it. */
+  bossArenaPx: 900,
+} as const;
+
+export const POWER_UP_TYPES: readonly PowerUpType[] = ['repair', 'shield', 'rapid'];

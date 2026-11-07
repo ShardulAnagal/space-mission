@@ -16,6 +16,22 @@ import {
   paintSparkle,
   paintStreak,
 } from '../art/sprites';
+import {
+  paintBarrier,
+  paintBolt,
+  paintBoss,
+  paintCore,
+  paintCrack,
+  paintDrone,
+  paintEnemyBullet,
+  paintKamikaze,
+  paintLava,
+  paintMetal,
+  paintPowerUp,
+  paintReticle,
+  paintScout,
+  paintShooter,
+} from '../art/combatSprites';
 import { seedFromString } from './logic/random';
 
 /**
@@ -31,6 +47,21 @@ export const FRAMES = {
   streak: 'streak',
   beacon: 'beacon',
   pylon: 'pylon',
+} as const;
+
+/** Combat frames (also in the one atlas). */
+export const COMBAT_FRAMES = {
+  bolt: 'bolt',
+  enemyBullet: 'enemy-bullet',
+  scout: 'enemy-scout',
+  shooter: 'enemy-shooter',
+  kamikaze: 'enemy-kamikaze',
+  swarm: 'enemy-swarm',
+  boss: 'boss',
+  core: 'boss-core',
+  reticle: 'reticle',
+  barrier: 'barrier',
+  lava: 'lava',
 } as const;
 
 export const ANIMS = {
@@ -49,6 +80,7 @@ const COIN_FRAMES = 12;
 const ROCK_VARIANTS = 5;
 const ICE_VARIANTS = 3;
 const DEBRIS_VARIANTS = 2;
+const METAL_VARIANTS = 3;
 /** Obstacle frames are painted at this size and scaled to each obstacle's radius. */
 export const OBSTACLE_FRAME = 160;
 
@@ -91,6 +123,26 @@ function atlasItems(): AtlasItem[] {
   for (let v = 0; v < ICE_VARIANTS; v++) square(`ice-${v}`, (c, s) => paintIce(c, s, v));
   for (let v = 0; v < DEBRIS_VARIANTS; v++) square(`debris-${v}`, (c, s) => paintDebris(c, s, v));
   square('satellite', (c, s) => paintSatellite(c, s));
+  for (let v = 0; v < METAL_VARIANTS; v++) square(`metal-${v}`, (c, s) => paintMetal(c, s, v));
+  for (let stage = 1; stage <= 3; stage++)
+    square(`crack-${stage}`, (c, s) => paintCrack(c, s, stage));
+  const F = COMBAT_FRAMES;
+  items.push(
+    { name: F.bolt, w: 34, h: 10, paint: paintBolt },
+    { name: F.enemyBullet, w: 22, h: 22, paint: paintEnemyBullet },
+    { name: F.scout, w: 56, h: 32, paint: paintScout },
+    { name: F.shooter, w: 72, h: 52, paint: paintShooter },
+    { name: F.kamikaze, w: 44, h: 44, paint: paintKamikaze },
+    { name: F.swarm, w: 30, h: 30, paint: paintDrone },
+    { name: F.boss, w: 240, h: 200, paint: paintBoss },
+    { name: F.core, w: 64, h: 64, paint: paintCore },
+    { name: F.reticle, w: 64, h: 64, paint: paintReticle },
+    { name: F.barrier, w: 64, h: 256, paint: paintBarrier },
+    { name: F.lava, w: 64, h: 256, paint: paintLava },
+  );
+  for (const type of ['repair', 'shield', 'rapid'] as const) {
+    items.push({ name: `power-${type}`, w: 46, h: 46, paint: (c, w) => paintPowerUp(c, w, type) });
+  }
   return items;
 }
 
@@ -104,6 +156,8 @@ export function obstacleFrame(spawn: AsteroidSpawn): string {
       return `debris-${hash % DEBRIS_VARIANTS}`;
     case 'satellite':
       return 'satellite';
+    case 'metal':
+      return `metal-${hash % METAL_VARIANTS}`;
     default:
       return `rock-${hash % ROCK_VARIANTS}`;
   }
@@ -112,7 +166,7 @@ export function obstacleFrame(spawn: AsteroidSpawn): string {
 /** Builds the sprite atlas and animations once per game (idempotent across scene restarts). */
 export function ensureTextures(scene: Phaser.Scene): void {
   if (!scene.textures.exists(ATLAS)) {
-    const { canvas, frames } = buildAtlas(atlasItems(), 1024);
+    const { canvas, frames } = buildAtlas(atlasItems(), 2048);
     const texture = scene.textures.addCanvas(ATLAS, canvas);
     if (!texture) throw new Error('Could not create the sprite atlas');
     for (const f of frames) texture.add(f.name, 0, f.x, f.y, f.w, f.h);

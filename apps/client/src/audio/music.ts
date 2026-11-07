@@ -4,7 +4,7 @@
  * Pure: `barEvents` is deterministic and unit-tested; the AudioManager plays the events.
  */
 
-export type Voice = 'pad' | 'bass' | 'arp' | 'pluck' | 'kick' | 'hat';
+export type Voice = 'pad' | 'bass' | 'arp' | 'pluck' | 'kick' | 'hat' | 'snare';
 
 export interface NoteEvent {
   /** Seconds from the start of the bar. */
@@ -23,10 +23,12 @@ export interface Track {
   /** Chords as MIDI note numbers (root first), one per bar. */
   chords: readonly (readonly number[])[];
   /** Which parts play. */
-  parts: readonly ('pad' | 'bass8' | 'bassHalf' | 'arp8' | 'arp16' | 'pluck' | 'drums')[];
+  parts: readonly (
+    'pad' | 'bass8' | 'bassHalf' | 'arp8' | 'arp16' | 'pluck' | 'drums' | 'drumsHeavy'
+  )[];
 }
 
-export type TrackName = 'menu' | 'gameplay';
+export type TrackName = 'menu' | 'gameplay' | 'combat' | 'boss';
 
 export const TRACKS: Readonly<Record<TrackName, Track>> = {
   // Calm: A minor 9 → F maj 7 → C maj 7 → G 6, slow pads and soft plucks.
@@ -50,6 +52,28 @@ export const TRACKS: Readonly<Record<TrackName, Track>> = {
       [48, 52, 55, 60],
     ],
     parts: ['pad', 'bass8', 'arp16', 'drums'],
+  },
+  // Combat levels: more intense. E minor → C → G → D, driving bass and a kick on every beat.
+  combat: {
+    bpm: 126,
+    chords: [
+      [52, 55, 59, 64],
+      [48, 52, 55, 60],
+      [55, 59, 62, 67],
+      [50, 54, 57, 62],
+    ],
+    parts: ['pad', 'bass8', 'arp16', 'drumsHeavy'],
+  },
+  // Boss fight: darker and faster. C minor → A♭ → E♭ → G (major, for tension).
+  boss: {
+    bpm: 140,
+    chords: [
+      [48, 51, 55, 60],
+      [44, 48, 51, 56],
+      [51, 55, 58, 63],
+      [43, 47, 50, 55],
+    ],
+    parts: ['pad', 'bass8', 'arp16', 'drumsHeavy'],
   },
 };
 
@@ -134,6 +158,14 @@ export function barEvents(track: Track, bar: number): NoteEvent[] {
         for (let i = 0; i < 4; i++) {
           if (i % 2 === 0) add(i * beat, 0.2, 'kick', 36, 0.55);
           add(i * beat + beat / 2, 0.05, 'hat', 0, 0.18);
+        }
+        break;
+      case 'drumsHeavy':
+        for (let i = 0; i < 4; i++) {
+          add(i * beat, 0.2, 'kick', 36, 0.6);
+          if (i % 2 === 1) add(i * beat, 0.15, 'snare', 0, 0.4);
+          add(i * beat + beat / 2, 0.05, 'hat', 0, 0.2);
+          add(i * beat + beat * 0.75, 0.04, 'hat', 0, 0.1);
         }
         break;
     }

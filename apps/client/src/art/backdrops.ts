@@ -3,7 +3,8 @@
  * coordinates at camera scroll 0; `scroll` is the parallax factor (0 = fixed, 1 = moves with
  * the world). Far layers barely move, which reads as distance.
  */
-export type NearEffect = 'none' | 'dust' | 'clouds' | 'ringParticles' | 'ice' | 'streaks' | 'heat';
+export type NearEffect =
+  'none' | 'dust' | 'clouds' | 'ringParticles' | 'ice' | 'streaks' | 'heat' | 'embers';
 
 export interface BodyPlacement {
   x: number;
@@ -19,6 +20,10 @@ export interface Backdrop {
   /** Starfield brightness (0 hides it: a bright, hazy sky). */
   stars: number;
   sun: BodyPlacement;
+  /** The system's star colours (key into STAR_COLOURS; default: the Sun). */
+  star?: string;
+  /** More stars (e.g. 55 Cancri's distant red-dwarf companion). */
+  extraStars?: readonly (BodyPlacement & { star: string })[];
   /**
    * The level's planet, large in the background. Key into PLANET_ART. `horizon` planets rise
    * from the bottom (their view is tilted so mid-latitudes show); others hang in the sky.
@@ -103,5 +108,63 @@ export const BACKDROPS: Readonly<Record<string, Backdrop>> = {
     // No ambient streaks: on Neptune, streaks always mean a wind zone (readability).
     near: 'none',
     nearColour: '#cfe0ff',
+  },
+
+  // ── Exoplanets (Phase 5) ──
+  'hr8799-e': {
+    sky: { top: '#0a0618', bottom: '#3a1a4a', topAlpha: 0.6, bottomAlpha: 0.5 },
+    stars: 1,
+    // A bright white young star, with its other huge glowing giants in the sky.
+    star: 'hr8799',
+    sun: { x: 1380, y: 150, r: 70, scroll: 0.015 },
+    planet: { art: 'hrGiant', horizon: true, x: 800, y: 1680, r: 1150, scroll: 0.03 },
+    moons: [
+      { art: 'hrGiantB', x: 300, y: 230, r: 120, scroll: 0.04 },
+      { art: 'hrGiantC', x: 900, y: 140, r: 70, scroll: 0.05 },
+    ],
+    near: 'dust',
+    nearColour: '#d8c8ff',
+  },
+  '55cnc-e': {
+    sky: { top: '#1a0606', bottom: '#5a1a0a', topAlpha: 0.65, bottomAlpha: 0.6 },
+    stars: 0.5,
+    // Two suns: the orange main star (huge: the planet orbits very close) and a distant red dwarf.
+    star: '55cnc',
+    sun: { x: 1250, y: 210, r: 170, scroll: 0.015 },
+    extraStars: [{ x: 260, y: 140, r: 10, scroll: 0.02, star: 'trappist1' }],
+    planet: { art: 'lava', horizon: true, x: 900, y: 1700, r: 1150, scroll: 0.03 },
+    near: 'embers',
+    nearColour: '#ff9a4a',
+  },
+  'trappist1-b': {
+    sky: { top: '#0e0404', bottom: '#3a0e0a', topAlpha: 0.6, bottomAlpha: 0.55 },
+    stars: 0.9,
+    // A dim red star, with the other TRAPPIST-1 planets close by in the sky.
+    star: 'trappist1',
+    sun: { x: 1380, y: 200, r: 150, scroll: 0.015 },
+    planet: { art: 'trappistB', horizon: true, x: 800, y: 1720, r: 1150, scroll: 0.03 },
+    moons: [
+      { art: 'trappistC', x: 260, y: 200, r: 60, scroll: 0.04 },
+      { art: 'trappistE', x: 620, y: 120, r: 42, scroll: 0.045 },
+      { art: 'trappistF', x: 900, y: 260, r: 34, scroll: 0.05 },
+    ],
+    near: 'none',
+    nearColour: '#ffb8a0',
+  },
+  'kepler90-b': {
+    sky: { top: '#040a12', bottom: '#14304a', topAlpha: 0.6, bottomAlpha: 0.5 },
+    stars: 1,
+    // A warm Sun-like star and a line-up of planets: the "mirror of our Solar System".
+    star: 'kepler90',
+    sun: { x: 1450, y: 140, r: 55, scroll: 0.015 },
+    planet: { art: 'keplerB', horizon: true, x: 800, y: 1720, r: 1150, scroll: 0.03 },
+    moons: [
+      { art: 'keplerIce', x: 1180, y: 250, r: 22, scroll: 0.05 },
+      { art: 'keplerIce', x: 930, y: 200, r: 30, scroll: 0.05 },
+      { art: 'keplerGiant', x: 640, y: 170, r: 48, scroll: 0.045 },
+      { art: 'keplerGiant', x: 300, y: 150, r: 75, scroll: 0.04 },
+    ],
+    near: 'none',
+    nearColour: '#ffe8c0',
   },
 };

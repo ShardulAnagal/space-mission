@@ -48,9 +48,25 @@ export function LevelIntroScreen() {
             {planet.name}
           </h2>
           <p className="intro-gravity">
-            <strong>Gravity {formatGravity(planet.gravityMultiplier)}</strong> ·{' '}
-            {describeGravity(planet.gravityMultiplier)}
+            <strong>Gravity {formatGravity(planet.gravityMultiplier)}</strong>
+            {planet.gravitySource === 'gameplay' && (
+              <span
+                className="gravity-note"
+                title="No reliable measured value exists for this planet"
+              >
+                {' '}
+                (gameplay value)
+              </span>
+            )}{' '}
+            · {describeGravity(planet.gravityMultiplier)}
           </p>
+          {planet.combatEnabled && (
+            <p className="intro-combat" data-testid="intro-combat">
+              <strong>Combat:</strong> hold <kbd>X</kbd> or <kbd>J</kbd> to fire. 3 hull points and
+              a recharging shield; watch the heat bar.
+              {level.boss ? ' A mothership guards the warp gate: destroy it to open the gate.' : ''}
+            </p>
+          )}
 
           <div className="segmented" role="tablist" aria-label="Level details">
             <button
@@ -102,6 +118,7 @@ export function LevelIntroScreen() {
               </li>
               <li>
                 <StarRow earned={3} size="sm" /> All {coinsTotal} coins in {par} or less
+                {planet.combatEnabled ? ', taking at most 1 hit' : ''}
               </li>
             </ul>
           )}

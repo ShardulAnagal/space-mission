@@ -142,6 +142,7 @@ function PlayScreen({ levelId }: { levelId: string }) {
             persistent={snapshot.persistent}
             pendingRuns={snapshot.pendingRuns}
             levelId={info ? levelId : undefined}
+            combat={info?.planet.combatEnabled ?? false}
             onRetry={retry}
             onNext={goNext}
             onMap={goMap}

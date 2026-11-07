@@ -192,40 +192,84 @@ Thrust-based flight against planet gravity. All physics is **delta-time based** 
 
 Collect coins → avoid asteroids and the planet's signature hazard → reach the finish gate. Hitting an asteroid ends the run (explosion, then the crash screen with an instant Retry). Retrying is fast, so levels stay short; the Solar System is forgiving through wide gaps and slow hazards rather than extra lives. Each planet adds its signature hazard (§5.8, §9.1); the training levels respawn at checkpoints instead of ending the run (§5.9).
 
-### 5.4 Combat loop (other systems)
+### 5.4 Combat (the four exoplanet systems; Phase 5)
 
-Everything above, plus:
+The Solar System stays combat-free: no weapon, and one hit is a crash. In the exoplanet systems (the catalogue's `combatEnabled` flag), everything above applies plus:
 
-- **Shooting** with a cooldown.
-- **Destructible asteroids** (some drop coins).
-- **Ship health and shields.** Damage taken affects the 3-star rating.
-- **Power-ups:** e.g. shield recharge, rapid fire, magnet (pulls in coins), short invulnerability.
-- **Enemy types:**
+- **Shooting:** hold **X** or **J** to fire straight ahead from the ship's nose (7 shots/s). Each shot adds heat (9 of 100). The gun cools all the time, and twice as fast once you stop firing.
+  - Sustained fire overheats it after about 5 seconds. The gun then locks for at least 1.2 s and until it has cooled to 40%.
+  - The HUD shows a heat bar ("OVERHEATED" when locked).
+  - An **Auto-fire** accessibility option (Settings) fires whenever an enemy or breakable rock is on screen ahead.
+- **Hull and shield:**
+  - The ship has 3 hull points plus a shield that absorbs one hit and recharges after 4 s without damage.
+  - After any hit the ship blinks and is invulnerable for 1 s, and it is knocked back from whatever hit it.
+  - At 0 hull it crashes exactly as in the Solar System.
+  - The HUD shows hull pips and a shield ring (which fills up while recharging).
+  - Touching an asteroid damages the ship instead of crashing it.
+- **Asteroids:**
+  - Normal rocks have health by size (about 1 hit per 20 px of radius). Big rocks (50 px and up) split into 2 fragments, or 3 from 85 px; smaller ones shatter.
+  - Fragments drift and bounce, and also hurt.
+  - **Metal rocks** (polished steel with rivets) can't be destroyed, so dodging still matters. Shots spark off them.
+  - Hits flash the rock and add cracks; big breaks shake the screen, unless **Reduced motion** is on (Settings; it also halves particles and defaults to the system preference).
+- **Power-ups** (placed in levels or dropped by a wave's last enemy):
+  - **Repair:** +1 hull.
+  - **Shield:** recharge it now.
+  - **Rapid fire:** 10 shots/s with no heat build-up, for 6 s.
 
-| Enemy    | Introduced                | Behaviour                                                          |
-| -------- | ------------------------- | ------------------------------------------------------------------ |
-| Scout    | HR 8799                   | Simple patrol/sine-wave paths; light damage                        |
-| Shooter  | 55 Cancri                 | Keeps distance and fires aimed shots                               |
-| Swarm    | TRAPPIST-1                | Groups of weak units with flocking motion                          |
-| Kamikaze | Kepler-90                 | Locks on and dives at the ship                                     |
-| Boss     | End of each combat system | Multi-phase pattern fight; Kepler-90 h is the Milky Way final boss |
+#### 5.4.1 Enemies
+
+Waves are defined in the level data. They spawn just off the right edge of the screen when the camera reaches their trigger point. Every attack is telegraphed.
+
+| Enemy    | First appears | Behaviour and telegraph                                                                                                                                                                       | Health | Points |
+| -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------ |
+| Scout    | HR 8799 e     | Flies in on a sine wave or a swoop towards the middle of the screen; contact damage only                                                                                                      | 2      | 100    |
+| Shooter  | 55 Cancri e   | Slides on screen, hovers, and every 2.4 s charges up (its cannon glows and a faint aim line shows) before firing one slow, aimed shot; leaves after 3 shots. Only fires while fully on screen | 4      | 250    |
+| Swarm    | TRAPPIST-1 b  | Groups of small drones in formation (line, column, V) weaving together; one hit each                                                                                                          | 1      | 50     |
+| Kamikaze | Kepler-90 b   | Appears near the right edge, locks on for 1.1 s (red reticle on the ship plus a warning line), then dashes in a straight line                                                                 | 1      | 150    |
+
+Enemies that leave the screen are gone. Ramming a scout, drone or kamikaze destroys it but doesn't count as shooting it down.
+
+#### 5.4.2 The mini-boss (Kepler-90 b)
+
+The warp gate at the end of Kepler-90 b is sealed by a red energy barrier until the **mothership** is destroyed.
+
+- **Arrival:** when the last screen comes into view, the boss arrives with a warning sound and the boss music. The camera holds the arena, and the arena closes behind the ship. A health bar appears at the top.
+- **Health:** 60.
+- **Phase 1:** aimed triple shots, and launching minion drones.
+- **Phase 2** (from half health):
+  - it is invulnerable for 1.5 s while it changes (a flash and an "ENRAGED" label);
+  - then it fires ring bursts with a gap to fly through, five-way aimed spreads, and minions, at a faster pace.
+- **Telegraphs:** every attack is preceded by 0.9 s in which the core swells and changes colour (red for aimed shots, amber with a visible ring for bursts, green for minions).
+- **Destroyed:** a big explosion, the barrier dissolves, the gate flashes, the "gate unlock" chime plays and "Warp gate open!" appears.
+- **Score:** worth a 3,000-point bonus.
+
+#### 5.4.3 Exoplanet levels
+
+Difficulty rises in order:
+
+| Level        | Theme and hazard                                                                                                                                                                                                                                                             | Layout idea                                                                                                                                             |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HR 8799 e    | Combat tutorial; dense debris belts. A bright white young star and huge glowing giant planets                                                                                                                                                                                | Step-by-step prompts that wait for you: fire → break a rock → overheat the gun → split a big rock; then metal rocks, the first scouts, two debris belts |
+| 55 Cancri e  | Lava geysers erupt from below, each announced by a growing, glowing bubble (and a rumble) 1.4 s before. Two suns: the orange star, huge and close, and a distant red-dwarf companion                                                                                         | Heavy gravity (2.27 g) keeps the route low between eruptions while the first shooters hover and fire                                                    |
+| TRAPPIST-1 b | Star flares: the screen tints, "☀ Flare incoming!" counts down for 2.5–3 s, then the flare burns anything not in a rock's shadow (shadows are always drawn, darker as a flare nears); the shield can take it as a hit. A dim red star with other TRAPPIST-1 planets close by | Two flare zones with metal shelters at most 1,000 px apart; swarms weave through                                                                        |
+| Kepler-90 b  | Everything: a headwind, geysers, a flare zone, all enemy types including kamikazes. A warm Sun-like star and a line-up of planets ("mirror of our Solar System")                                                                                                             | Ends with the mini-boss guarding the locked gate                                                                                                        |
 
 ### 5.5 Stars and scoring
 
 Every scored (non-demo) level awards **0–3 stars**. The best rating is kept.
 
-| Stars | Rule (implemented in `packages/shared/src/progression/stars.ts`)                                       |
-| ----- | ------------------------------------------------------------------------------------------------------ |
-| ★     | Complete the level (reach the finish gate)                                                             |
-| ★★    | Complete with **at least 70%** of the coins (`coins × 100 ≥ total × 70`, so exactly 70% counts)        |
-| ★★★   | **All** coins **and** a time **at or under par**. Combat systems will add a low-damage rule in Phase 5 |
+| Stars | Rule (implemented in `packages/shared/src/progression/stars.ts`)                                                 |
+| ----- | ---------------------------------------------------------------------------------------------------------------- |
+| ★     | Complete the level (reach the finish gate)                                                                       |
+| ★★    | Complete with **at least 70%** of the coins (`coins × 100 ≥ total × 70`, so exactly 70% counts)                  |
+| ★★★   | **All** coins **and** a time **at or under par**; on combat levels also **at most 1 hit taken** (shield or hull) |
 
 - Thresholds live in one config (`STAR_RULES`: `twoStarCoinPercent: 70`, `threeStarCoinPercent: 100`).
 - Each level defines `parTimeSeconds` and `minPlausibleTimeSeconds` (the fastest humanly possible time, for Phase 3 anti-cheat) in its level data; the coin total is the number of coins in the level.
 - The timer runs from "GO" to the finish gate.
 - Bests are kept **separately** per level: best stars (only ever go up), best time, and best coin count. A slower run with more coins still raises the best coin count.
 - Crashes are not recorded.
-- **Score** (for leaderboards) is deferred to Phase 3, together with leaderboards. It will combine coins, time bonus, enemies destroyed and damage avoided, and be defined in `shared`.
+- **Score** (for leaderboards): see §6.1. On combat levels it includes points for every enemy shot down and the boss bonus.
 - Training levels (the Mercury and Venus demos) award **no stars** but must be completed once: Mercury unlocks Venus, Venus unlocks Earth. They can be replayed at any time.
 
 ### 5.6 Progression and unlocking
@@ -300,7 +344,15 @@ Hazards are data in the level files (ARCHITECTURE "Level format"), so later leve
 score = coins × 100 + round(max(0, par − time) × 50)      (par and time in seconds)
 ```
 
-Every coin is worth 100 points, and every second under par adds 50 (no bonus at or over par). Example: all 13 Earth coins in 16.5 s against a 20 s par gives 1300 + 175 = 1475. Defined once as `calculateScore` in the shared package. Combat levels may add enemies and damage terms in Phase 5.
+Every coin is worth 100 points, and every second under par adds 50 (no bonus at or over par). Example: all 15 Earth coins in 20 s against a 23 s par gives 1500 + 150 = 1650.
+
+**Combat levels** add points for each enemy shot down (scout 100, shooter 250, kamikaze 150, swarm drone 50) and a **3,000-point boss bonus**:
+
+```
+score = coins × 100 + round(max(0, par − time) × 50) + Σ enemy points
+```
+
+Points are defined once in the shared package (`calculateScore`, `ENEMY_STATS`), so the client and server always agree.
 
 ## 7. Controls and accessibility (targets)
 

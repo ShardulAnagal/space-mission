@@ -140,6 +140,8 @@ export async function submitRun(
         timeMs: Math.round(submission.timeMs),
         coinsCollected: check.coinsCollected,
         coinIds: submission.collectedCoinIds,
+        destroyedEnemyIds: submission.destroyedEnemyIds ?? [],
+        hitsTaken: submission.hitsTaken ?? 0,
         stars: outcome.stars,
         score: outcome.score,
         coinsBanked: outcome.coinsBanked,

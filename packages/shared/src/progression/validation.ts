@@ -8,6 +8,7 @@ import { getLevel } from '../levels/registry.js';
 import type { LevelDefinition } from '../levels/levelTypes.js';
 import type { LevelId, Planet, StarRating } from '../types.js';
 import type { LevelRecord } from './progress.js';
+import { COMBAT_REFERENCE, enemyIdsOf, enemyPoints, maxEnemyPoints } from '../combat.js';
 import { calculateScore, calculateStars, type RunResult } from './stars.js';
 
 /** Why a result was rejected. Stable strings: the client and the API both use them. */
@@ -20,6 +21,11 @@ export type ResultRejection =
   | 'INVALID_COIN_ID'
   | 'DUPLICATE_COIN_ID'
   | 'TOO_MANY_COINS'
+  | 'INVALID_ENEMY_ID'
+  | 'DUPLICATE_ENEMY_ID'
+  | 'TOO_MANY_ENEMIES'
+  | 'BOSS_NOT_DEFEATED'
+  | 'INVALID_HITS'
   | 'INVALID_RECORD';
 
 export const REJECTION_MESSAGES: Readonly<Record<ResultRejection, string>> = {
@@ -31,6 +37,11 @@ export const REJECTION_MESSAGES: Readonly<Record<ResultRejection, string>> = {
   INVALID_COIN_ID: 'A collected coin does not exist in that level.',
   DUPLICATE_COIN_ID: 'A coin was counted twice.',
   TOO_MANY_COINS: 'More coins than the level contains.',
+  INVALID_ENEMY_ID: 'A destroyed enemy does not exist in that level.',
+  DUPLICATE_ENEMY_ID: 'An enemy was counted twice.',
+  TOO_MANY_ENEMIES: 'More enemies than the level contains.',
+  BOSS_NOT_DEFEATED: 'The warp gate only opens once the boss is destroyed.',
+  INVALID_HITS: 'The number of hits taken is not valid.',
   INVALID_RECORD: 'The saved result is not valid.',
 };
 
@@ -87,12 +98,43 @@ export function validateCompletedRun(run: Omit<RunResult, 'completed'>): RunChec
     seen.add(id);
   }
 
+  // Enemies and hits. Non-combat levels have no enemies and every hit is a crash.
+  const destroyed = run.destroyedEnemyIds ?? [];
+  const hitsTaken = run.hitsTaken ?? 0;
+  const combat = planet.combatEnabled;
+  if (!Number.isInteger(hitsTaken) || hitsTaken < 0) return { ok: false, code: 'INVALID_HITS' };
+  if (!combat && hitsTaken !== 0) return { ok: false, code: 'INVALID_HITS' };
+  if (hitsTaken > COMBAT_REFERENCE.maxHitsTaken) return { ok: false, code: 'INVALID_HITS' };
+  if (!combat && destroyed.length > 0) return { ok: false, code: 'INVALID_ENEMY_ID' };
+  const enemyIds = enemyIdsOf(level);
+  if (destroyed.length > enemyIds.length) return { ok: false, code: 'TOO_MANY_ENEMIES' };
+  const validEnemies = new Set(enemyIds);
+  const seenEnemies = new Set<string>();
+  for (const id of destroyed) {
+    if (!validEnemies.has(id)) return { ok: false, code: 'INVALID_ENEMY_ID' };
+    if (seenEnemies.has(id)) return { ok: false, code: 'DUPLICATE_ENEMY_ID' };
+    seenEnemies.add(id);
+  }
+  if (level.boss && !seenEnemies.has(level.boss.id))
+    return { ok: false, code: 'BOSS_NOT_DEFEATED' };
+
   const coinsCollected = seen.size;
   const stars = calculateStars(
-    { completed: true, coinsCollected, coinsTotal: level.coins.length, timeMs: run.timeMs },
-    { isDemo: planet.isDemo, parTimeSeconds: level.parTimeSeconds },
+    {
+      completed: true,
+      coinsCollected,
+      coinsTotal: level.coins.length,
+      timeMs: run.timeMs,
+      hitsTaken,
+    },
+    { isDemo: planet.isDemo, parTimeSeconds: level.parTimeSeconds, combat },
   );
-  const score = calculateScore(coinsCollected, run.timeMs, level.parTimeSeconds);
+  const score = calculateScore(
+    coinsCollected,
+    run.timeMs,
+    level.parTimeSeconds,
+    enemyPoints(level, destroyed),
+  );
   return { ok: true, level, planet, coinsCollected, stars, score };
 }
 
@@ -131,7 +173,14 @@ export function validateGuestRecord(levelId: LevelId, record: LevelRecord): Reco
     },
     { isDemo: planet.isDemo, parTimeSeconds: level.parTimeSeconds },
   );
-  const maxScore = calculateScore(record.bestCoins, record.bestTimeMs, level.parTimeSeconds);
+  // Best time and best score may come from different runs: cap at the best both allow, with every
+  // enemy (and the boss) destroyed.
+  const maxScore = calculateScore(
+    record.bestCoins,
+    record.bestTimeMs,
+    level.parTimeSeconds,
+    maxEnemyPoints(level),
+  );
   return {
     ok: true,
     record: {

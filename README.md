@@ -58,12 +58,14 @@ Press **Play** on the title screen, pick a star system on the galaxy map, then a
 | P / Esc              | Pause / resume                                 |
 | R                    | Restart (also Retry on the results screen)     |
 | M                    | Mute / unmute (also the 🔊 button during play) |
+| X / J (hold)         | Fire (combat levels in the exoplanet systems)  |
 | Enter / Esc on menus | Confirm / go back                              |
 
 - **Stars:** ★ finish, ★★ at least 70% of the coins, ★★★ every coin at or under the par time. The Mercury and Venus training levels give no stars but unlock Earth.
 - **Unlocking:** finishing a level opens the next one. A new star system needs a total number of stars (shown on the galaxy map) and every level of the previous system completed.
 - **Saving:** as a guest, progress is saved in your browser (Settings → Reset progress wipes it). **Create account** on the title screen to save it to the cloud and appear on leaderboards: your guest progress is added to the account. Accounts need only a username and password; there is no password reset yet. Settings → Delete account removes the account and all its data (password required).
 - **Planets:** each Solar System planet has its own hazard. Earth has satellites and debris, Mars has dust storms, Jupiter and Neptune have wind zones (shown by streaks, with a warning before each), Saturn has icy ring bands, and Uranus has diagonal hazards. Mercury and Venus are training levels: prompts appear one step at a time, and a crash just sends you back to the last checkpoint.
+- **Combat** (HR 8799, 55 Cancri, TRAPPIST-1, Kepler-90): hold X or J to fire, and watch the heat bar (overheating locks the gun briefly). The ship has 3 hull points and a shield that recharges after a few seconds without damage. Big rocks split, and shiny metal rocks can't be broken. Power-ups: repair, shield, rapid fire. Kepler-90 b ends with a mothership that keeps the warp gate locked until you destroy it. Settings has **Auto-fire** and **Reduced motion**.
 - **Sound:** music and effects are generated live and start after your first click or key press. Volumes and mute are in Settings.
 - **Coins:** you bank coins when you beat your best coin count on a level (only the extra coins), so replays can't farm them. The shop comes later.
 - **Score:** coins × 100 + 50 per second under par. Leaderboards rank fastest time and best score per level, and total stars overall.
@@ -74,6 +76,7 @@ Press **Play** on the title screen, pick a star system on the galaxy map, then a
 - Inside a level: **1–8** replays the level with a Solar System planet's gravity (results aren't saved); **0** restores the level's own gravity. **\`** (backtick) toggles the debug overlay, and **◂ Tuning (dev)** (top right) changes the flight feel live. All tuning values live in [`apps/client/src/game/tuning.ts`](apps/client/src/game/tuning.ts).
 - Levels live in [`packages/shared/src/levels/data/`](packages/shared/src/levels/data/), one file each (including their hazards and checkpoints), and are validated by the tests.
 - Add `&clean` to a level URL to hide the dev HUD (for screenshots).
+- Combat levels: **G** god mode, **H** refill hull and shield, **K** skip to the boss, and the dev HUD's `+scout` / `+shooter` / `+kamikaze` / `+swarm` buttons spawn enemies.
 
 ## Scripts (from the repo root)
 

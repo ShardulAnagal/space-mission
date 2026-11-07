@@ -4,6 +4,8 @@ import { ApiError, NetworkError } from '../lib/api';
 import { audio } from '../audio/audioManager';
 import { ScreenHeader } from '../components/ui';
 import { useAudioSettings } from '../hooks/useAudioSettings';
+import { useGameSettings } from '../hooks/useGameSettings';
+import { gameSettings } from '../settings/gameSettings';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { paths } from '../paths';
 import { useProgress } from '../progress/progressContext';
@@ -88,6 +90,8 @@ export function SettingsScreen() {
       {account && <DeleteAccountSection />}
 
       <AudioSettingsSection />
+
+      <AccessibilitySection />
 
       <section className="settings-section" aria-labelledby="settings-about">
         <h2 id="settings-about">About this save</h2>
@@ -232,6 +236,34 @@ function DeleteAccountSection() {
           </div>
         </form>
       )}
+    </section>
+  );
+}
+
+function AccessibilitySection() {
+  const settings = useGameSettings();
+  return (
+    <section className="settings-section" aria-labelledby="settings-access">
+      <h2 id="settings-access">Accessibility</h2>
+      <label className="dev-toggle">
+        <input
+          type="checkbox"
+          data-testid="auto-fire"
+          checked={settings.autoFire}
+          onChange={(e) => gameSettings.update({ autoFire: e.target.checked })}
+        />
+        Auto-fire: in combat levels the ship fires by itself while an enemy or breakable rock is on
+        screen ahead
+      </label>
+      <label className="dev-toggle">
+        <input
+          type="checkbox"
+          data-testid="reduced-motion"
+          checked={settings.reducedMotion}
+          onChange={(e) => gameSettings.update({ reducedMotion: e.target.checked })}
+        />
+        Reduced motion: no screen shake and fewer particles
+      </label>
     </section>
   );
 }

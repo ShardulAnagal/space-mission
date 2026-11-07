@@ -81,17 +81,21 @@ model LevelProgress {
 
 /// Every accepted, server-validated completed run (history for leaderboards and analytics).
 model Run {
-  id             String   @id @default(uuid()) @db.Uuid
-  userId         String   @map("user_id") @db.Uuid
-  levelId        String   @map("level_id") @db.VarChar(64)
-  timeMs         Int      @map("time_ms")
-  coinsCollected Int      @map("coins_collected")
-  coinIds        String[] @map("coin_ids")
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  levelId           String   @map("level_id") @db.VarChar(64)
+  timeMs            Int      @map("time_ms")
+  coinsCollected    Int      @map("coins_collected")
+  coinIds           String[] @map("coin_ids")
+  /// Combat levels: enemies destroyed (validated against the level's enemy ids).
+  destroyedEnemyIds String[] @default([]) @map("destroyed_enemy_ids")
+  /// Combat levels: hits taken. Self-reported by the client; only sanity-checked.
+  hitsTaken         Int      @default(0) @map("hits_taken")
   /// Computed by the server, never taken from the client.
-  stars          Int
-  score          Int
-  coinsBanked    Int      @map("coins_banked")
-  createdAt      DateTime @default(now()) @map("created_at")
+  stars             Int
+  score             Int
+  coinsBanked       Int      @map("coins_banked")
+  createdAt         DateTime @default(now()) @map("created_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

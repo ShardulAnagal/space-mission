@@ -1278,3 +1278,18 @@ kbd {
 .settings-danger {
   border: 1px solid #5a2028;
 }
+
+/* ── Phase 5: combat info ────────────────────────────────────────────────── */
+
+.gravity-note {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.intro-combat {
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #2a1430;
+  border-left: 3px solid #ff5ad1;
+}

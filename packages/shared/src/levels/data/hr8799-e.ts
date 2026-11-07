@@ -1,109 +1,96 @@
-import { coins, patrol, rock } from '../builders.js';
+import { asKind, coins, powerUp, prompt, rock, wave } from '../builders.js';
 import { DEFAULT_LEVEL_START, type LevelDefinition } from '../levelTypes.js';
 
 /**
- * HR 8799 e (1.6 g): the inner debris belt. A dense scattered field you thread through, two
- * fast elevators, a narrowing three-gate corridor, a looping triangle with a coin inside, and a
- * final field guarded by two sideways patrols. Flight only until combat arrives in Phase 5.
+ * HR 8799 e (1.6 g, gameplay value): the combat tutorial. Step by step, each prompt waiting for
+ * the player: fire → break a small rock → overheat the gun → split a big rock. Then shiny
+ * indestructible metal rocks, the first scouts, and two dense debris belts. A bright white
+ * young star and its huge glowing giant planets fill the sky.
  */
 export const hr8799e: LevelDefinition = {
   id: 'hr8799-e',
-  width: 7600,
+  width: 7800,
   start: DEFAULT_LEVEL_START,
-  finish: { x: 7350, width: 60 },
+  finish: { x: 7550, width: 60 },
   coins: coins([
-    [500, 650],
-    [750, 450],
-    [1025, 450],
-    [1280, 180],
-    [1520, 520],
-    [1780, 250],
-    [2050, 560],
-    [2200, 430],
-    [2875, 450],
-    [3400, 300],
-    [3700, 430],
-    [4100, 485],
-    [4500, 390],
-    [5400, 383],
-    [5900, 700],
-    [6400, 450],
-    [6700, 250],
-    [7050, 450],
+    [550, 700],
+    [800, 600],
+    [1300, 560],
+    [1700, 480],
+    [2100, 700],
+    [2500, 300],
+    [3000, 450],
+    [3400, 400],
+    [3800, 500],
+    [4430, 450],
+    [4925, 400],
+    [5400, 220],
+    [5925, 470],
+    [6425, 400],
+    [6950, 420],
+    [7300, 500],
   ]),
   asteroids: [
-    // Scattered field.
-    rock('f1', 900, 250, 70, 12),
-    rock('f2', 1150, 620, 80, -10),
-    rock('f3', 1400, 330, 75, 15),
-    rock('f4', 1650, 700, 70, -14),
-    rock('f5', 1900, 420, 85, 9),
-    rock('f6', 2200, 180, 80, -11),
-    rock('f7', 2200, 680, 75, 13),
-    // Elevators.
-    patrol(
-      'e1',
-      50,
-      [
-        [2700, 150],
-        [2700, 700],
-      ],
-      260,
-      { spin: 30 },
-    ),
-    patrol(
-      'e2',
-      50,
-      [
-        [3050, 700],
-        [3050, 150],
-      ],
-      260,
-      { spin: -30 },
-    ),
-    // Corridor.
-    rock('g1', 3700, 170, 110, 5),
-    rock('g2', 3700, 690, 110, -5),
-    rock('g3', 4100, 230, 110, 6),
-    rock('g4', 4100, 730, 100, -6),
-    rock('g5', 4500, 150, 100, 7),
-    rock('g6', 4500, 640, 110, -7),
-    // Looping triangle.
-    patrol(
-      't1',
-      50,
-      [
-        [5200, 250],
-        [5600, 250],
-        [5400, 650],
-      ],
-      240,
-      { spin: 40, mode: 'loop' },
-    ),
-    // Final field.
-    rock('h1', 6100, 450, 110, -6),
-    patrol(
-      'h2',
-      45,
-      [
-        [6400, 200],
-        [6900, 200],
-      ],
-      230,
-      { spin: 35 },
-    ),
-    patrol(
-      'h3',
-      45,
-      [
-        [6900, 680],
-        [6400, 680],
-      ],
-      230,
-      { spin: -35 },
-    ),
-    rock('h4', 6700, 450, 70, 12),
+    // Targets for the first lessons, low enough to hit from the ground.
+    rock('t1', 1300, 790, 30, 20),
+    rock('t2', 1700, 770, 34, -18),
+    rock('t3', 1950, 520, 32, 22),
+    // A big rock that splits into fragments.
+    rock('b1', 2500, 520, 95, 8),
+    // Indestructible metal.
+    ...asKind('metal', rock('m1', 3000, 230, 80, 10), rock('m2', 3400, 640, 85, -8)),
+    // Debris belt 1.
+    rock('d1', 4300, 300, 45, 25),
+    rock('d2', 4550, 600, 50, -20),
+    rock('d3', 4800, 250, 40, 30),
+    rock('d4', 5050, 520, 55, -15),
+    ...asKind('metal', rock('m3', 5400, 420, 70, 6)),
+    // Debris belt 2.
+    rock('e1', 5800, 650, 50, 22),
+    rock('e2', 6050, 300, 45, -25),
+    rock('e3', 6300, 560, 60, 18),
+    rock('e4', 6550, 250, 40, -30),
+    rock('e5', 6800, 600, 48, 20),
+    ...asKind('metal', rock('m4', 6600, 430, 60, -6)),
   ],
-  parTimeSeconds: 34,
-  minPlausibleTimeSeconds: 12.6,
+  enemyWaves: [
+    wave('w1', 4000, 'scout', 2, 300, { path: 'sine', formation: 'column' }),
+    wave('w2', 4700, 'scout', 3, 500, { path: 'swoop', formation: 'line', drop: 'shield' }),
+    wave('w3', 5900, 'scout', 4, 260, { path: 'sine', formation: 'line', drop: 'repair' }),
+    wave('w4', 6700, 'scout', 3, 600, { path: 'sine', formation: 'v' }),
+  ],
+  powerUps: [powerUp('p1', 'rapid', 3800, 300)],
+  parTimeSeconds: 36,
+  minPlausibleTimeSeconds: 11.7,
+  tutorialPrompts: [
+    prompt('fire', 0, 2400, 'Hold X (or J) to fire. Shots fly straight ahead', 'fire'),
+    prompt('destroy', 0, 2400, 'Shoot the rock ahead to break it', 'destroy'),
+    prompt(
+      'overheat',
+      0,
+      2600,
+      'Keep firing until the heat bar fills: an overheated gun locks for a moment',
+      'overheat',
+    ),
+    prompt(
+      'split',
+      0,
+      3000,
+      'Big rocks split into fragments. Break the big one, then its pieces',
+      'split',
+    ),
+    prompt('metal', 2700, 3700, "Shiny metal rocks can't be broken. Fly around them"),
+    prompt(
+      'scouts',
+      3700,
+      4700,
+      'Alien scouts! Shoot them or dodge. Your shield takes the first hit',
+    ),
+    prompt(
+      'hull',
+      4700,
+      5700,
+      '3 hull points: lose them all and you crash. The shield recharges after a quiet moment',
+    ),
+  ],
 };

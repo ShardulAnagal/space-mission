@@ -24,6 +24,13 @@ const runSchema = {
       maxItems: 200,
       items: { type: 'string', minLength: 1, maxLength: 32 },
     },
+    // Optional so runs queued offline by older clients still sync (defaults: [] and 0).
+    destroyedEnemyIds: {
+      type: 'array',
+      maxItems: 200,
+      items: { type: 'string', minLength: 1, maxLength: 32 },
+    },
+    hitsTaken: { type: 'integer', minimum: 0, maximum: 1000 },
   },
 } as const;
 

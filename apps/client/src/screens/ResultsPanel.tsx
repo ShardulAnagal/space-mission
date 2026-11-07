@@ -27,6 +27,8 @@ interface ResultsPanelProps {
   pendingRuns: number;
   /** Catalogue level id (undefined for the dev test level: no leaderboard). */
   levelId: string | undefined;
+  /** Combat level (shows enemies and hits, and the hits rule in hints). */
+  combat: boolean;
   onRetry: () => void;
   onNext: () => void;
   onMap: () => void;
@@ -60,6 +62,7 @@ export function ResultsPanel(props: ResultsPanelProps) {
     return () => timers.forEach(clearTimeout);
   }, [completed, isTraining, stars, unlockedSystems]);
   const parMs = parTimeSeconds * 1000;
+  const combat = report.destroyedEnemyIds.length > 0 || report.hitsTaken > 0 || props.combat;
   const underPar = report.timeMs <= parMs;
   const showBest = outcome !== null && !outcome.firstClear;
   const allCoins = report.coinsCollected >= report.coinsTotal;
@@ -70,6 +73,8 @@ export function ResultsPanel(props: ResultsPanelProps) {
       hint = `Collect ${coinsForTwoStars(report.coinsTotal)} coins for ★★.`;
     } else if (!allCoins) {
       hint = `Collect all ${report.coinsTotal} coins within par for ★★★.`;
+    } else if (combat && underPar && report.hitsTaken > 1) {
+      hint = 'Take at most 1 hit (with every coin, within par) for ★★★.';
     } else {
       hint = `Beat par (${formatRunTime(parMs)}) with every coin for ★★★.`;
     }
@@ -153,6 +158,17 @@ export function ResultsPanel(props: ResultsPanelProps) {
                   <NewBest show={showBest && (outcome?.newBest.time ?? false)} />
                 </dd>
               </div>
+              {combat && (
+                <div>
+                  <dt>Combat</dt>
+                  <dd data-testid="results-combat">
+                    {report.destroyedEnemyIds.length} destroyed
+                    <span className={report.hitsTaken <= 1 ? 'par par--ok' : 'par'}>
+                      {report.hitsTaken} hit{report.hitsTaken === 1 ? '' : 's'} taken
+                    </span>
+                  </dd>
+                </div>
+              )}
             </dl>
 
             {outcome && outcome.coinsBanked > 0 && (

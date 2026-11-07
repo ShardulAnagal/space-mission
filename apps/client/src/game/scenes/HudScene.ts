@@ -42,6 +42,12 @@ export class HudScene extends Phaser.Scene {
   private messageText!: Phaser.GameObjects.Text;
   private warningText!: Phaser.GameObjects.Text;
   private pauseOverlay!: Phaser.GameObjects.Container;
+  /** Combat HUD (hull pips, shield, heat bar, boss bar, flare warning), redrawn each frame. */
+  private combatGfx!: Phaser.GameObjects.Graphics;
+  private heatLabel!: Phaser.GameObjects.Text;
+  private bossLabel!: Phaser.GameObjects.Text;
+  private flareTint!: Phaser.GameObjects.Rectangle;
+  private flareText!: Phaser.GameObjects.Text;
   private shownCountdown: number | null = null;
   /** Dev planet list + debug panel; loaded only in development builds. */
   private devHud: DevHud | undefined;
@@ -113,6 +119,25 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setVisible(false);
 
+    this.combatGfx = this.add.graphics().setDepth(4);
+    this.heatLabel = this.add.text(32, 118, '', textStyle(18, '#ffcf7d')).setDepth(4);
+    this.bossLabel = this.add
+      .text(GAME_WIDTH / 2, 98, '', textStyle(20, '#ff9ad8'))
+      .setOrigin(0.5, 0)
+      .setDepth(4);
+    this.flareTint = this.add
+      .rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0xff6a2a, 0)
+      .setOrigin(0)
+      .setDepth(1);
+    this.flareText = this.add
+      .text(GAME_WIDTH / 2, 230, '', {
+        ...textStyle(44, '#ffe0a0'),
+        stroke: '#5a1a0a',
+        strokeThickness: 8,
+      })
+      .setOrigin(0.5)
+      .setDepth(5)
+      .setVisible(false);
     this.createPauseOverlay();
     // `?clean` hides the dev HUD (for screenshots); production builds never include it.
     const clean = new URLSearchParams(window.location.search).has('clean');
@@ -150,9 +175,98 @@ export class HudScene extends Phaser.Scene {
     this.promptText.setVisible(showPrompt);
     if (run.prompt) this.setText(this.promptText, run.prompt);
 
+    this.updateCombat(run, time);
     this.updateCountdown(run.countdown);
     this.pauseOverlay.setVisible(run.status === 'paused');
     this.devHud?.update(run, planet?.gravityMultiplier ?? 1, time);
+  }
+
+  private updateCombat(run: RunState, time: number): void {
+    const g = this.combatGfx.clear();
+    const c = run.combat;
+    this.heatLabel.setVisible(c !== null);
+    this.bossLabel.setVisible(c?.bossActive === true);
+    this.flareText.setVisible(c?.flareWarning != null);
+    this.flareTint.setFillStyle(0xff6a2a, 0);
+    if (!c) return;
+
+    // Hull pips (hexagons) with the shield as a ring around them.
+    const x0 = 34;
+    const y0 = 86;
+    for (let i = 0; i < c.maxHull; i++) {
+      const cx = x0 + 14 + i * 34;
+      const full = i < c.hull;
+      g.fillStyle(full ? 0x7dffa8 : 0x2a3150, 1);
+      g.lineStyle(2, full ? 0xd8ffe6 : 0x4a5478, 1);
+      const pts = Array.from({ length: 6 }, (_, k) => {
+        const a = (k / 6) * Math.PI * 2 + Math.PI / 6;
+        return new Phaser.Math.Vector2(cx + Math.cos(a) * 12, y0 + Math.sin(a) * 12);
+      });
+      g.fillPoints(pts, true);
+      g.strokePoints(pts, true, true);
+    }
+    const shieldX = x0 + 14 + c.maxHull * 34 + 10;
+    if (c.shield) {
+      g.lineStyle(4, 0x4aa8ff, 1).strokeCircle(shieldX, y0, 13);
+      g.fillStyle(0x4aa8ff, 0.3).fillCircle(shieldX, y0, 11);
+    } else {
+      // Recharging: an arc filling up.
+      const k = 1 - c.shieldRechargeIn / 4;
+      g.lineStyle(3, 0x2a4a78, 1).strokeCircle(shieldX, y0, 13);
+      g.lineStyle(3, 0x4aa8ff, 0.7).beginPath();
+      g.arc(
+        shieldX,
+        y0,
+        13,
+        -Math.PI / 2,
+        -Math.PI / 2 + Math.max(0, Math.min(1, k)) * Math.PI * 2,
+      );
+      g.strokePath();
+    }
+
+    // Heat bar.
+    const barX = 34;
+    const barY = 108;
+    const barW = 150;
+    const hot = c.overheated;
+    g.fillStyle(0x0e1124, 0.85).fillRect(barX, barY, barW, 8);
+    const heatColour =
+      c.rapidLeft > 0 ? 0xffd23f : hot ? 0xff3a3a : c.heat > 0.7 ? 0xff8a3a : 0x7ef9ff;
+    g.fillStyle(heatColour, hot ? 0.6 + 0.4 * Math.sin(time / 60) : 1).fillRect(
+      barX,
+      barY,
+      barW * c.heat,
+      8,
+    );
+    this.heatLabel.setY(barY + 10);
+    this.setText(
+      this.heatLabel,
+      c.rapidLeft > 0 ? `RAPID FIRE ${c.rapidLeft.toFixed(1)}s` : hot ? 'OVERHEATED' : '',
+    );
+    this.heatLabel.setColor(c.rapidLeft > 0 ? '#ffd23f' : '#ff7d6b');
+
+    // Boss health bar.
+    if (c.bossActive) {
+      const w = 620;
+      const bx = GAME_WIDTH / 2 - w / 2;
+      g.fillStyle(0x0e1124, 0.9).fillRect(bx - 3, 128, w + 6, 18);
+      g.fillStyle(c.bossPhase === 2 ? 0xff3a3a : 0xff5ad1, 1).fillRect(
+        bx,
+        131,
+        w * (c.bossHp / c.bossMaxHp),
+        12,
+      );
+      g.lineStyle(2, 0xffffff, 0.6).lineBetween(GAME_WIDTH / 2, 128, GAME_WIDTH / 2, 146);
+      this.setText(this.bossLabel, c.bossPhase === 2 ? 'MOTHERSHIP · ENRAGED' : 'MOTHERSHIP');
+    }
+
+    // Flares: a pulsing tint and a countdown, then a bright flash while it burns.
+    if (c.flareWarning !== null) {
+      const pulse = 0.08 + 0.08 * Math.sin(time / 90);
+      this.flareTint.setFillStyle(0xff6a2a, pulse);
+      this.setText(this.flareText, `☀ Flare incoming! ${Math.ceil(c.flareWarning)}`);
+    }
+    if (c.flareActive) this.flareTint.setFillStyle(0xfff0c0, 0.35);
   }
 
   private setText(text: Phaser.GameObjects.Text, value: string): void {

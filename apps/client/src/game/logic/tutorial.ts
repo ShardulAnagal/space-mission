@@ -22,12 +22,19 @@ export function activePrompt(
   return null;
 }
 
-/** How long an action must be held while its prompt is showing, s ("coin" is instant). */
+/** How long an action must be held while its prompt is showing, s (events are instant). */
 export const ACTION_HOLD_SECONDS: Readonly<Record<TutorialAction, number>> = {
   thrust: 0.45,
   steer: 0.35,
   coin: 0,
+  fire: 0,
+  destroy: 0,
+  overheat: 0,
+  split: 0,
 };
+
+/** What the player did this frame (missing = false). */
+export type TutorialActions = Partial<Record<TutorialAction, boolean>>;
 
 /** Accumulates how long the active prompt's action has been performed; true once it's done. */
 export class TutorialProgress {
@@ -41,7 +48,7 @@ export class TutorialProgress {
    */
   update(
     prompt: TutorialPrompt | null,
-    actions: { thrust: boolean; steer: boolean; coin: boolean },
+    actions: TutorialActions,
     dt: number,
   ): TutorialPrompt | null {
     if (!prompt?.completeOn) {
@@ -53,8 +60,10 @@ export class TutorialProgress {
       this.trackedId = prompt.id;
       this.heldFor = 0;
     }
-    if (actions[prompt.completeOn]) this.heldFor += prompt.completeOn === 'coin' ? Infinity : dt;
-    if (this.heldFor >= ACTION_HOLD_SECONDS[prompt.completeOn] && actions[prompt.completeOn]) {
+    const did = actions[prompt.completeOn] === true;
+    const hold = ACTION_HOLD_SECONDS[prompt.completeOn];
+    if (did) this.heldFor += hold === 0 ? Infinity : dt;
+    if (did && this.heldFor >= hold) {
       this.completed.add(prompt.id);
       this.trackedId = undefined;
       this.heldFor = 0;

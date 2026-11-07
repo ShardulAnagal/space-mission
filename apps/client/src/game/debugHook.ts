@@ -12,6 +12,21 @@ export interface DebugSnapshot {
   elapsedMs: number;
   /** Tutorial prompt currently shown, if any. */
   prompt: string | null;
+  /** Combat levels only. */
+  combat: {
+    hull: number;
+    shield: boolean;
+    hitsTaken: number;
+    heat: number;
+    shotsFired: number;
+    rocksDestroyed: number;
+    enemiesDestroyed: number;
+    gateLocked: boolean;
+    enemiesAlive: number;
+    bulletsActive: number;
+    fragments: number;
+    bossAlive: boolean;
+  } | null;
   cameraScrollX: number;
 }
 
@@ -23,6 +38,12 @@ export interface DebugHook {
     coins: { id: string; x: number; y: number }[];
     finish: { x: number; width: number };
   };
+  /** Combat dev tools. */
+  godMode: (on: boolean) => void;
+  refill: () => void;
+  skipToBoss: () => void;
+  spawn: (type: 'scout' | 'shooter' | 'kamikaze' | 'swarm') => void;
+  damageBoss: (amount: number) => void;
   /** Moves the ship instantly (velocity reset). For automated tests only. */
   teleport: (x: number, y: number) => void;
 }

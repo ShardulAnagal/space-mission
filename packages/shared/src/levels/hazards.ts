@@ -8,11 +8,15 @@ import {
   LEVEL_GROUND_Y,
   REFERENCE_MAX_HORIZONTAL_SPEED,
   type LevelDefinition,
+  type DustZone,
+  type FlareZone,
+  type GeyserZone,
   type Gust,
   type Hazard,
   type Vec2,
   type WindZone,
 } from './levelTypes.js';
+import { bossMinSeconds } from '../combat.js';
 
 /** Strength factor of a gust at time t (s): between minFactor and 1; 1 with no gust. */
 export function gustFactor(gust: Gust | undefined, t: number): number {
@@ -39,8 +43,8 @@ function windBand(zone: WindZone): { top: number; bottom: number } {
   return { top: zone.top ?? 0, bottom: zone.bottom ?? LEVEL_GROUND_Y };
 }
 
-/** How strongly a zone acts at (x, y), 0…1 (before gusts). */
-export function zoneWeight(zone: Hazard, x: number, y: number): number {
+/** How strongly a wind or dust zone acts at (x, y), 0…1 (before gusts). */
+export function zoneWeight(zone: WindZone | DustZone, x: number, y: number): number {
   const horizontal = rampWeight(x, zone.fromX, zone.toX);
   if (horizontal === 0 || zone.type === 'dust') return horizontal;
   const { top, bottom } = windBand(zone);
@@ -58,6 +62,7 @@ export function windAt(
   let fx = 0;
   let fy = 0;
   for (const zone of hazards ?? []) {
+    if (zone.type !== 'wind' && zone.type !== 'dust') continue;
     const force = zone.type === 'wind' ? zone.force : zone.push;
     if (!force) continue;
     const w = zoneWeight(zone, x, y) * gustFactor(zone.gust, t);
@@ -99,7 +104,8 @@ export function stepDrift(
 
 /**
  * Fastest physically possible time from the start to the finish gate, s: full speed all the way,
- * plus the most any tailwind (at full gust strength) could add. minPlausibleTimeSeconds must not
+ * plus the most any tailwind (at full gust strength) could add, plus the shortest possible boss
+ * fight (the gate stays locked until the boss is destroyed). minPlausibleTimeSeconds must not
  * exceed this, or the server would reject honest runs.
  */
 export function fastestPossibleSeconds(level: LevelDefinition): number {
@@ -109,6 +115,7 @@ export function fastestPossibleSeconds(level: LevelDefinition): number {
   for (let x = level.start.x; x < endX; x += step) {
     let tailwind = 0;
     for (const zone of level.hazards ?? []) {
+      if (zone.type !== 'wind' && zone.type !== 'dust') continue;
       const force = zone.type === 'wind' ? zone.force : zone.push;
       if (!force || x < zone.fromX || x >= zone.toX) continue;
       // Full strength is factor 1; a gust with a negative minimum turns a headwind into a
@@ -119,5 +126,93 @@ export function fastestPossibleSeconds(level: LevelDefinition): number {
     const speed = REFERENCE_MAX_HORIZONTAL_SPEED + tailwind / HAZARD_LIMITS.referenceDriftDamping;
     seconds += Math.min(step, endX - x) / speed;
   }
-  return seconds;
+  return seconds + bossMinSeconds(level);
+}
+
+// ── Timed hazards (geysers, flares) ──────────────────────────────────────────
+
+export type TimedState = 'idle' | 'warning' | 'active';
+
+export interface TimedPhase {
+  state: TimedState;
+  /** Seconds until the current state ends. */
+  remaining: number;
+  /** 0…1 progress through the current state. */
+  progress: number;
+}
+
+/** Each cycle: idle, then `warn` s of warning, then `active` s of action (at the cycle's end). */
+function cyclePhase(
+  t: number,
+  period: number,
+  warn: number,
+  active: number,
+  offset = 0,
+): TimedPhase {
+  const cycle = (((t - offset) % period) + period) % period;
+  const warnStart = period - warn - active;
+  const activeStart = period - active;
+  if (cycle >= activeStart) {
+    return { state: 'active', remaining: period - cycle, progress: (cycle - activeStart) / active };
+  }
+  if (cycle >= warnStart) {
+    return {
+      state: 'warning',
+      remaining: activeStart - cycle,
+      progress: (cycle - warnStart) / warn,
+    };
+  }
+  return { state: 'idle', remaining: warnStart - cycle, progress: cycle / warnStart };
+}
+
+export function geyserPhase(geyser: GeyserZone, t: number): TimedPhase {
+  return cyclePhase(
+    t,
+    geyser.periodSeconds,
+    geyser.warnSeconds,
+    geyser.eruptSeconds,
+    geyser.offsetSeconds,
+  );
+}
+
+/** Current eruption height, px: rises fast, holds, then sinks in the last 0.3 s. */
+export function geyserHeightAt(geyser: GeyserZone, t: number): number {
+  const phase = geyserPhase(geyser, t);
+  if (phase.state !== 'active') return 0;
+  const elapsed = phase.progress * geyser.eruptSeconds;
+  const rise = Math.min(1, elapsed / 0.25);
+  const fall = Math.min(1, phase.remaining / 0.3);
+  return geyser.height * Math.min(rise, fall);
+}
+
+/** Whether a ship of radius r at (x, y) is inside an erupting column. */
+export function inGeyser(geyser: GeyserZone, t: number, x: number, y: number, r: number): boolean {
+  const height = geyserHeightAt(geyser, t);
+  return (
+    height > 0 && Math.abs(x - geyser.x) < geyser.width / 2 + r && y + r > LEVEL_GROUND_Y - height
+  );
+}
+
+export function flarePhase(flare: FlareZone, t: number): TimedPhase {
+  return cyclePhase(
+    t,
+    flare.periodSeconds,
+    flare.warnSeconds,
+    flare.durationSeconds,
+    flare.offsetSeconds,
+  );
+}
+
+/**
+ * Flare light comes straight down, so a ship is safe below an obstacle that covers its x.
+ * The shadow is a little narrower than the obstacle (drawn the same way on screen).
+ */
+export const SHADOW_WIDTH_FACTOR = 0.8;
+
+export function isShadowed(
+  x: number,
+  y: number,
+  casters: readonly { x: number; y: number; radius: number }[],
+): boolean {
+  return casters.some((c) => c.y < y && Math.abs(c.x - x) < c.radius * SHADOW_WIDTH_FACTOR);
 }
