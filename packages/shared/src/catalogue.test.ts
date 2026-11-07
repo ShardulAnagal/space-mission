@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  getPlanetPalette,
+  getSystemById,
   getAllPlanets,
   getMvpPlanets,
   getStarSystems,
@@ -101,5 +103,20 @@ describe('content catalogue', () => {
       expect(threshold).toBeGreaterThan(systems[i - 1]!.starsRequiredToUnlock);
       expect(threshold).toBeLessThanOrEqual(maxStarsFor(previousMvpPlanets));
     }
+  });
+
+  it('gives every system a distance from Earth (Solar System = 0)', () => {
+    expect(getSystemById('sol')?.distanceLightYears).toBe(0);
+    for (const system of getStarSystems().slice(1)) {
+      expect(system.distanceLightYears).toBeGreaterThan(0);
+    }
+  });
+
+  it('resolves palettes: Solar planets have their own, exoplanets use the system palette', () => {
+    const mars = getAllPlanets().find((p) => p.id === 'sol-mars');
+    const hr = getAllPlanets().find((p) => p.id === 'hr8799-e');
+    if (!mars || !hr) throw new Error('missing planets');
+    expect(getPlanetPalette(mars).primary).not.toBe(getSystemById('sol')?.palette.primary);
+    expect(getPlanetPalette(hr)).toEqual(getSystemById('hr8799')?.palette);
   });
 });

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { COIN_RADIUS, type AsteroidSpawn } from './levels/levelTypes';
+import { COIN_RADIUS, type AsteroidSpawn } from '@space-mission/shared';
 import { seedFromString, seededRandom } from './logic/random';
 
 /**

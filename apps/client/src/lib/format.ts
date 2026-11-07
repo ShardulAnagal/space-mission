@@ -23,3 +23,19 @@ export function formatRunTime(ms: number, decimals: 1 | 2 = 1): string {
   const seconds = (totalUnits - minutes * 60 * factor) / factor;
   return `${minutes}:${seconds.toFixed(decimals).padStart(decimals + 3, '0')}`;
 }
+
+/** Distance from Earth for the galaxy map, e.g. 0 -> "Home", 2500 -> "≈ 2,500 light-years". */
+export function formatDistance(lightYears: number): string {
+  if (lightYears <= 0) return 'Home';
+  return `≈ ${Math.round(lightYears).toLocaleString('en-US')} light-years`;
+}
+
+/** One-line feel description for a gravity multiplier, shown on the level intro. */
+export function describeGravity(multiplier: number): string {
+  if (multiplier < 0.6) return 'Very light: you float, and coming back down takes a while.';
+  if (multiplier < 0.95) return 'A little lighter than Earth.';
+  if (multiplier <= 1.05) return 'Earth-like.';
+  if (multiplier < 1.5) return 'Heavier than Earth.';
+  if (multiplier < 2) return 'Heavy: climbing takes real effort.';
+  return 'Very heavy: climbing is slow and falls are fast. Stay low.';
+}

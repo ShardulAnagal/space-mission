@@ -71,8 +71,16 @@ export const DEFAULT_TUNING = {
   crashShakeDurationMs: 260,
   /** Camera shake strength on crash (fraction of the screen size). */
   crashShakeIntensity: 0.012,
-  /** Delay before the "Crashed" overlay appears, ms (lets the explosion play). */
+  /** Delay before the "Crashed" results appear, ms (lets the explosion play). */
   crashOverlayDelayMs: 750,
+
+  // ── Run flow ────────────────────────────────────────────────────────────────
+  /** Length of each countdown step (3, 2, 1), ms. Control starts on "GO!". */
+  countdownStepMs: 650,
+  /** How long "GO!" stays on screen after control starts, ms. */
+  goDisplayMs: 600,
+  /** Delay between crossing the finish gate and the results screen, ms. */
+  completeResultsDelayMs: 700,
 
   // ── Game loop ───────────────────────────────────────────────────────────────
   /**

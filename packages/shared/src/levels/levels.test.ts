@@ -1,0 +1,218 @@
+import { describe, expect, it } from 'vitest';
+import { getMvpPlanets, getPlanetById } from '../catalogueQueries.js';
+import { coins, patrol, rock } from './builders.js';
+import { DEFAULT_LEVEL_START, type LevelDefinition } from './levelTypes.js';
+import { getAllLevels, getLevel, LEVELS } from './registry.js';
+import { validateLevel } from './validateLevel.js';
+
+describe('level registry', () => {
+  it('has a level for every MVP planet', () => {
+    const missing = getMvpPlanets()
+      .filter((planet) => !getLevel(planet.id))
+      .map((p) => p.id);
+    expect(missing).toEqual([]);
+    expect(getAllLevels()).toHaveLength(12);
+  });
+
+  it('only registers levels for MVP catalogue planets', () => {
+    for (const level of getAllLevels()) {
+      expect(getPlanetById(level.id)?.inMvp, level.id).toBe(true);
+    }
+  });
+
+  it('keys every level by its own id, in catalogue play order', () => {
+    for (const [id, level] of Object.entries(LEVELS)) expect(level.id).toBe(id);
+    expect(getAllLevels().map((l) => l.id)).toEqual(getMvpPlanets().map((p) => p.id));
+  });
+
+  it('returns undefined for planets without a level', () => {
+    expect(getLevel('sol-earth')?.id).toBe('sol-earth');
+    expect(getLevel('hr8799-d')).toBeUndefined();
+    expect(getLevel('toString')).toBeUndefined();
+  });
+
+  it.each(getAllLevels().map((level) => [level.id, level] as const))(
+    '%s passes validation',
+    (_id, level) => {
+      expect(validateLevel(level)).toEqual([]);
+    },
+  );
+
+  it('gives the training levels tutorial prompts, and Mercury no asteroids', () => {
+    expect(getLevel('sol-mercury-demo')?.asteroids).toHaveLength(0);
+    expect(getLevel('sol-mercury-demo')?.tutorialPrompts?.length).toBeGreaterThan(0);
+    expect(getLevel('sol-venus-demo')?.tutorialPrompts?.length).toBeGreaterThan(0);
+    expect(getLevel('sol-venus-demo')?.asteroids.length).toBeGreaterThan(0);
+  });
+
+  it('makes scored levels longer and busier as the Solar System goes on', () => {
+    const ids = ['sol-earth', 'sol-uranus', 'sol-neptune', 'kepler90-b'];
+    const hazards = ids.map((id) => getLevel(id)?.asteroids.length ?? 0);
+    const widths = ids.map((id) => getLevel(id)?.width ?? 0);
+    expect([...hazards].sort((a, b) => a - b)).toEqual(hazards);
+    expect([...widths].sort((a, b) => a - b)).toEqual(widths);
+  });
+});
+
+describe('validateLevel', () => {
+  const base: LevelDefinition = {
+    id: 'test',
+    width: 3200,
+    start: DEFAULT_LEVEL_START,
+    finish: { x: 2950, width: 60 },
+    coins: coins([
+      [800, 400],
+      [1600, 400],
+    ]),
+    asteroids: [rock('a1', 1200, 400, 60)],
+    parTimeSeconds: 10,
+    minPlausibleTimeSeconds: 4,
+  };
+  const check = (changes: Partial<LevelDefinition>) => validateLevel({ ...base, ...changes });
+
+  it('accepts a sensible level', () => {
+    expect(check({})).toEqual([]);
+  });
+
+  it('rejects duplicate ids', () => {
+    const extra = { id: 'c01', x: 2000, y: 300 };
+    expect(check({ coins: [...base.coins, extra] })).toContain('duplicate id "c01"');
+    expect(check({ asteroids: [rock('c02', 2200, 200, 40)] })).toContain('duplicate id "c02"');
+  });
+
+  it('rejects coins outside the level or beyond the finish', () => {
+    expect(check({ coins: coins([[800, 900]]) })).toContain('coin c01 is outside the level');
+    expect(check({ coins: coins([[800, 10]]) })).toContain('coin c01 is outside the level');
+    expect(check({ coins: coins([[3000, 400]]) })).toContain('coin c01 is beyond the finish gate');
+  });
+
+  it('rejects asteroids outside the level, near the start or in front of the gate', () => {
+    expect(check({ asteroids: [rock('a1', 4000, 400, 50)] })).toContain(
+      'asteroid a1 goes outside the level',
+    );
+    expect(check({ asteroids: [rock('a1', 300, 700, 50)] })).toContain(
+      'asteroid a1 is too close to the start',
+    );
+    expect(check({ asteroids: [rock('a1', 2900, 400, 50)] })).toContain(
+      'asteroid a1 is too close to the finish gate',
+    );
+  });
+
+  it('checks the whole patrol path, not just the start point', () => {
+    const sweeper = patrol(
+      'p1',
+      40,
+      [
+        [1000, 200],
+        [250, 700],
+      ],
+      100,
+    );
+    expect(check({ asteroids: [sweeper] })).toContain('asteroid p1 is too close to the start');
+    const outside = patrol(
+      'p2',
+      40,
+      [
+        [1000, 200],
+        [1000, 1000],
+      ],
+      100,
+    );
+    expect(check({ asteroids: [outside] })).toContain('asteroid p2 goes outside the level');
+  });
+
+  it('rejects broken patrols', () => {
+    const single = patrol('p1', 40, [[1000, 200]], 100);
+    expect(check({ asteroids: [single] })).toContain('asteroid p1 patrol needs at least 2 points');
+    const stopped = patrol(
+      'p1',
+      40,
+      [
+        [1000, 200],
+        [1000, 600],
+      ],
+      0,
+    );
+    expect(check({ asteroids: [stopped] })).toContain('asteroid p1 patrol speed must be positive');
+    const moved = {
+      ...patrol(
+        'p1',
+        40,
+        [
+          [1000, 200],
+          [1000, 600],
+        ],
+        100,
+      ),
+      x: 1100,
+    };
+    expect(check({ asteroids: [moved] })).toContain(
+      'asteroid p1 position must equal its first patrol point',
+    );
+  });
+
+  it('rejects coins that cannot be collected safely next to a static rock', () => {
+    const tight = coins([[1200, 480]]);
+    expect(check({ coins: tight })).toContain('coin c01 is too close to static asteroid a1');
+  });
+
+  it('requires the finish gate at the far end and after the start', () => {
+    expect(check({ finish: { x: 1500, width: 60 } })).toContain(
+      'finish gate must be within the last 800px of the level',
+    );
+    expect(check({ finish: { x: 3180, width: 60 } })).toContain(
+      'finish gate extends past the level',
+    );
+    expect(check({ finish: { x: 2950, width: 0 } })).toContain(
+      'finish gate width must be positive',
+    );
+  });
+
+  it('rejects static rocks that seal off the way to the gate', () => {
+    const wall = [rock('w1', 1200, 200, 220), rock('w2', 1200, 640, 210)];
+    const errors = check({ asteroids: wall });
+    expect(errors.some((e) => e.startsWith('static asteroids leave less than 100px'))).toBe(true);
+    // Moving rocks never count as walls.
+    const moving = [
+      patrol(
+        'm1',
+        200,
+        [
+          [1200, 200],
+          [1300, 200],
+        ],
+        50,
+      ),
+      rock('w2', 1200, 640, 210),
+    ];
+    expect(check({ asteroids: moving }).some((e) => e.startsWith('static asteroids'))).toBe(false);
+  });
+
+  it('checks par and plausible times', () => {
+    expect(check({ minPlausibleTimeSeconds: 0 })).toContain(
+      'minPlausibleTimeSeconds must be positive',
+    );
+    // 2750 px at 560 px/s ≈ 4.9 s is the fastest possible run.
+    expect(check({ minPlausibleTimeSeconds: 6 }).join()).toContain(
+      'exceeds the fastest possible time',
+    );
+    expect(check({ parTimeSeconds: 3 })).toContain(
+      'parTimeSeconds must be greater than minPlausibleTimeSeconds',
+    );
+  });
+
+  it('checks tutorial prompts', () => {
+    const prompts = [
+      { id: 'p', text: 'Hi', fromX: 0, toX: 500 },
+      { id: 'p', text: ' ', fromX: 600, toX: 500 },
+    ];
+    const errors = check({ tutorialPrompts: prompts });
+    expect(errors).toContain('duplicate prompt id "p"');
+    expect(errors).toContain('prompt p has no text');
+    expect(errors).toContain('prompt p range must satisfy 0 <= fromX < toX <= width');
+  });
+
+  it('rejects widths out of range', () => {
+    expect(check({ width: 1000 }).join()).toContain('width 1000 must be between');
+  });
+});

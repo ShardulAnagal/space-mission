@@ -21,32 +21,32 @@ export class DevHud {
   private shownDebug = '';
 
   constructor(private readonly scene: Phaser.Scene) {
-    scene.add.text(32, 88, 'DEV · planet gravity (keys 1–8, or click)', {
+    scene.add.text(32, 100, 'DEV · gravity override (keys 1–8 or click · 0 = level’s own)', {
       fontFamily: FONT,
       fontSize: '18px',
       color: '#7d8bab',
     });
     SOLAR_PLANETS.forEach((planet, i) => {
       const text = scene.add
-        .text(32, 116 + i * 26, `${i + 1}  ${planetLabel(planet)}`, {
+        .text(32, 128 + i * 26, `${i + 1}  ${planetLabel(planet)}`, {
           fontFamily: MONO,
           fontSize: '18px',
           color: '#9fb8d9',
         })
         .setInteractive({ useHandCursor: true });
       text.on('pointerdown', () => {
-        (scene.scene.get(SCENES.flight) as FlightScene).selectPlanet(planet.id);
+        (scene.scene.get(SCENES.flight) as FlightScene).selectGravity(planet.id);
       });
       this.planetList.push(text);
     });
-    scene.add.text(32, 116 + SOLAR_PLANETS.length * 26 + 8, '`  toggle debug overlay', {
+    scene.add.text(32, 128 + SOLAR_PLANETS.length * 26 + 8, '`  toggle debug overlay', {
       fontFamily: MONO,
       fontSize: '18px',
       color: '#7d8bab',
     });
 
     this.debugText = scene.add
-      .text(GAME_WIDTH - 32, 80, '', {
+      .text(GAME_WIDTH - 32, 110, '', {
         fontFamily: MONO,
         fontSize: '17px',
         color: '#c8f7d4',
@@ -61,7 +61,7 @@ export class DevHud {
 
   update(run: RunState, gravityMultiplier: number, time: number): void {
     this.planetList.forEach((text, i) => {
-      text.setColor(SOLAR_PLANETS[i]?.id === run.planetId ? '#ffd23f' : '#9fb8d9');
+      text.setColor(SOLAR_PLANETS[i]?.id === run.gravityPlanetId ? '#ffd23f' : '#9fb8d9');
     });
 
     const debugOn = Boolean(this.scene.registry.get(REGISTRY_KEYS.debug));

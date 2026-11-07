@@ -1,6 +1,13 @@
 /** Read-only helpers over the content catalogue. */
 import { MILKY_WAY } from './catalogue.js';
-import { MAX_STARS_PER_LEVEL, type LevelId, type Planet, type StarSystem } from './types.js';
+import {
+  MAX_STARS_PER_LEVEL,
+  type LevelId,
+  type Palette,
+  type Planet,
+  type StarSystem,
+  type StarSystemId,
+} from './types.js';
 
 /** All star systems in the Milky Way, in play order. */
 export function getStarSystems(): readonly StarSystem[] {
@@ -25,4 +32,26 @@ export function getPlanetById(id: LevelId): Planet | undefined {
 /** Maximum stars obtainable from a set of planets (demos award none). */
 export function maxStarsFor(planets: readonly Planet[]): number {
   return planets.filter((planet) => !planet.isDemo).length * MAX_STARS_PER_LEVEL;
+}
+
+/** Looks up a star system by id. */
+export function getSystemById(id: StarSystemId): StarSystem | undefined {
+  return MILKY_WAY.systems.find((system) => system.id === id);
+}
+
+/** The system a planet belongs to. */
+export function getSystemForPlanet(planet: Planet): StarSystem | undefined {
+  return getSystemById(planet.systemId);
+}
+
+const FALLBACK_PALETTE: Palette = {
+  background: '#05060f',
+  primary: '#3a7bd5',
+  secondary: '#777777',
+  accent: '#ffd23f',
+};
+
+/** The palette a planet is drawn with: its own override, or its system's. */
+export function getPlanetPalette(planet: Planet): Palette {
+  return planet.palette ?? getSystemForPlanet(planet)?.palette ?? FALLBACK_PALETTE;
 }

@@ -145,7 +145,7 @@ Title
                                ▼
                          Level intro + fact card
                                ▼
-                         Countdown (3-2-1)
+                         Countdown (3-2-1-GO)
                                ▼
                          Play  ⇄  Pause (resume / restart / settings / quit to map)
                                ▼
@@ -154,6 +154,8 @@ Title
                                ├─ Retry
                                └─ Back to map
 ```
+
+**As built in Phase 2 (guest mode):** every screen has a URL (`/`, `/galaxy`, `/system/:id`, `/level/:id`, `/play/:id`, `/settings`), so the browser back button works. Title → Play/Continue → galaxy map → system map → level intro (planet, gravity and what it feels like, fact card, star goals, best result) → **Launch** (Enter) → 3-2-1-GO countdown inside the game (no control; hazards frozen; the timer starts at GO) → play → results. On the results screen, stars pop in one by one, and coins and time vs par are shown with "New best!" / "First clear!" markers, plus a hint for the next star. Buttons: **Retry** (R), **Next level** (Enter, only if unlocked; shows why if not), **Back to map** (Esc). A crash shows Retry or Back to map. When a run unlocks a star system, the results show "New star system unlocked: …". Menus support Enter to confirm and Esc to go back. Accounts, score and leaderboards arrive in Phase 3.
 
 - **Settings** (audio volumes, mute, control remapping later, reduced motion) are reachable from the title screen and from pause.
 - **Pause** is available at any time during play (Esc / P, and an on-screen button).
@@ -188,7 +190,7 @@ Thrust-based flight against planet gravity. All physics is **delta-time based** 
 
 ### 5.3 Solar System loop (no combat)
 
-Collect coins → avoid asteroids and the planet's signature hazard → reach the finish gate. Hitting an asteroid costs time or a life (tuned in Phase 1; Solar System levels should be forgiving).
+Collect coins → avoid asteroids and the planet's signature hazard → reach the finish gate. Hitting an asteroid ends the run (explosion, then the crash screen with an instant Retry). Retrying is fast, so levels stay short; the Solar System is forgiving through wide gaps and slow hazards rather than extra lives. Planet signature hazards (dust storms, storm bands, wind, …) are not built yet (Phase 4); for now each level's layout reflects its planet (see 9.1).
 
 ### 5.4 Combat loop (other systems)
 
@@ -212,22 +214,28 @@ Everything above, plus:
 
 Every scored (non-demo) level awards **0–3 stars**. The best rating is kept.
 
-| Stars | Rule (initial; to be tuned)                                                                                              |
-| ----- | ------------------------------------------------------------------------------------------------------------------------ |
-| ★     | Complete the level (reach the finish gate)                                                                               |
-| ★★    | Complete and collect **most** coins (initially ≥ 70%)                                                                    |
-| ★★★   | Collect **all** coins **under the par time**; in combat systems also take **low damage** (initially ≤ 25% of max health) |
+| Stars | Rule (implemented in `packages/shared/src/progression/stars.ts`)                                       |
+| ----- | ------------------------------------------------------------------------------------------------------ |
+| ★     | Complete the level (reach the finish gate)                                                             |
+| ★★    | Complete with **at least 70%** of the coins (`coins × 100 ≥ total × 70`, so exactly 70% counts)        |
+| ★★★   | **All** coins **and** a time **at or under par**. Combat systems will add a low-damage rule in Phase 5 |
 
-- Each level defines its `totalCoins`, `parTimeMs` and `minPlausibleTimeMs` in the level data (Phase 2), so the client and server can use the same rules.
-- **Score** (for leaderboards) combines coins, time bonus, enemies destroyed and damage avoided. The exact formula is defined in the shared package in Phase 2 so the client and server compute it the same way.
-- Demos award **no stars** but must be completed once to unlock Earth (they can be skipped after first completion).
+- Thresholds live in one config (`STAR_RULES`: `twoStarCoinPercent: 70`, `threeStarCoinPercent: 100`).
+- Each level defines `parTimeSeconds` and `minPlausibleTimeSeconds` (the fastest humanly possible time, for Phase 3 anti-cheat) in its level data; the coin total is the number of coins in the level.
+- The timer runs from "GO" to the finish gate.
+- Bests are kept **separately** per level: best stars (only ever go up), best time, and best coin count. A slower run with more coins still raises the best coin count.
+- Crashes are not recorded.
+- **Score** (for leaderboards) is deferred to Phase 3, together with leaderboards. It will combine coins, time bonus, enemies destroyed and damage avoided, and be defined in `shared`.
+- Training levels (the Mercury and Venus demos) award **no stars** but must be completed once: Mercury unlocks Venus, Venus unlocks Earth. They can be replayed at any time.
 
 ### 5.6 Progression and unlocking
 
-- Completing a level unlocks the **next level** in the same system.
+- Completing a level unlocks the **next level** in the same system (the training chain Mercury → Venus → Earth is the same rule).
+- The first playable level of an unlocked system is always open.
 - Entering a **new star system** requires both:
-  1. completing the last _available_ level of the previous system, and
-  2. a **total star threshold** across all previous systems.
+  1. completing **every playable (MVP) level** of the previous system, and
+  2. a **total star threshold** (stars from all systems, `starsRequiredToUnlock` in the catalogue).
+- Planets that are not in the MVP appear on the system map as **"Coming soon"** and cannot be played.
 - Initial thresholds (placeholders, chosen to be reachable with MVP content only; a unit test enforces this):
 
 | System           | Stars required      |
@@ -238,7 +246,8 @@ Every scored (non-demo) level awards **0–3 stars**. The best rating is kept.
 | TRAPPIST-1       | 16 (of 24)          |
 | Kepler-90        | 19 (of 27)          |
 
-- Unlock state is **derived** from progress and the catalogue (never stored separately), so changing thresholds never corrupts saves.
+- Unlock state is **derived** from progress and the catalogue (never stored separately), so changing thresholds never corrupts saves. Implemented as pure functions in `packages/shared/src/progression/progress.ts`, with unit tests.
+- Guest progress is saved in the browser (localStorage) with a random guest id, ready to merge into an account in Phase 3.
 
 ### 5.7 Economy: coins
 
@@ -287,6 +296,27 @@ Every scored (non-demo) level awards **0–3 stars**. The best rating is kept.
 - The first planet of each exoplanet system: **HR 8799 e**, **55 Cancri e (Janssen)**, **TRAPPIST-1 b**, **Kepler-90 b** (4 stages). This makes the whole galaxy map work end to end, including basic combat.
 
 ---
+
+### 9.1 MVP level layouts (Phase 2 placeholders)
+
+All levels are one screen tall and 3,200–8,200 px wide. Difficulty rises through width, hazard count, gap size and patrol speed.
+
+| Level              | Gravity | Idea                                                                                             |
+| ------------------ | ------- | ------------------------------------------------------------------------------------------------ |
+| Mercury (training) | 0.38 g  | No hazards; a coin arc with prompts: thrust, collect coins, finish gate                          |
+| Venus (training)   | 0.91 g  | Two big static rocks and two slow patrols, with prompts about dodging                            |
+| Earth              | 1.00 g  | Easy: rocks alternate high/low with wide gaps, two slow patrols                                  |
+| Mars               | 0.38 g  | Canyon of hanging and rising rocks; coins zig-zag high/low, so slow descents need planning       |
+| Jupiter            | 2.53 g  | Low route: hops over ground rocks, rock ceilings, slow patrols, one high reward coin             |
+| Saturn             | 1.07 g  | Ring debris: a flat belt splits upper/lower lanes, a tilted belt, two drifting patrols           |
+| Uranus             | 0.89 g  | Tilted lanes: diagonal patrols, a crossing X, a looping triangle                                 |
+| Neptune            | 1.14 g  | Hardest Solar level: tight gates, fast elevators, square loop, fast sweeper                      |
+| HR 8799 e          | 1.6 g   | Dense debris field, elevators, a narrowing three-gate corridor, triangle loop                    |
+| 55 Cancri e        | 2.2 g   | "Lava geysers": fast vertical patrols rising from the ground, a low lava-flow patrol             |
+| TRAPPIST-1 b       | 1.1 g   | "Star flares": fast sideways sweepers on fixed lanes with safe gaps, then fast vertical sweepers |
+| Kepler-90 b        | 1.3 g   | Everything mixed; longest and busiest                                                            |
+
+Par times come from an asteroid-free route estimate (start → every coin → gate, using the real flight model) × 1.6, plus time per hazard. A test enforces par ≥ 1.25 × that estimate. They need a playtesting pass.
 
 ## 10. Open questions (to resolve during development)
 

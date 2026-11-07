@@ -1,8 +1,11 @@
-// Browser smoke test: loads the client in the locally installed Google Chrome (via playwright-core,
-// no browser download), fails on console errors, and saves screenshots.
+// Browser smoke test: drives the client in the locally installed Google Chrome (via playwright-core,
+// no browser download), fails on any console error or warning, and saves screenshots.
 //
 // Usage: node scripts/smoke.mjs [--url http://localhost:5173] [--out ./smoke-output] [--play]
-//   --play  also clicks "Play test level", flies the ship for a few seconds, and checks it moved.
+//   (no flag)  loads the title screen only.
+//   --play     clicks through title > galaxy > Solar System > Mercury demo > play > results >
+//              back to map, checks the save, then exercises the dev tools on the test level.
+// Needs `npm run dev` running (a development build: it uses the dev-only debug hook).
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
@@ -14,12 +17,14 @@ const option = (name, fallback) => {
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 };
 
-const url = option('--url', 'http://localhost:5173');
+const url = option('--url', 'http://localhost:5173').replace(/\/$/, '');
 const outDir = path.resolve(option('--out', 'smoke-output'));
 await mkdir(outDir, { recursive: true });
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
-const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+// A fresh context = empty localStorage, so the run starts as a brand-new guest.
+const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+const page = await context.newPage();
 
 const problems = [];
 page.on('console', (msg) => {
@@ -29,79 +34,149 @@ page.on('console', (msg) => {
 });
 page.on('pageerror', (err) => problems.push(`[pageerror] ${err.message}`));
 
+const shot = (name) => page.screenshot({ path: path.join(outDir, `${name}.png`) });
+const expect = (condition, message) => {
+  if (!condition) throw new Error(message);
+};
+const debug = () => page.evaluate(() => window.__SPACE_MISSION_DEBUG__.snapshot());
+const waitForGame = () =>
+  page.waitForFunction(() => window.__SPACE_MISSION_DEBUG__?.ready === true, null, {
+    timeout: 10000,
+  });
+const waitForStatus = (status) =>
+  page.waitForFunction((s) => window.__SPACE_MISSION_DEBUG__?.snapshot().status === s, status, {
+    timeout: 10000,
+  });
+const pathname = () => new URL(page.url()).pathname;
+
 try {
   await page.goto(url, { waitUntil: 'networkidle' });
-  await page.waitForSelector('canvas, [data-testid="play-test-level"]', { timeout: 10000 });
-  await page.waitForTimeout(1000);
-  await page.screenshot({ path: path.join(outDir, 'title.png'), fullPage: true });
-  console.log(`title screen OK -> ${path.join(outDir, 'title.png')}`);
+  await page.waitForSelector('[data-testid="play"]', { timeout: 10000 });
+  await page.waitForTimeout(800);
+  await shot('title');
+  console.log('title screen OK');
 
   if (flag('--play')) {
-    await page.click('[data-testid="play-test-level"]');
-    await page.waitForSelector('canvas', { timeout: 10000 });
-    await page.waitForFunction(() => window.__SPACE_MISSION_DEBUG__?.ready === true, null, {
-      timeout: 10000,
+    // ── Title > galaxy > Solar System ──
+    await page.click('[data-testid="play"]');
+    await page.waitForSelector('[data-testid="system-sol"]');
+    expect(pathname() === '/galaxy', `expected /galaxy, got ${pathname()}`);
+    expect(
+      (await page.getAttribute('[data-testid="system-hr8799"]', 'data-locked')) === 'true',
+      'HR 8799 should start locked',
+    );
+    await shot('galaxy');
+    await page.click('[data-testid="system-sol"]');
+    await page.waitForSelector('[data-testid="planet-sol-mercury-demo"]');
+    expect(pathname() === '/system/sol', `expected /system/sol, got ${pathname()}`);
+    const status = (id) => page.getAttribute(`[data-testid="planet-${id}"]`, 'data-status');
+    expect((await status('sol-mercury-demo')) === 'unlocked', 'Mercury demo should be unlocked');
+    expect((await status('sol-venus-demo')) === 'locked', 'Venus demo should start locked');
+    await shot('system');
+    console.log('galaxy and system maps OK');
+
+    // ── Mercury demo: intro, countdown, play, results ──
+    await page.click('[data-testid="planet-sol-mercury-demo"]');
+    await page.waitForSelector('[data-testid="intro-name"]');
+    expect((await page.innerText('[data-testid="intro-name"]')) === 'Mercury', 'intro name');
+    await shot('intro');
+    await page.keyboard.press('Enter'); // keyboard launch
+    await waitForGame();
+    expect(pathname() === '/play/sol-mercury-demo', `expected play URL, got ${pathname()}`);
+    const counting = await debug();
+    expect(counting.status === 'countdown', `expected countdown, got ${counting.status}`);
+    await page.waitForTimeout(400);
+    await shot('countdown');
+    await waitForStatus('playing');
+
+    const layout = await page.evaluate(() => window.__SPACE_MISSION_DEBUG__.layout());
+    for (const coin of layout.coins) {
+      await page.evaluate(
+        ([x, y]) => window.__SPACE_MISSION_DEBUG__.teleport(x, y),
+        [coin.x, coin.y],
+      );
+      await page.waitForTimeout(120);
+    }
+    const collected = await debug();
+    expect(collected.coins === layout.coins.length, `collected ${collected.coins} coins`);
+    await shot('play');
+    await page.evaluate(
+      (x) => window.__SPACE_MISSION_DEBUG__.teleport(x, 450),
+      layout.finish.x + layout.finish.width / 2,
+    );
+    await page.waitForSelector('[data-testid="results"][data-outcome="complete"]', {
+      timeout: 5000,
     });
-    const before = await page.evaluate(() => window.__SPACE_MISSION_DEBUG__.snapshot());
+    await page.waitForTimeout(1200); // let the animations play
+    const coinsText = await page.innerText('[data-testid="results-coins"]');
+    expect(coinsText.startsWith(`${layout.coins.length} / ${layout.coins.length}`), coinsText);
+    await shot('results');
+    console.log('Mercury demo played and completed');
+
+    // ── Back to map: Venus is unlocked and the result is saved ──
+    await page.click('[data-testid="back-to-map"]');
+    await page.waitForSelector('[data-testid="planet-sol-venus-demo"]');
+    expect(pathname() === '/system/sol', `expected /system/sol, got ${pathname()}`);
+    expect((await status('sol-mercury-demo')) === 'completed', 'Mercury should be completed');
+    expect((await status('sol-venus-demo')) === 'unlocked', 'Venus should now be unlocked');
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-testid="planet-sol-venus-demo"]');
+    expect((await status('sol-venus-demo')) === 'unlocked', 'progress should survive a reload');
+    await shot('system-after');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('[data-testid="system-sol"]');
+    expect(pathname() === '/galaxy', 'Esc on the system map should go to the galaxy');
+    console.log('back to map, unlock and save OK');
+
+    // ── Dev tools on the Phase 1 test level ──
+    await page.goto(`${url}/dev`, { waitUntil: 'networkidle' });
+    await page.click('[data-testid="dev-play-test"]');
+    await waitForGame();
+    await waitForStatus('playing');
+    const before = await debug();
     await page.keyboard.down('ArrowRight');
     await page.keyboard.down('ArrowUp');
     await page.waitForTimeout(900);
     await page.keyboard.up('ArrowUp');
     await page.waitForTimeout(700);
-    await page.screenshot({ path: path.join(outDir, 'play.png') });
     await page.keyboard.up('ArrowRight');
-    const after = await page.evaluate(() => window.__SPACE_MISSION_DEBUG__.snapshot());
-    console.log('ship before:', JSON.stringify(before));
-    console.log('ship after: ', JSON.stringify(after));
-    if (!(after.x > before.x + 100)) throw new Error('Ship did not move right as expected');
-    if (!(after.cameraScrollX > before.cameraScrollX)) throw new Error('Camera did not follow');
+    const after = await debug();
+    expect(after.x > before.x + 100, 'ship did not move right');
+    expect(after.cameraScrollX > before.cameraScrollX, 'camera did not follow');
 
-    // Debug overlay + pause screenshot.
     await page.keyboard.press('Backquote');
     await page.waitForTimeout(300);
-    await page.screenshot({ path: path.join(outDir, 'debug.png') });
+    await shot('debug');
     await page.keyboard.press('Backquote');
     await page.keyboard.press('KeyP');
     await page.waitForTimeout(300);
-    const paused = await page.evaluate(() => window.__SPACE_MISSION_DEBUG__.snapshot());
-    await page.screenshot({ path: path.join(outDir, 'paused.png') });
-    if (paused.status !== 'paused') throw new Error(`Expected paused, got ${paused.status}`);
+    expect((await debug()).status === 'paused', 'P should pause');
+    await shot('paused');
     await page.keyboard.press('KeyP');
 
-    // Switch planet to Jupiter (key 5) and confirm gravity changed.
-    await page.keyboard.press('Digit5');
-    await page.waitForTimeout(500);
-    const jupiter = await page.evaluate(() => window.__SPACE_MISSION_DEBUG__.snapshot());
-    console.log('after key 5:', JSON.stringify(jupiter));
-    if (jupiter.planet !== 'Jupiter') throw new Error(`Expected Jupiter, got ${jupiter.planet}`);
-
-    // Coin pickup, crash, retry and finish via the dev teleport hook.
-    const hook = (fn) => page.evaluate(fn);
-    await page.keyboard.press('Digit3'); // back to Earth (restarts the level)
+    await page.keyboard.press('Digit5'); // Jupiter gravity override (restarts the level)
     await page.waitForTimeout(400);
-    await hook(() => window.__SPACE_MISSION_DEBUG__.teleport(1750, 460)); // onto coin c05
+    expect((await debug()).planet === 'Jupiter', 'key 5 should select Jupiter gravity');
+    await page.keyboard.press('Digit0'); // back to the level's own gravity
+    await page.waitForTimeout(400);
+    expect((await debug()).planet === 'Earth', 'key 0 should restore Earth gravity');
+
+    await waitForStatus('playing');
+    await page.evaluate(() => window.__SPACE_MISSION_DEBUG__.teleport(1750, 460)); // coin c05
     await page.waitForTimeout(200);
-    const coin = await hook(() => window.__SPACE_MISSION_DEBUG__.snapshot());
-    if (coin.coins !== 1) throw new Error(`Expected 1 coin, got ${coin.coins}`);
-    await hook(() => window.__SPACE_MISSION_DEBUG__.teleport(1750, 220)); // into asteroid a1
-    await page.waitForTimeout(1100);
-    const crashed = await hook(() => window.__SPACE_MISSION_DEBUG__.snapshot());
-    await page.screenshot({ path: path.join(outDir, 'crashed.png') });
-    if (crashed.status !== 'crashed') throw new Error(`Expected crashed, got ${crashed.status}`);
-    await page.keyboard.press('KeyR');
-    await page.waitForTimeout(400);
-    const retried = await hook(() => window.__SPACE_MISSION_DEBUG__.snapshot());
-    if (retried.status !== 'ready' || retried.coins !== 0) throw new Error('Retry did not reset');
-    await page.keyboard.down('ArrowRight'); // start the timer
-    await page.waitForTimeout(300);
-    await hook(() => window.__SPACE_MISSION_DEBUG__.teleport(6900, 450));
-    await page.waitForTimeout(800);
-    await page.keyboard.up('ArrowRight');
-    const done = await hook(() => window.__SPACE_MISSION_DEBUG__.snapshot());
-    await page.screenshot({ path: path.join(outDir, 'complete.png') });
-    if (done.status !== 'complete') throw new Error(`Expected complete, got ${done.status}`);
+    expect((await debug()).coins === 1, 'expected 1 coin');
+    await page.evaluate(() => window.__SPACE_MISSION_DEBUG__.teleport(1750, 220)); // asteroid a1
+    await page.waitForSelector('[data-testid="results"][data-outcome="crashed"]', {
+      timeout: 5000,
+    });
+    await page.waitForTimeout(600); // results fade in
+    await shot('crashed');
+    await page.keyboard.press('KeyR'); // retry from the results screen
+    await page.waitForSelector('[data-testid="results"]', { state: 'detached' });
+    await waitForStatus('countdown'); // Phaser restarts the scene on its next frame
+    const retried = await debug();
+    expect(retried.status === 'countdown' && retried.coins === 0, 'retry did not reset');
 
-    // Dev tuning panel: open it and change thrust live.
     await page.click('text=Tuning (dev)');
     const thrust = page.locator('.tuning-row', { hasText: 'Thrust' }).locator('input');
     await thrust.fill('3000');
@@ -110,14 +185,14 @@ try {
       .locator('.tuning-row', { hasText: 'Thrust' })
       .locator('output')
       .innerText();
-    if (shown !== '3000') throw new Error(`Tuning slider did not update (shows ${shown})`);
-    await page.screenshot({ path: path.join(outDir, 'tuning.png') });
-    console.log(
-      `gameplay OK -> ${outDir}/play.png, debug.png, paused.png, crashed.png, complete.png, tuning.png`,
-    );
+    expect(shown === '3000', `tuning slider did not update (shows ${shown})`);
+    await shot('tuning');
+    console.log('dev tools OK (debug, pause, gravity override, crash, retry, tuning)');
+    console.log(`screenshots -> ${outDir}`);
   }
 } catch (error) {
   problems.push(`[smoke] ${error instanceof Error ? error.message : String(error)}`);
+  await shot('failure').catch(() => undefined);
 } finally {
   await browser.close();
 }

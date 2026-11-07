@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
+import { SCENES } from '../sceneKeys';
 
 interface Star {
   shape: Phaser.GameObjects.Arc;
@@ -7,14 +8,13 @@ interface Star {
 }
 
 /**
- * Placeholder scene proving Phaser runs inside React: a parallax starfield and a
- * rectangle "ship" bobbing in the middle. No assets are loaded; everything is drawn with shapes.
+ * Decorative backdrop behind the title screen: a drifting parallax starfield drawn with shapes.
  */
 export class StarfieldScene extends Phaser.Scene {
   private stars: Star[] = [];
 
   constructor() {
-    super('StarfieldScene');
+    super(SCENES.starfield);
   }
 
   create(): void {
@@ -31,25 +31,6 @@ export class StarfieldScene extends Phaser.Scene {
       );
       this.stars.push({ shape, speed: 40 + depth * 260 });
     }
-
-    const ship = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 120, 48, 0x3a7bd5);
-    ship.setStrokeStyle(4, 0xffd23f);
-    this.tweens.add({
-      targets: ship,
-      y: GAME_HEIGHT / 2 - 40,
-      duration: 1400,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
-
-    this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT - 80, 'Phaser placeholder scene · 1600×900', {
-        fontFamily: 'system-ui, sans-serif',
-        fontSize: '32px',
-        color: '#9fb8d9',
-      })
-      .setOrigin(0.5);
   }
 
   override update(_time: number, delta: number): void {

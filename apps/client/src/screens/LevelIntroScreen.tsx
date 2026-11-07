@@ -1,0 +1,112 @@
+import { Navigate, useNavigate, useParams } from 'react-router';
+import { coinsForTwoStars, getPlanetPalette, nextPlayableAfter } from '@space-mission/shared';
+import { PlanetOrb, ScreenHeader, StarRow } from '../components/ui';
+import { useHotkeys } from '../hooks/useHotkeys';
+import { describeGravity, formatGravity, formatRunTime } from '../lib/format';
+import { paths } from '../paths';
+import { useProgress } from '../progress/progressContext';
+import { getLevelInfo, lockReason } from './levelInfo';
+
+export function LevelIntroScreen() {
+  const { levelId = '' } = useParams();
+  const navigate = useNavigate();
+  const { snapshot, unlockOptions } = useProgress();
+  const info = getLevelInfo(levelId);
+  const reason = lockReason(snapshot.progress, levelId, unlockOptions);
+  const launch = () => {
+    if (info && !reason) void navigate(paths.play(levelId));
+  };
+  useHotkeys({
+    Enter: launch,
+    Escape: () => void navigate(info ? paths.system(info.system.id) : paths.galaxy),
+  });
+
+  if (!info) return <Navigate to={paths.galaxy} replace />;
+  const { planet, system, level, label } = info;
+  const best = snapshot.progress.levels[planet.id];
+  const coinsTotal = level.coins.length;
+  const par = formatRunTime(level.parTimeSeconds * 1000);
+  const unlocksNext = nextPlayableAfter(planet.id);
+
+  return (
+    <main className="screen screen--intro">
+      <ScreenHeader backTo={paths.system(system.id)} backLabel={system.name} title={label} />
+
+      <section className="intro">
+        <div className="intro-visual">
+          <PlanetOrb
+            palette={getPlanetPalette(planet)}
+            size={220}
+            ringed={planet.id === 'sol-saturn'}
+          />
+        </div>
+        <div className="intro-body">
+          <p className="intro-eyebrow">
+            {system.name} · {label}
+          </p>
+          <h2 className="intro-name" data-testid="intro-name">
+            {planet.name}
+          </h2>
+          <p className="intro-gravity">
+            <strong>Gravity {formatGravity(planet.gravityMultiplier)}</strong> ·{' '}
+            {describeGravity(planet.gravityMultiplier)}
+          </p>
+
+          <figure className="fact-card">
+            <figcaption>Fact card</figcaption>
+            <blockquote>{planet.fact}</blockquote>
+          </figure>
+
+          {planet.isDemo ? (
+            <p className="intro-goals">
+              Training level: no stars here. Complete it to unlock{' '}
+              {unlocksNext ? unlocksNext.name : 'the next level'}.
+            </p>
+          ) : (
+            <ul className="intro-goals intro-goals--stars">
+              <li>
+                <StarRow earned={1} size="sm" /> Reach the finish gate
+              </li>
+              <li>
+                <StarRow earned={2} size="sm" /> Collect at least {coinsForTwoStars(coinsTotal)} of{' '}
+                {coinsTotal} coins
+              </li>
+              <li>
+                <StarRow earned={3} size="sm" /> All {coinsTotal} coins in {par} or less
+              </li>
+            </ul>
+          )}
+
+          <div className="intro-best" data-testid="intro-best">
+            {best ? (
+              <>
+                <span className="intro-best-label">Your best</span>
+                {!planet.isDemo && <StarRow earned={best.bestStars} size="sm" />}
+                <span>Time {formatRunTime(best.bestTimeMs, 2)}</span>
+                <span>
+                  Coins {best.bestCoins} / {coinsTotal}
+                </span>
+              </>
+            ) : (
+              <span className="intro-best-label">Not completed yet</span>
+            )}
+          </div>
+
+          <div className="intro-actions">
+            <button
+              type="button"
+              className="button button--big"
+              data-testid="launch"
+              autoFocus
+              disabled={reason !== undefined}
+              onClick={launch}
+            >
+              Launch ▶
+            </button>
+            <span className="key-hint">{reason ?? 'Enter to launch · Esc to go back'}</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}

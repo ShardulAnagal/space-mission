@@ -44,15 +44,23 @@ packages/shared ── imported by both client and server:
 │   │   ├── vite.config.ts      dev server (port 5173), /api proxy → :3000, Vitest config
 │   │   └── src/
 │   │       ├── main.tsx        React entry
-│   │       ├── App.tsx         title screen ⇄ play screen
-│   │       ├── components/     PhaserGame, PlayScreen, ServerStatus, dev/TuningPanel (dev only)
+│   │       ├── App.tsx         router (React Router) + ProgressProvider + save notice
+│   │       ├── paths.ts        every screen URL
+│   │       ├── screens/        Title, GalaxyMap, SystemMap, LevelIntro, Play (+ ResultsPanel),
+│   │       │                   Settings, NotFound, dev/DevMenuScreen (dev only)
+│   │       ├── components/     PhaserGame, ServerStatus, ui (stars, orbs, header), dev/TuningPanel
+│   │       ├── progress/       ProgressRepository, LocalStorageProgressRepository, saveFormat,
+│   │       │                   ProgressProvider/useProgress, devSettings
+│   │       ├── hooks/          useHotkeys (Enter / Esc / R on menus)
 │   │       ├── game/
+│   │       │   ├── createGame.ts  game factory (preview | flight + FlightLaunch), restartFlight
+│   │       │   ├── launch.ts   FlightLaunch / RunReport: the React ↔ Phaser contract
 │   │       │   ├── tuning.ts   every gameplay tuning value (+ live copy for the dev panel)
-│   │       │   ├── logic/      pure, unit-tested logic: flightModel, camera, patrol, coinTracker
-│   │       │   ├── levels/     prototype level format, TEST_LEVEL data, validateLevel
+│   │       │   ├── logic/      pure, unit-tested logic: flightModel, camera, coinTracker, routeEstimate
+│   │       │   ├── levels/     TEST_LEVEL (dev only), level pacing test
 │   │       │   ├── scenes/     FlightScene, HudScene, devHud (dev only), StarfieldScene (title)
 │   │       │   └── textures.ts placeholder textures generated from Graphics (no image files)
-│   │       └── lib/            small pure helpers (+ tests)
+│   │       └── lib/            small pure helpers: format, mapLayout (+ tests)
 │   └── server/                 Fastify API
 │       ├── prisma/schema.prisma
 │       ├── prisma.config.ts    Prisma CLI config (reads DATABASE_URL)
@@ -66,7 +74,11 @@ packages/shared ── imported by both client and server:
 │       └── src/
 │           ├── types.ts        Galaxy, StarSystem, Planet, Palette, ...
 │           ├── catalogue.ts    the full Milky Way content
-│           ├── catalogueQueries.ts helpers (getMvpPlanets, getPlanetById, ...)
+│           ├── catalogueQueries.ts helpers (getMvpPlanets, getPlanetById, getPlanetPalette, ...)
+│           ├── levels/         LevelDefinition, validateLevel, patrolPosition, builders,
+│           │   ├── registry.ts planet id → level
+│           │   └── data/       one file per MVP level
+│           ├── progression/    stars.ts (STAR_RULES, calculateStars), progress.ts (bests, unlocks)
 │           └── api.ts          API contracts (HealthResponse, ...)
 ├── docs/                       GDD, ARCHITECTURE, ROADMAP
 ├── docker-compose.yml          local PostgreSQL (dev only)
@@ -107,12 +119,40 @@ packages/shared ── imported by both client and server:
 - **React** owns routing and all non-game screens: title, auth, galaxy map, system map, level intro/fact card, results, leaderboards, settings.
 - **Phaser** owns the in-level experience: countdown, flight, collisions, HUD, pause overlay.
 - `PhaserGame` creates a `Phaser.Game` in a `useEffect` and destroys it on unmount (this is safe with React StrictMode's double mount).
-- **(planned)** Communication goes through a small typed event bridge:
-  - React → Phaser: `startLevel(levelId, settings)`, `pause()`, `resume()`.
-  - Phaser → React: `levelCompleted(RunResult)`, `levelFailed`, `requestPause`.
-- Game logic that can be tested without Phaser lives in plain TypeScript modules (`game/logic/`) with unit tests; Phaser scenes stay thin. Star calculation and scoring will follow the same rule (in `shared`) in Phase 2.
+- **Bridge (Phase 2):** React creates the game with a `FlightLaunch` (`{ levelId, onRunFinished }`, `game/launch.ts`), which `createGame` puts in the registry in `callbacks.preBoot`, before any scene runs. `FlightScene` reads it in `init()`, and when a run ends (after the explosion or gate flash) it calls `onRunFinished(RunReport)` exactly once. React then saves the result and shows the results screen. Retry calls `restartFlight(game)` (scene restart, no new game). Next level and Back to map navigate to another route, which unmounts and destroys the game. `PlayScreen` keeps the launch object stable per level and routes the callback through a ref, so re-renders never recreate the game.
+- **Who owns which keys:** while a run is live, Phaser handles R (restart), P/Esc (pause) and the dev keys. Once a run has ended, Phaser ignores them and the React results screen owns R / Enter / Esc.
+- Game logic that can be tested without Phaser lives in plain TypeScript modules (`game/logic/`, and `shared` for anything the server needs too) with unit tests; Phaser scenes stay thin.
 
-### Flight prototype (Phase 1)
+### Routing (Phase 2)
+
+React Router (declarative `<BrowserRouter>`), routes in `App.tsx`, URLs in `paths.ts`:
+
+| URL                 | Screen                                                                                                |
+| ------------------- | ----------------------------------------------------------------------------------------------------- |
+| `/`                 | Title (Play/Continue, Settings, server status; Dev tools in dev builds)                               |
+| `/galaxy`           | Galaxy map                                                                                            |
+| `/system/:systemId` | System map (redirects to `/galaxy` if locked or unknown)                                              |
+| `/level/:levelId`   | Level intro + fact card + Launch                                                                      |
+| `/play/:levelId`    | Game + results (redirects to the intro if the level is locked; `?dev=1` skips the lock in dev builds) |
+| `/settings`         | Settings (reset progress)                                                                             |
+| `/dev`              | Dev tools (only registered in dev builds)                                                             |
+
+Launch pushes `/play/:id` (so back returns to the intro). Next level and Back to map use `replace`, so the history doesn't fill up with finished runs. The Vite dev and preview servers already serve `index.html` for every path. A production host needs the same SPA fallback (Phase 7).
+
+### Level format (Phase 2)
+
+- `LevelDefinition` (`packages/shared/src/levels/levelTypes.ts`): `id` (= catalogue planet id), `width`, `start`, `finish` (`x`, `width`; full-height gate), `coins[]`, `asteroids[]` (`x`, `y`, `radius`, `spinDegPerSec`, optional `patrol` with waypoints, speed and ping-pong/loop mode), `parTimeSeconds`, `minPlausibleTimeSeconds`, optional `tutorialPrompts[]` (`text` shown while the ship's x is in `[fromX, toX)`). Every level is 900 px tall with the ground at y = 830.
+- `validateLevel()` (hand-written, no dependency) returns readable problems:
+  - geometry: width range, objects inside the bounds, unique ids, valid patrols (≥ 2 points, speed > 0, start = first waypoint), rocks clear of the start (whole patrol path) and of the finish gate, coins not too close to static rocks to collect safely, gate in the last 800 px;
+  - reachability: no column may be sealed by static rocks (a ≥ 100 px vertical gap everywhere);
+  - timing: `0 < minPlausible ≤ straight-line time at REFERENCE_MAX_HORIZONTAL_SPEED (560 px/s) < par`.
+
+  Every registered level is validated in tests, and in development whenever it loads.
+
+- `registry.ts` maps planet id → level. A test checks that every MVP planet has a level and every level belongs to an MVP planet. The client-only `TEST_LEVEL` uses the same format.
+- Colours: `getPlanetPalette(planet)` = the planet's own palette (Solar System planets) or its system's. `background` → camera background, `primary` → horizon glow and map orb, `secondary` → surface line (darkened for the ground).
+
+### Flight scenes
 
 - **Scenes:** `FlightScene` (world, ship, coins, asteroids, gate, camera) and `HudScene` (coins, timer, planet label, overlays) run in parallel. The HUD is a separate scene so camera shake and scrolling never move it. They share a plain `RunState` object through the game registry: `FlightScene` writes it, `HudScene` polls it each frame. This avoids event-listener cleanup across restarts.
 - **Frame loop:** read input → `stepFlight()` (pure) solves the motion exactly over `dt` and returns the end velocity and the exact displacement → the ship's Arcade body is given `displacement / dt` as this frame's velocity → `FlightScene` steps Arcade itself (`customUpdate: true`, `fixedStep: false`) with the same `dt` → velocity components blocked by world bounds are zeroed → camera (`followCameraX`, pure, exponential smoothing with a dead zone and look-ahead) and visuals. As a result, velocity _and_ position are the same at any frame rate (covered by the unit tests: 60 vs 144 fps vs uneven frame times).
@@ -120,14 +160,19 @@ packages/shared ── imported by both client and server:
 - **Asteroids:** bodies with `moves = false`. Their position comes from the level data each frame (`patrolPosition()`, constant speed along waypoints, ping-pong or loop), so moving hazards are deterministic.
 - **Input:** held keys (thrust, steer) are polled each frame. One-shot keys (pause, restart, debug, planet select) use `keydown-*` events, deduplicated per `KeyboardEvent`, because Phaser re-dispatches a frame's whole key queue on every DOM key event.
 - **Frame-time cap:** `tuning.maxFrameDeltaSeconds` (1/30 s) prevents tunnelling after a hitch.
-- **Dev-only tools** (`import.meta.env.DEV`; not in production bundles): the planet gravity selector (keys 1–8 or click), the debug overlay (backtick: hitboxes, camera dead zone, FPS, velocity, tuning values), the live tuning panel (React, lazy-loaded), and `window.__SPACE_MISSION_DEBUG__` (snapshot and teleport, used by `scripts/smoke.mjs`).
+- **Countdown and timing (Phase 2):** each run starts in `countdown` (3-2-1, `tuning.countdownStepMs`), with no control and patrols frozen, so every attempt starts from the same layout. Then `playing` begins at "GO" (the timer starts here), and the run ends in `crashed` or `complete`.
+- **Dev-only tools** (`import.meta.env.DEV`; not in production bundles): the gravity override (keys 1–8 or click; 0 = the level's own; results then aren't saved), the debug overlay (backtick: hitboxes, camera dead zone, FPS, velocity, tuning values), the live tuning panel (React, lazy-loaded), the dev menu at `/dev` (unlock everything, reset, level jump), and `window.__SPACE_MISSION_DEBUG__` (snapshot, layout and teleport, used by `scripts/smoke.mjs`).
 
-### State and persistence (planned)
+### State and persistence (Phase 2: guest mode)
 
-- `ProgressStore`: one interface with two implementations:
-  - `LocalProgressStore`: localStorage, versioned schema (`{ version, levels: {[levelId]: LevelResult}, coins, ... }`).
-  - `RemoteProgressStore`: calls the API; used when signed in.
-- Unlock state is **derived** from progress + catalogue (`isLevelUnlocked`, `isSystemUnlocked` in shared), never stored.
+- **`ProgressRepository`** (`progress/ProgressRepository.ts`): `load()`, `saveResult(run)` and `reset()`, all async. `saveResult` returns the new snapshot plus the `RunOutcome` (stars, new bests, first clear, unlocked levels and systems). In Phase 3 an API implementation computes the outcome on the server behind the same interface.
+- **`LocalStorageProgressRepository`**: key `space-mission:save`. The save is `{ version: 1, guestId, createdAt, updatedAt, progress: { levels: { [levelId]: { bestStars, bestTimeMs, bestCoins, completions } } } }`.
+  - `saveFormat.parseSave()` never throws. Missing data gives a fresh save with a new guest UUID. Older versions run through `SAVE_MIGRATIONS` step by step (currently none; the hook is tested with injected migrations). Invalid JSON, a missing or newer version, or a failed migration all give a fresh save; the old text is copied to `space-mission:save:backup` and the player sees a one-time notice. Malformed level entries are dropped individually.
+  - If localStorage is blocked or full, the game keeps running from memory, and the title and results screens say progress won't persist.
+  - Reset keeps the guest id. `newGuestId()` falls back to `getRandomValues` where `crypto.randomUUID` is unavailable (plain-http LAN testing).
+- **`ProgressProvider` / `useProgress()`** load once and share the snapshot, `recordRun`, `resetProgress` and `unlockOptions` with every screen.
+- Unlock state is **derived** from progress + catalogue (`getLevelStatus`, `getSystemStatus`, `canPlay` in shared), never stored. The dev "unlock everything" switch is a separate dev-only localStorage flag passed as `unlockOptions`; it never touches the save.
+- Results are not saved for the dev test level or when the dev gravity override is active.
 
 ---
 

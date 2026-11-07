@@ -2,13 +2,21 @@
  * State shared between FlightScene (writes) and HudScene (reads) through the game registry.
  * Polling a plain object avoids event-listener cleanup bugs across scene restarts.
  */
-export type RunStatus = 'ready' | 'playing' | 'paused' | 'crashed' | 'complete';
+export type RunStatus = 'countdown' | 'playing' | 'paused' | 'crashed' | 'complete';
 
 export interface RunState {
   status: RunStatus;
-  /** True once the crash/complete overlay should be visible. */
-  overlayVisible: boolean;
-  planetId: string;
+  levelId: string;
+  /** Planet whose gravity is in use (the level's own, or a dev override). */
+  gravityPlanetId: string;
+  gravityOverridden: boolean;
+  /** Training levels show no par time. */
+  isTraining: boolean;
+  parTimeSeconds: number;
+  /** 3, 2, 1 during the countdown; 0 while "GO!" is shown; null otherwise. */
+  countdown: number | null;
+  /** Tutorial prompt for the ship's current position, if any. */
+  prompt: string | null;
   coinsCollected: number;
   coinsTotal: number;
   elapsedMs: number;
@@ -19,17 +27,27 @@ export interface RunState {
 
 export const REGISTRY_KEYS = {
   run: 'run',
-  planetId: 'planetId',
+  /** FlightLaunch: which level to play and where to report the result (set by React). */
+  launch: 'launch',
+  /** Dev tool: planet id whose gravity replaces the level's own. */
+  gravityOverride: 'gravityOverride',
   debug: 'debug',
 } as const;
 
-export function createRunState(planetId: string, coinsTotal: number): RunState {
+export function createRunState(init: {
+  levelId: string;
+  gravityPlanetId: string;
+  gravityOverridden: boolean;
+  isTraining: boolean;
+  parTimeSeconds: number;
+  coinsTotal: number;
+}): RunState {
   return {
-    status: 'ready',
-    overlayVisible: false,
-    planetId,
+    ...init,
+    status: 'countdown',
+    countdown: 3,
+    prompt: null,
     coinsCollected: 0,
-    coinsTotal,
     elapsedMs: 0,
     ship: { x: 0, y: 0, vx: 0, vy: 0, onGround: true, thrusting: false },
     cameraScrollX: 0,

@@ -6,9 +6,10 @@
  *   and the first planet of each exoplanet system.
  * - Gravity multipliers for Solar System bodies are real surface gravity relative to Earth.
  *   Exoplanet values are rounded estimates or gameplay choices (see `gravitySource`).
- * - Palettes, star thresholds and fact text are placeholders to be tuned and fact-checked.
+ * - Palettes, star thresholds, distances and fact text are placeholders to be tuned and
+ *   fact-checked (Phase 4). Distances are rounded; published values vary between sources.
  */
-import type { Galaxy, Planet, StarSystem } from './types.js';
+import type { Galaxy, Palette, Planet, StarSystem } from './types.js';
 
 type PlanetInput = Omit<Planet, 'systemId' | 'order' | 'shortName' | 'isDemo' | 'inMvp'> & {
   shortName?: string;
@@ -28,12 +29,18 @@ function planetsFor(systemId: string, inputs: PlanetInput[]): Planet[] {
   }));
 }
 
+/** Solar System planets share the system background and accent but get their own colours. */
+function solPalette(primary: string, secondary: string): Palette {
+  return { background: '#0b1026', primary, secondary, accent: '#ffd23f' };
+}
+
 const solarSystem: StarSystem = {
   id: 'sol',
   name: 'Our Solar System',
   galaxyId: 'milky-way',
   order: 1,
   description: 'Home. No combat: learn to fly, collect coins and dodge asteroids.',
+  distanceLightYears: 0,
   starsRequiredToUnlock: 0,
   combatEnabled: false,
   enemyTypes: [],
@@ -41,6 +48,7 @@ const solarSystem: StarSystem = {
   planets: planetsFor('sol', [
     {
       id: 'sol-mercury-demo',
+      palette: solPalette('#9c948f', '#8a837e'),
       name: 'Mercury',
       isDemo: true,
       inMvp: true,
@@ -52,6 +60,7 @@ const solarSystem: StarSystem = {
     },
     {
       id: 'sol-venus-demo',
+      palette: solPalette('#e6c37a', '#c9a25a'),
       name: 'Venus',
       isDemo: true,
       inMvp: true,
@@ -63,6 +72,7 @@ const solarSystem: StarSystem = {
     },
     {
       id: 'sol-earth',
+      palette: solPalette('#3a7bd5', '#4f9a5c'),
       name: 'Earth',
       inMvp: true,
       gravityMultiplier: 1.0,
@@ -73,6 +83,7 @@ const solarSystem: StarSystem = {
     },
     {
       id: 'sol-mars',
+      palette: solPalette('#c1440e', '#b5532f'),
       name: 'Mars',
       inMvp: true,
       gravityMultiplier: 0.38,
@@ -83,6 +94,7 @@ const solarSystem: StarSystem = {
     },
     {
       id: 'sol-jupiter',
+      palette: solPalette('#d8b48a', '#b08a5e'),
       name: 'Jupiter',
       inMvp: true,
       gravityMultiplier: 2.53,
@@ -93,6 +105,7 @@ const solarSystem: StarSystem = {
     },
     {
       id: 'sol-saturn',
+      palette: solPalette('#e3cf8f', '#c9ac6a'),
       name: 'Saturn',
       inMvp: true,
       gravityMultiplier: 1.07,
@@ -103,6 +116,7 @@ const solarSystem: StarSystem = {
     },
     {
       id: 'sol-uranus',
+      palette: solPalette('#9be3e8', '#6fc0c6'),
       name: 'Uranus',
       inMvp: true,
       gravityMultiplier: 0.89,
@@ -113,6 +127,7 @@ const solarSystem: StarSystem = {
     },
     {
       id: 'sol-neptune',
+      palette: solPalette('#4b70dd', '#3d62c4'),
       name: 'Neptune',
       inMvp: true,
       gravityMultiplier: 1.14,
@@ -130,6 +145,7 @@ const hr8799: StarSystem = {
   galaxyId: 'milky-way',
   order: 2,
   description: 'A young system of four huge glowing giants and two debris belts. Combat begins.',
+  distanceLightYears: 133,
   starsRequiredToUnlock: 10,
   combatEnabled: true,
   enemyTypes: ['scout', 'boss'],
@@ -185,6 +201,7 @@ const cancri55: StarSystem = {
   galaxyId: 'milky-way',
   order: 3,
   description: 'A binary star system with an orange and pink lava theme. Shooter aliens appear.',
+  distanceLightYears: 41,
   starsRequiredToUnlock: 13,
   combatEnabled: true,
   enemyTypes: ['scout', 'shooter', 'boss'],
@@ -250,6 +267,7 @@ const trappist1: StarSystem = {
   galaxyId: 'milky-way',
   order: 4,
   description: 'A dim red dwarf with seven Earth-sized worlds packed close together. Alien swarms.',
+  distanceLightYears: 41,
   starsRequiredToUnlock: 16,
   combatEnabled: true,
   enemyTypes: ['scout', 'shooter', 'swarm', 'boss'],
@@ -336,6 +354,7 @@ const kepler90: StarSystem = {
   order: 5,
   description:
     'A Sun-like star with eight planets: a mirror of our Solar System. All enemies, final boss.',
+  distanceLightYears: 2500,
   starsRequiredToUnlock: 19,
   combatEnabled: true,
   enemyTypes: ['scout', 'shooter', 'kamikaze', 'swarm', 'boss'],

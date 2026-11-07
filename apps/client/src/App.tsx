@@ -1,71 +1,60 @@
-import { useState } from 'react';
-import { MILKY_WAY } from '@space-mission/shared';
-import { PhaserGame } from './components/PhaserGame';
-import { PlayScreen } from './components/PlayScreen';
-import { ServerStatus } from './components/ServerStatus';
-import { formatGravity, planetTags } from './lib/format';
+import { lazy, Suspense } from 'react';
+import { BrowserRouter, Route, Routes } from 'react-router';
+import { paths } from './paths';
+import { ProgressProvider } from './progress/ProgressProvider';
+import { useProgress } from './progress/progressContext';
+import { GalaxyMapScreen } from './screens/GalaxyMapScreen';
+import { LevelIntroScreen } from './screens/LevelIntroScreen';
+import { NotFoundScreen } from './screens/NotFoundScreen';
+import { PlayRoute } from './screens/PlayScreen';
+import { SettingsScreen } from './screens/SettingsScreen';
+import { SystemMapScreen } from './screens/SystemMapScreen';
+import { TitleScreen } from './screens/TitleScreen';
 
-type Screen = 'title' | 'play';
+// Dev-only route: behind a compile-time constant, so production builds drop it entirely.
+const DevMenuScreen = import.meta.env.DEV
+  ? lazy(() => import('./screens/dev/DevMenuScreen'))
+  : null;
 
-export function App() {
-  const [screen, setScreen] = useState<Screen>('title');
-  if (screen === 'play') return <PlayScreen onExit={() => setScreen('title')} />;
-  return <TitleScreen onPlay={() => setScreen('play')} />;
+/** One-off message from the save system (e.g. a corrupted save was reset). */
+function SaveNotice() {
+  const { snapshot, dismissNotice } = useProgress();
+  if (!snapshot.notice) return null;
+  return (
+    <div className="save-notice" role="alert">
+      <span>{snapshot.notice}</span>
+      <button type="button" className="button button--ghost" onClick={dismissNotice}>
+        OK
+      </button>
+    </div>
+  );
 }
 
-/** Placeholder title screen: the shared catalogue, a Phaser preview, and the flight prototype. */
-function TitleScreen({ onPlay }: { onPlay: () => void }) {
+export function App() {
   return (
-    <main className="app">
-      <header className="title">
-        <h1>Space Mission</h1>
-        <p className="subtitle">Phase 1 · core flight prototype</p>
-        <ServerStatus />
-        <div className="title-actions">
-          <button type="button" className="button" data-testid="play-test-level" onClick={onPlay}>
-            ▶ Play test level
-          </button>
-        </div>
-      </header>
-
-      <section className="game-frame" aria-label="Game preview">
-        <PhaserGame mode="preview" />
-      </section>
-
-      <section aria-labelledby="catalogue-heading">
-        <h2 id="catalogue-heading">{MILKY_WAY.name}: star systems</h2>
-        <ol className="systems">
-          {MILKY_WAY.systems.map((system) => (
-            <li key={system.id} className="system" style={{ borderColor: system.palette.primary }}>
-              <h3>
-                <span className="system-order">{system.order}.</span> {system.name}
-              </h3>
-              <p className="system-description">{system.description}</p>
-              <p className="system-meta">
-                {system.planets.length} planets ·{' '}
-                {system.starsRequiredToUnlock === 0
-                  ? 'Unlocked'
-                  : `Requires ${system.starsRequiredToUnlock} ★`}
-              </p>
-              <ol className="planets">
-                {system.planets.map((planet) => (
-                  <li key={planet.id} className={planet.inMvp ? 'planet planet--mvp' : 'planet'}>
-                    <span className="planet-name">{planet.name}</span>
-                    <span className="planet-gravity">
-                      {formatGravity(planet.gravityMultiplier)}
-                    </span>
-                    {planetTags(planet).map((tag) => (
-                      <span key={tag} className={`tag tag--${tag.toLowerCase()}`}>
-                        {tag}
-                      </span>
-                    ))}
-                  </li>
-                ))}
-              </ol>
-            </li>
-          ))}
-        </ol>
-      </section>
-    </main>
+    <BrowserRouter>
+      <ProgressProvider>
+        <SaveNotice />
+        <Routes>
+          <Route path={paths.title} element={<TitleScreen />} />
+          <Route path={paths.galaxy} element={<GalaxyMapScreen />} />
+          <Route path="/system/:systemId" element={<SystemMapScreen />} />
+          <Route path="/level/:levelId" element={<LevelIntroScreen />} />
+          <Route path="/play/:levelId" element={<PlayRoute />} />
+          <Route path={paths.settings} element={<SettingsScreen />} />
+          {DevMenuScreen && (
+            <Route
+              path={paths.dev}
+              element={
+                <Suspense fallback={null}>
+                  <DevMenuScreen />
+                </Suspense>
+              }
+            />
+          )}
+          <Route path="*" element={<NotFoundScreen />} />
+        </Routes>
+      </ProgressProvider>
+    </BrowserRouter>
   );
 }

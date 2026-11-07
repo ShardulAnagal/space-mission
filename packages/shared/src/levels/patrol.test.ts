@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { patrolPosition, type PatrolPath } from './patrol';
+import type { PatrolPath } from './levelTypes.js';
+import { patrolPosition } from './patrol.js';
 
 const vertical: PatrolPath = {
   points: [

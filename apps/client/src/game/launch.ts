@@ -1,0 +1,19 @@
+/** The contract between React (which owns screens and saving) and Phaser (which runs a level). */
+
+/** What the game reports when a run ends. */
+export interface RunReport {
+  levelId: string;
+  completed: boolean;
+  coinsCollected: number;
+  coinsTotal: number;
+  /** Time from "GO" to the finish (or the crash), ms. */
+  timeMs: number;
+  /** True if a dev tool changed the gravity, so the result must not be saved. */
+  gravityOverridden: boolean;
+}
+
+export interface FlightLaunch {
+  levelId: string;
+  /** Called once per run, after the crash explosion or finish flash has played. */
+  onRunFinished: (report: RunReport) => void;
+}

@@ -1,14 +1,4 @@
-import type { Vec2 } from './flightModel';
-
-/** A path an object follows at constant speed, bouncing back and forth (ping-pong) or looping. */
-export interface PatrolPath {
-  /** At least two waypoints, px. */
-  points: readonly Vec2[];
-  /** Constant speed along the path, px/s. */
-  speed: number;
-  /** "pingpong" (default) walks back along the path; "loop" jumps from the last point to the first. */
-  mode?: 'pingpong' | 'loop';
-}
+import type { PatrolPath, Vec2 } from './levelTypes.js';
 
 interface Segment {
   from: Vec2;

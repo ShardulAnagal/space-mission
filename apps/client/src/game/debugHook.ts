@@ -1,6 +1,8 @@
 /** Development-only window hook used by the browser smoke test (scripts/smoke.mjs). */
 export interface DebugSnapshot {
   status: string;
+  levelId: string;
+  /** Name of the planet whose gravity is in use. */
   planet: string;
   x: number;
   y: number;
@@ -13,6 +15,11 @@ export interface DebugSnapshot {
 export interface DebugHook {
   ready: boolean;
   snapshot: () => DebugSnapshot;
+  /** Coin and finish gate positions of the current level. */
+  layout: () => {
+    coins: { id: string; x: number; y: number }[];
+    finish: { x: number; width: number };
+  };
   /** Moves the ship instantly (velocity reset). For automated tests only. */
   teleport: (x: number, y: number) => void;
 }

@@ -1,16 +1,27 @@
 import Phaser from 'phaser';
-import type { Planet } from '@space-mission/shared';
+import {
+  COIN_RADIUS,
+  getLevel,
+  getPlanetById,
+  getPlanetPalette,
+  LEVEL_GROUND_Y,
+  LEVEL_HEIGHT,
+  patrolPosition,
+  validateLevel,
+  type AsteroidSpawn,
+  type LevelDefinition,
+  type Planet,
+} from '@space-mission/shared';
+import { hexToColour, shadeColour } from '../colours';
 import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
 import type { DebugSnapshot } from '../debugHook';
-import { COIN_RADIUS, type AsteroidSpawn, type PrototypeLevel } from '../levels/levelTypes';
-import { TEST_LEVEL } from '../levels/testLevel';
-import { validateLevel } from '../levels/validateLevel';
+import type { FlightLaunch, RunReport } from '../launch';
+import { TEST_LEVEL, TEST_LEVEL_ID } from '../levels/testLevel';
 import { followCameraX, lookAheadTarget } from '../logic/camera';
 import { CoinTracker } from '../logic/coinTracker';
 import { stepFlight, type FlightInput, type Vec2 } from '../logic/flightModel';
-import { patrolPosition } from '../logic/patrol';
 import { seededRandom } from '../logic/random';
-import { DEFAULT_PLANET_ID, SOLAR_PLANETS, getSolarPlanet, planetColours } from '../planets';
+import { SOLAR_PLANETS, TEST_LEVEL_PLANET_ID } from '../planets';
 import { REGISTRY_KEYS, createRunState, type RunState, type RunStatus } from '../runState';
 import { SCENES } from '../sceneKeys';
 import { SHIP_SIZE, TEXTURES, asteroidTextureKey, ensureTextures } from '../textures';
@@ -34,21 +45,45 @@ interface Controls {
   d: Phaser.Input.Keyboard.Key;
 }
 
-const SPACE_COLOUR = '#05060f';
 const PLANET_KEYS = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT'] as const;
+const NO_INPUT: FlightInput = { thrust: false, horizontal: 0 };
+
+function resolveLevel(levelId: string): LevelDefinition {
+  // Dev-only test level: dead code (and its data dropped) in production builds.
+  if (import.meta.env.DEV && levelId === TEST_LEVEL_ID) return TEST_LEVEL;
+  const level = getLevel(levelId);
+  if (!level) throw new Error(`No level "${levelId}"`);
+  return level;
+}
+
+function requirePlanet(id: string): Planet {
+  const planet = getPlanetById(id);
+  if (!planet) throw new Error(`No planet "${id}"`);
+  return planet;
+}
 
 /**
- * Phase 1 flight prototype: one side-scrolling test level drawn with placeholder shapes.
+ * Plays one side-scrolling level (chosen by React through the registry's FlightLaunch),
+ * drawn with placeholder shapes in the planet's palette.
+ *
+ * Run flow: countdown (3-2-1, no control, hazards frozen) → playing (timer runs from "GO") →
+ * crashed | complete, then the result is reported to React, which shows the results screen.
  *
  * Loop per frame: read input → pure flight model (exact velocity + displacement) → hand the
  * displacement to Arcade Physics as this frame's velocity → step the world manually
  * (`customUpdate`) → react to world-bound contacts and overlaps → camera/visuals.
  */
 export class FlightScene extends Phaser.Scene {
-  private readonly level: PrototypeLevel = TEST_LEVEL;
-  private planet!: Planet;
+  private launch!: FlightLaunch;
+  private level!: LevelDefinition;
+  /** The planet the level belongs to (colours, name). */
+  private levelPlanet!: Planet;
+  /** The planet whose gravity is used (the level's own unless a dev override is active). */
+  private gravityPlanet!: Planet;
   private run!: RunState;
-  private statusBeforePause: RunStatus = 'ready';
+  private statusBeforePause: RunStatus = 'countdown';
+  private countdownMs = 0;
+  private reported = false;
 
   private ship!: DynamicImage;
   private flame!: Phaser.GameObjects.Image;
@@ -72,13 +107,27 @@ export class FlightScene extends Phaser.Scene {
   }
 
   init(): void {
-    const planetId =
-      (this.registry.get(REGISTRY_KEYS.planetId) as string | undefined) ?? DEFAULT_PLANET_ID;
-    this.planet = getSolarPlanet(planetId);
-    this.registry.set(REGISTRY_KEYS.planetId, this.planet.id);
-    this.run = createRunState(this.planet.id, this.level.coins.length);
+    this.launch = this.registry.get(REGISTRY_KEYS.launch) as FlightLaunch;
+    this.level = resolveLevel(this.launch.levelId);
+    const isTestLevel = import.meta.env.DEV && this.level.id === TEST_LEVEL_ID;
+    this.levelPlanet = requirePlanet(isTestLevel ? TEST_LEVEL_PLANET_ID : this.level.id);
+    const override = import.meta.env.DEV
+      ? (this.registry.get(REGISTRY_KEYS.gravityOverride) as string | undefined)
+      : undefined;
+    this.gravityPlanet = (override && getPlanetById(override)) || this.levelPlanet;
+
+    this.run = createRunState({
+      levelId: this.level.id,
+      gravityPlanetId: this.gravityPlanet.id,
+      gravityOverridden: this.gravityPlanet.id !== this.levelPlanet.id,
+      isTraining: this.levelPlanet.isDemo && !isTestLevel,
+      parTimeSeconds: this.level.parTimeSeconds,
+      coinsTotal: this.level.coins.length,
+    });
     this.registry.set(REGISTRY_KEYS.run, this.run);
-    this.statusBeforePause = 'ready';
+    this.statusBeforePause = 'countdown';
+    this.countdownMs = 0;
+    this.reported = false;
     this.asteroids = [];
     this.velocity = { x: 0, y: 0 };
     this.onGround = true;
@@ -94,15 +143,16 @@ export class FlightScene extends Phaser.Scene {
       if (problems.length > 0) console.error(`Level "${this.level.id}" is invalid:`, problems);
     }
 
-    const { width, height, groundY } = this.level;
+    const { width } = this.level;
     ensureTextures(this, this.level.asteroids);
     // A restart from the pause screen must not inherit the paused clock or tweens.
     this.time.paused = false;
     this.tweens.resumeAll();
 
-    this.cameras.main.setBounds(0, 0, width, height).setBackgroundColor(SPACE_COLOUR);
+    const background = getPlanetPalette(this.levelPlanet).background;
+    this.cameras.main.setBounds(0, 0, width, LEVEL_HEIGHT).setBackgroundColor(background);
     // World bounds: ceiling, left and right walls, and the ground surface as the floor.
-    this.physics.world.setBounds(0, 0, width, groundY);
+    this.physics.world.setBounds(0, 0, width, LEVEL_GROUND_Y);
 
     this.createBackground();
     this.createGround();
@@ -122,32 +172,49 @@ export class FlightScene extends Phaser.Scene {
 
   override update(time: number, deltaMs: number): void {
     if (this.run.status === 'paused') return;
-
     const dt = Math.min(deltaMs / 1000, tuning.maxFrameDeltaSeconds);
-    this.levelSeconds += dt;
+
+    if (this.run.status === 'countdown') this.advanceCountdown(dt);
+    const flying = this.run.status === 'playing';
+    // Hazards are frozen until "GO", so every attempt starts from the same layout.
+    if (flying) this.levelSeconds += dt;
     this.moveAsteroids(dt);
 
-    const flying = this.run.status === 'ready' || this.run.status === 'playing';
-    const input = flying ? this.readFlightInput() : { thrust: false, horizontal: 0 as const };
+    const input = flying ? this.readFlightInput() : NO_INPUT;
     if (flying) this.stepShip(input, dt);
 
     // Step Arcade Physics ourselves so it uses exactly the same dt as the flight model.
     this.physics.world.update(time, dt * 1000);
 
-    if (flying && this.run.status !== 'crashed' && this.run.status !== 'complete') {
+    if (this.run.status === 'playing') {
       this.resolveBounds();
+      this.run.elapsedMs += dt * 1000;
+      if (this.run.countdown === 0 && this.run.elapsedMs >= tuning.goDisplayMs) {
+        this.run.countdown = null;
+      }
     }
-    if (this.run.status === 'playing') this.run.elapsedMs += dt * 1000;
 
     this.updateShipVisuals(input, dt);
     this.updateCamera(dt);
     this.publishTelemetry(input);
   }
 
+  private advanceCountdown(dt: number): void {
+    this.countdownMs += dt * 1000;
+    const step = Math.floor(this.countdownMs / tuning.countdownStepMs);
+    if (step >= 3) {
+      this.run.status = 'playing';
+      this.run.countdown = 0; // "GO!"
+    } else {
+      this.run.countdown = 3 - step;
+    }
+  }
+
   // ── Setup ──────────────────────────────────────────────────────────────────
 
   private createBackground(): void {
-    const { width, groundY } = this.level;
+    const { width } = this.level;
+    const groundY = LEVEL_GROUND_Y;
     const rand = seededRandom(1234);
     // Three parallax star layers: far (slow, dim, small) to near (fast, bright, larger).
     const layers = [
@@ -165,20 +232,21 @@ export class FlightScene extends Phaser.Scene {
       }
     }
 
-    // Atmospheric glow above the horizon, tinted by the planet.
+    // Atmospheric glow above the horizon, in the planet's primary colour.
     const glow = this.add.graphics().setScrollFactor(0, 1);
-    const colour = planetColours(this.planet.id).backdrop;
+    const colour = hexToColour(getPlanetPalette(this.levelPlanet).primary);
     glow.fillGradientStyle(colour, colour, colour, colour, 0, 0, 0.28, 0.28);
     glow.fillRect(0, groundY - 260, GAME_WIDTH, 260);
   }
 
   private createGround(): void {
-    const { width, height, groundY } = this.level;
-    const colours = planetColours(this.planet.id);
+    const { width } = this.level;
+    const groundY = LEVEL_GROUND_Y;
+    const surface = hexToColour(getPlanetPalette(this.levelPlanet).secondary);
     const g = this.add.graphics();
-    g.fillStyle(colours.ground);
-    g.fillRect(0, groundY, width, height - groundY);
-    g.fillStyle(colours.surface);
+    g.fillStyle(shadeColour(surface, 0.55));
+    g.fillRect(0, groundY, width, LEVEL_HEIGHT - groundY);
+    g.fillStyle(surface);
     g.fillRect(0, groundY, width, 6);
     const rand = seededRandom(99);
     g.fillStyle(0x000000, 0.18);
@@ -188,7 +256,8 @@ export class FlightScene extends Phaser.Scene {
   }
 
   private createFinishGate(): void {
-    const { finish, groundY } = this.level;
+    const { finish } = this.level;
+    const groundY = LEVEL_GROUND_Y;
     const centerX = finish.x + finish.width / 2;
     this.gateField = this.add
       .rectangle(centerX, groundY / 2, finish.width, groundY, 0x7ef9ff, 0.16)
@@ -315,15 +384,19 @@ export class FlightScene extends Phaser.Scene {
         action();
       });
     };
-    onPress('R', () => this.scene.restart());
+    // R restarts mid-run; once a run has ended, the React results screen owns R / Enter / Esc.
+    onPress('R', () => {
+      if (!this.runEnded()) this.scene.restart();
+    });
     onPress('P', () => this.togglePause());
     onPress('ESC', () => this.togglePause());
     if (import.meta.env.DEV) {
       onPress('BACKTICK', () => this.toggleDebug());
       PLANET_KEYS.forEach((keyName, index) => {
         const planet = SOLAR_PLANETS[index];
-        if (planet) onPress(keyName, () => this.selectPlanet(planet.id));
+        if (planet) onPress(keyName, () => this.selectGravity(planet.id));
       });
+      onPress('ZERO', () => this.selectGravity(undefined));
     }
   }
 
@@ -335,10 +408,15 @@ export class FlightScene extends Phaser.Scene {
     this.applyDebug(next);
   }
 
-  /** Dev tool: replay the level under another Solar System planet's gravity. */
-  selectPlanet(planetId: string): void {
-    this.registry.set(REGISTRY_KEYS.planetId, planetId);
+  /** Dev tool: restart the level under another planet's gravity (undefined = the level's own). */
+  selectGravity(planetId: string | undefined): void {
+    if (this.runEnded()) return;
+    this.registry.set(REGISTRY_KEYS.gravityOverride, planetId);
     this.scene.restart();
+  }
+
+  private runEnded(): boolean {
+    return this.run.status === 'crashed' || this.run.status === 'complete';
   }
 
   private togglePause(): void {
@@ -346,7 +424,7 @@ export class FlightScene extends Phaser.Scene {
       this.run.status = this.statusBeforePause;
       this.tweens.resumeAll();
       this.time.paused = false;
-    } else if (this.run.status === 'ready' || this.run.status === 'playing') {
+    } else if (this.run.status === 'countdown' || this.run.status === 'playing') {
       this.statusBeforePause = this.run.status;
       this.run.status = 'paused';
       this.tweens.pauseAll();
@@ -360,7 +438,6 @@ export class FlightScene extends Phaser.Scene {
     const left = c.left.isDown || c.a.isDown;
     const right = c.right.isDown || c.d.isDown;
     const horizontal = left === right ? 0 : right ? 1 : -1;
-    if (this.run.status === 'ready' && (thrust || horizontal !== 0)) this.run.status = 'playing';
     return { thrust, horizontal };
   }
 
@@ -368,7 +445,7 @@ export class FlightScene extends Phaser.Scene {
     const result = stepFlight(
       this.velocity,
       input,
-      this.planet.gravityMultiplier,
+      this.gravityPlanet.gravityMultiplier,
       dt,
       tuning,
       this.onGround,
@@ -392,7 +469,7 @@ export class FlightScene extends Phaser.Scene {
 
   private moveAsteroids(dt: number): void {
     for (const { spawn, image } of this.asteroids) {
-      if (spawn.patrol) {
+      if (spawn.patrol && this.run.status === 'playing') {
         const p = patrolPosition(spawn.patrol, this.levelSeconds);
         image.setPosition(p.x, p.y);
       }
@@ -470,6 +547,9 @@ export class FlightScene extends Phaser.Scene {
   }
 
   private publishTelemetry(input: FlightInput): void {
+    const x = this.ship.x;
+    this.run.prompt =
+      this.level.tutorialPrompts?.find((p) => x >= p.fromX && x < p.toX)?.text ?? null;
     this.run.coinsCollected = this.coinTracker.collected;
     this.run.cameraScrollX = this.cameras.main.scrollX;
     this.run.ship = {
@@ -518,8 +598,9 @@ export class FlightScene extends Phaser.Scene {
   }
 
   private crash(): void {
-    if (this.run.status !== 'playing' && this.run.status !== 'ready') return;
+    if (this.run.status !== 'playing') return;
     this.run.status = 'crashed';
+    this.run.countdown = null;
     const { x, y } = this.ship;
     this.ship.disableBody(true, true);
     this.flame.setVisible(false);
@@ -546,15 +627,13 @@ export class FlightScene extends Phaser.Scene {
       onComplete: () => flash.destroy(),
     });
     this.cameras.main.shake(tuning.crashShakeDurationMs, tuning.crashShakeIntensity);
-    this.time.delayedCall(tuning.crashOverlayDelayMs, () => {
-      this.run.overlayVisible = true;
-    });
+    this.time.delayedCall(tuning.crashOverlayDelayMs, () => this.report());
   }
 
   private complete(): void {
-    if (this.run.status !== 'playing' && this.run.status !== 'ready') return;
+    if (this.run.status !== 'playing') return;
     this.run.status = 'complete';
-    this.run.overlayVisible = true;
+    this.run.countdown = null;
     this.velocity = { x: 0, y: 0 };
     this.ship.body.setVelocity(0, 0);
     this.ship.body.enable = false;
@@ -566,6 +645,23 @@ export class FlightScene extends Phaser.Scene {
       repeat: 2,
     });
     this.burst(this.ship.x, this.ship.y, 0x7ef9ff, 16, 120, 600);
+    this.time.delayedCall(tuning.completeResultsDelayMs, () => this.report());
+  }
+
+  /** Hands the finished run to React (once). Scene clocks are cleared on restart, so a stale
+   *  delayed call can never report a previous attempt. */
+  private report(): void {
+    if (this.reported) return;
+    this.reported = true;
+    const report: RunReport = {
+      levelId: this.level.id,
+      completed: this.run.status === 'complete',
+      coinsCollected: this.coinTracker.collected,
+      coinsTotal: this.coinTracker.total,
+      timeMs: this.run.elapsedMs,
+      gravityOverridden: this.run.gravityOverridden,
+    };
+    this.launch.onRunFinished(report);
   }
 
   /** Simple shape-based particle burst (no particle emitter needed). */
@@ -615,7 +711,8 @@ export class FlightScene extends Phaser.Scene {
     if (!import.meta.env.DEV) return;
     const snapshot = (): DebugSnapshot => ({
       status: this.run.status,
-      planet: this.planet.name,
+      levelId: this.level.id,
+      planet: this.gravityPlanet.name,
       x: this.ship.x,
       y: this.ship.y,
       vx: this.velocity.x,
@@ -627,7 +724,11 @@ export class FlightScene extends Phaser.Scene {
       this.velocity = { x: 0, y: 0 };
       this.ship.body.reset(x, y);
     };
-    const hook = { ready: true, snapshot, teleport };
+    const layout = () => ({
+      coins: this.level.coins.map(({ id, x, y }) => ({ id, x, y })),
+      finish: { ...this.level.finish },
+    });
+    const hook = { ready: true, snapshot, layout, teleport };
     window.__SPACE_MISSION_DEBUG__ = hook;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       if (window.__SPACE_MISSION_DEBUG__ === hook) delete window.__SPACE_MISSION_DEBUG__;

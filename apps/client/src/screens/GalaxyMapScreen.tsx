@@ -1,0 +1,158 @@
+import { useMemo, type CSSProperties } from 'react';
+import { useNavigate } from 'react-router';
+import { getStarSystems, getSystemStatus, MILKY_WAY, totalStars } from '@space-mission/shared';
+import { LockIcon, PlanetOrb, ScreenHeader, StarTotal } from '../components/ui';
+import { seededRandom } from '../game/logic/random';
+import { useHotkeys } from '../hooks/useHotkeys';
+import { formatDistance } from '../lib/format';
+import { GALAXY_NODE_POSITIONS, smoothSegments, spiralArm } from '../lib/mapLayout';
+import { paths } from '../paths';
+import { useProgress } from '../progress/progressContext';
+
+/** Decorative Milky Way: two faint spiral arms, a bright core, and scattered stars. */
+function GalaxyBackdrop() {
+  const stars = useMemo(() => {
+    const rand = seededRandom(2026);
+    return Array.from({ length: 140 }, () => ({
+      x: rand() * 100,
+      y: rand() * 100,
+      r: 0.08 + rand() * 0.22,
+      o: 0.25 + rand() * 0.6,
+    }));
+  }, []);
+  const arms = useMemo(
+    () =>
+      [0, Math.PI].map((angle) =>
+        spiralArm(angle)
+          .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(2)} ${p.y.toFixed(2)}`)
+          .join(' '),
+      ),
+    [],
+  );
+  return (
+    <svg
+      className="galaxy-backdrop"
+      viewBox="0 0 100 100"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <radialGradient id="galaxy-core">
+          <stop offset="0%" stopColor="#fff6d8" stopOpacity="0.55" />
+          <stop offset="40%" stopColor="#b9a6ff" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#000" stopOpacity="0" />
+        </radialGradient>
+        <filter id="galaxy-blur">
+          <feGaussianBlur stdDeviation="1.6" />
+        </filter>
+      </defs>
+      <ellipse cx="50" cy="50" rx="34" ry="20" fill="url(#galaxy-core)" />
+      {arms.map((d) => (
+        <path
+          key={d}
+          d={d}
+          fill="none"
+          stroke="#8fa6ff"
+          strokeOpacity="0.16"
+          strokeWidth="5"
+          filter="url(#galaxy-blur)"
+        />
+      ))}
+      {stars.map((s, i) => (
+        <circle key={i} cx={s.x} cy={s.y} r={s.r} fill="#fff" opacity={s.o} />
+      ))}
+    </svg>
+  );
+}
+
+export function GalaxyMapScreen() {
+  const navigate = useNavigate();
+  const { snapshot, unlockOptions } = useProgress();
+  const systems = getStarSystems();
+  const statuses = systems.map((s) => getSystemStatus(snapshot.progress, s, unlockOptions));
+  const segments = smoothSegments(GALAXY_NODE_POSITIONS);
+  // Focus the furthest system the player can enter.
+  const current = statuses.filter((s) => s.unlocked).at(-1)?.system.id;
+  useHotkeys({ Escape: () => void navigate(paths.title) });
+
+  return (
+    <main className="screen screen--map">
+      <ScreenHeader backTo={paths.title} backLabel="Title" title={MILKY_WAY.name}>
+        <StarTotal stars={totalStars(snapshot.progress)} />
+      </ScreenHeader>
+
+      <section className="map-board map-board--galaxy" aria-label="Star systems">
+        <GalaxyBackdrop />
+        <svg
+          className="map-paths"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          {segments.map((d, i) => (
+            <path
+              key={d}
+              d={d}
+              className={statuses[i + 1]?.unlocked ? 'map-path map-path--open' : 'map-path'}
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+        </svg>
+        <ol className="map-nodes">
+          {statuses.map((status, i) => {
+            const { system } = status;
+            const position = GALAXY_NODE_POSITIONS[i] ?? { x: 50, y: 50 };
+            const locked = !status.unlocked;
+            const style = {
+              left: `${position.x}%`,
+              top: `${position.y}%`,
+              '--node-colour': system.palette.primary,
+            } as CSSProperties;
+            return (
+              <li key={system.id} className="map-node-slot" style={style}>
+                <button
+                  type="button"
+                  className={`map-node${locked ? ' map-node--locked' : ''}`}
+                  data-testid={`system-${system.id}`}
+                  data-locked={locked}
+                  disabled={locked}
+                  autoFocus={system.id === current}
+                  onClick={() => void navigate(paths.system(system.id))}
+                >
+                  <PlanetOrb palette={system.palette} size={i === 0 ? 76 : 64} dimmed={locked} />
+                  <span className="map-card">
+                    <span className="map-card-title">
+                      <span className="map-card-order">{system.order}</span> {system.name}
+                    </span>
+                    <span className="map-card-meta">
+                      {formatDistance(system.distanceLightYears)}
+                    </span>
+                    <span className="map-card-stars">
+                      ★ {status.starsEarned} / {status.starsAvailable}
+                    </span>
+                    {locked && (
+                      <span className="map-card-lock">
+                        <LockIcon />
+                        {status.starsMissing > 0
+                          ? `Need ${system.starsRequiredToUnlock} ★`
+                          : `Finish ${status.previousSystemIncomplete?.name ?? 'the previous system'}`}
+                      </span>
+                    )}
+                    {locked && status.starsMissing > 0 && status.previousSystemIncomplete && (
+                      <span className="map-card-lock map-card-lock--minor">
+                        and finish {status.previousSystemIncomplete.name}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+      <p className="map-hint">
+        Earn stars and finish every level in a system to travel further. Esc goes back.
+      </p>
+    </main>
+  );
+}

@@ -1,25 +1,45 @@
 import Phaser from 'phaser';
+import { getPlanetById } from '@space-mission/shared';
 import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
 import { formatRunTime } from '../../lib/format';
-import { getSolarPlanet, planetLabel } from '../planets';
+import { planetLabel } from '../planets';
 import { REGISTRY_KEYS, type RunState } from '../runState';
 import { SCENES } from '../sceneKeys';
 import type { DevHud } from './devHud';
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+const SHADOW = { offsetX: 0, offsetY: 2, color: '#000000', blur: 6, fill: true };
+
+function textStyle(
+  size: number,
+  color: string,
+  bold = true,
+): Phaser.Types.GameObjects.Text.TextStyle {
+  return {
+    fontFamily: FONT,
+    fontSize: `${size}px`,
+    fontStyle: bold ? 'bold' : 'normal',
+    color,
+    shadow: SHADOW,
+  };
+}
 
 /**
  * HUD drawn in Phaser in its own scene, so camera shake and scrolling in FlightScene never move it.
  * Reads the shared RunState from the registry each frame (FlightScene is the only writer).
+ * Shows coins, timer, par, planet, the 3-2-1-GO countdown, tutorial prompts and the pause screen.
+ * Crash and completion screens are React (they need buttons and saving).
  */
 export class HudScene extends Phaser.Scene {
   private coinText!: Phaser.GameObjects.Text;
   private timerText!: Phaser.GameObjects.Text;
+  private parText!: Phaser.GameObjects.Text;
   private planetText!: Phaser.GameObjects.Text;
   private hintText!: Phaser.GameObjects.Text;
-  private overlay!: Phaser.GameObjects.Container;
-  private overlayTitle!: Phaser.GameObjects.Text;
-  private overlayBody!: Phaser.GameObjects.Text;
+  private promptText!: Phaser.GameObjects.Text;
+  private countdownText!: Phaser.GameObjects.Text;
+  private pauseOverlay!: Phaser.GameObjects.Container;
+  private shownCountdown: number | null = null;
   /** Dev planet list + debug panel; loaded only in development builds. */
   private devHud: DevHud | undefined;
   /** Cache so Text objects only re-render when their content changes. */
@@ -32,28 +52,45 @@ export class HudScene extends Phaser.Scene {
   create(): void {
     this.devHud = undefined;
     this.shown.clear();
-    const shadow = { offsetX: 0, offsetY: 2, color: '#000000', blur: 6, fill: true };
-    const style = (size: number, color: string): Phaser.Types.GameObjects.Text.TextStyle => ({
-      fontFamily: FONT,
-      fontSize: `${size}px`,
-      fontStyle: 'bold',
-      color,
-      shadow,
-    });
+    this.shownCountdown = null;
 
-    this.coinText = this.add.text(32, 24, '', style(34, '#ffd23f'));
-    this.timerText = this.add.text(GAME_WIDTH / 2, 24, '', style(34, '#ffffff')).setOrigin(0.5, 0);
-    this.planetText = this.add.text(GAME_WIDTH - 32, 24, '', style(30, '#9fb8d9')).setOrigin(1, 0);
+    this.coinText = this.add.text(32, 24, '', textStyle(34, '#ffd23f'));
+    this.timerText = this.add
+      .text(GAME_WIDTH / 2, 24, '', textStyle(34, '#ffffff'))
+      .setOrigin(0.5, 0);
+    this.parText = this.add
+      .text(GAME_WIDTH / 2, 66, '', textStyle(20, '#9fb8d9', false))
+      .setOrigin(0.5, 0);
+    this.planetText = this.add
+      .text(GAME_WIDTH - 32, 24, '', textStyle(30, '#9fb8d9'))
+      .setOrigin(1, 0);
     this.hintText = this.add
       .text(
         GAME_WIDTH / 2,
         GAME_HEIGHT - 28,
         'Hold ↑ / W / Space to thrust  ·  ← → / A D to steer  ·  P / Esc pause  ·  R restart',
-        { ...style(24, '#e8ecf8'), fontStyle: 'normal' },
+        textStyle(24, '#e8ecf8', false),
       )
       .setOrigin(0.5, 1);
+    this.promptText = this.add
+      .text(GAME_WIDTH / 2, 150, '', {
+        ...textStyle(34, '#ffffff'),
+        backgroundColor: '#0e1124cc',
+        padding: { x: 24, y: 12 },
+        align: 'center',
+      })
+      .setOrigin(0.5, 0)
+      .setVisible(false);
+    this.countdownText = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 40, '', {
+        ...textStyle(180, '#ffffff'),
+        stroke: '#0b1026',
+        strokeThickness: 10,
+      })
+      .setOrigin(0.5)
+      .setVisible(false);
 
-    this.createOverlay();
+    this.createPauseOverlay();
     if (import.meta.env.DEV) {
       // Dynamic import behind a compile-time flag: production builds drop the dev HUD entirely.
       void import('./devHud').then(({ DevHud }) => {
@@ -65,15 +102,25 @@ export class HudScene extends Phaser.Scene {
   override update(time: number): void {
     const run = this.registry.get(REGISTRY_KEYS.run) as RunState | undefined;
     if (!run) return;
-    const planet = getSolarPlanet(run.planetId);
+    const planet = getPlanetById(run.gravityPlanetId);
 
     this.setText(this.coinText, `● ${run.coinsCollected} / ${run.coinsTotal}`);
     this.setText(this.timerText, formatRunTime(run.elapsedMs));
-    this.setText(this.planetText, planetLabel(planet));
-    this.hintText.setVisible(run.status === 'ready');
+    this.parText.setVisible(!run.isTraining);
+    this.setText(this.parText, `par ${formatRunTime(run.parTimeSeconds * 1000)}`);
+    if (planet) {
+      this.setText(this.planetText, planetLabel(planet) + (run.gravityOverridden ? '  (dev)' : ''));
+      this.planetText.setColor(run.gravityOverridden ? '#ff9b7d' : '#9fb8d9');
+    }
+    this.hintText.setVisible(run.status === 'countdown' && !run.prompt);
 
-    this.updateOverlay(run);
-    this.devHud?.update(run, planet.gravityMultiplier, time);
+    const showPrompt = run.prompt !== null && run.status !== 'crashed' && run.status !== 'complete';
+    this.promptText.setVisible(showPrompt);
+    if (run.prompt) this.setText(this.promptText, run.prompt);
+
+    this.updateCountdown(run.countdown);
+    this.pauseOverlay.setVisible(run.status === 'paused');
+    this.devHud?.update(run, planet?.gravityMultiplier ?? 1, time);
   }
 
   private setText(text: Phaser.GameObjects.Text, value: string): void {
@@ -82,21 +129,46 @@ export class HudScene extends Phaser.Scene {
     text.setText(value);
   }
 
-  private createOverlay(): void {
+  private updateCountdown(value: number | null): void {
+    if (value === this.shownCountdown) return;
+    this.shownCountdown = value;
+    this.tweens.killTweensOf(this.countdownText);
+    if (value === null) {
+      // Fade "GO!" out rather than cutting it.
+      this.tweens.add({
+        targets: this.countdownText,
+        alpha: 0,
+        scale: 1.3,
+        duration: 200,
+        onComplete: () => this.countdownText.setVisible(false),
+      });
+      return;
+    }
+    const go = value === 0;
+    this.countdownText
+      .setText(go ? 'GO!' : String(value))
+      .setColor(go ? '#7dffa8' : '#ffffff')
+      .setVisible(true)
+      .setAlpha(1)
+      .setScale(1.6);
+    this.tweens.add({ targets: this.countdownText, scale: 1, duration: 260, ease: 'Back.easeOut' });
+  }
+
+  private createPauseOverlay(): void {
     const dim = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.55).setOrigin(0);
     const panel = this.add
       .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 760, 300, 0x0e1124, 0.95)
       .setStrokeStyle(3, 0x3a7bd5);
-    this.overlayTitle = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 70, '', {
+    const title = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 70, 'Paused', {
         fontFamily: FONT,
         fontSize: '64px',
         fontStyle: 'bold',
         color: '#ffffff',
       })
       .setOrigin(0.5);
-    this.overlayBody = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 50, '', {
+    const body = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 50, 'Press P or Esc to resume\nR to restart', {
         fontFamily: FONT,
         fontSize: '30px',
         color: '#9fb8d9',
@@ -104,33 +176,9 @@ export class HudScene extends Phaser.Scene {
         lineSpacing: 10,
       })
       .setOrigin(0.5);
-    this.overlay = this.add
-      .container(0, 0, [dim, panel, this.overlayTitle, this.overlayBody])
+    this.pauseOverlay = this.add
+      .container(0, 0, [dim, panel, title, body])
       .setVisible(false)
       .setDepth(10);
-  }
-
-  private updateOverlay(run: RunState): void {
-    let title = '';
-    let body = '';
-    let colour = '#ffffff';
-    if (run.status === 'paused') {
-      title = 'Paused';
-      body = 'Press P or Esc to resume\nR to restart';
-    } else if (run.status === 'crashed' && run.overlayVisible) {
-      title = 'Crashed';
-      body = 'Press R to retry';
-      colour = '#ff7d6b';
-    } else if (run.status === 'complete' && run.overlayVisible) {
-      title = 'Level complete';
-      body = `Coins ${run.coinsCollected} / ${run.coinsTotal}   ·   Time ${formatRunTime(run.elapsedMs, 2)}\nPress R to replay`;
-      colour = '#7dffa8';
-    }
-    this.overlay.setVisible(title !== '');
-    if (title) {
-      this.setText(this.overlayTitle, title);
-      this.overlayTitle.setColor(colour);
-      this.setText(this.overlayBody, body);
-    }
   }
 }

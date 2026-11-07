@@ -46,7 +46,7 @@ That way the **whole galaxy map works end to end**: every system can be unlocked
 
 Each phase ends with: typecheck, lint, tests green; docs updated; a local git commit.
 
-### Phase 0: Design docs + skeleton ✅ (this phase)
+### Phase 0: Design docs + skeleton ✅
 
 - [x] GDD, ARCHITECTURE, ROADMAP
 - [x] npm workspaces monorepo: `apps/client`, `apps/server`, `packages/shared`
@@ -66,15 +66,20 @@ Each phase ends with: typecheck, lint, tests green; docs updated; a local git co
 - [x] Dev tools: planet gravity selector, debug overlay, live tuning panel, browser smoke test
 - [ ] Hands-on tuning pass by the designer (Earth gentle, Jupiter heavy, Mars light). Defaults are a first pass
 
-### Phase 2: Game structure
+### Phase 2: Game structure ✅
 
-- [ ] Level data format in `shared` (world size, coins, asteroids, hazards, `totalCoins`, `parTimeMs`, `minPlausibleTimeMs`)
-- [ ] Level loader (data → Phaser scene)
-- [ ] Shared star rules + score formula (+ tests)
-- [ ] Unlock logic (levels + system star thresholds) in `shared` (+ tests)
-- [ ] Galaxy map + system map (React), level intro + fact card, countdown, pause, results
-- [ ] React ↔ Phaser event bridge
-- [ ] Local guest save (versioned localStorage `ProgressStore`)
+- [x] Level data format in `shared` (`LevelDefinition`: width, start, finish gate, coins, asteroids (static / patrol / spin), `parTimeSeconds`, `minPlausibleTimeSeconds`, tutorial prompts) + runtime validator + registry
+- [x] 12 placeholder MVP levels (one file each in `packages/shared/src/levels/data/`)
+- [x] Level loader (data → Phaser scene), system palettes for ground, horizon glow and background
+- [x] Shared star rules (+ tests). Score formula moved to Phase 3 with leaderboards
+- [x] Unlock logic (training chain, levels, system star thresholds + previous system complete, coming soon) in `shared` (+ tests)
+- [x] Galaxy map + system map (React), level intro + fact card, countdown, pause, results, unlock message, settings (reset progress)
+- [x] React ↔ Phaser bridge (`FlightLaunch` in the registry → `onRunFinished(RunReport)`; React restarts the scene for Retry)
+- [x] Routing with React Router (URLs per screen, browser back works)
+- [x] Local guest save: `ProgressRepository` interface + `LocalStorageProgressRepository` (versioned, migration hook, corruption-safe, guest UUID)
+- [x] Dev tools: unlock everything, reset progress, level jump menu (12 levels + test level)
+- [ ] Playtesting pass on level layouts and par times (designer)
+- [ ] Coin wallet reward rule (first clear vs replays). Coins are counted per run but not banked yet
 
 ### Phase 3: Backend
 

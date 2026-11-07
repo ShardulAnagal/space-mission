@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { getPlanetById } from '@space-mission/shared';
 import { GAME_HEIGHT, GAME_WIDTH } from '../game/constants';
-import { formatGravity, formatRunTime, planetTags } from './format';
+import {
+  describeGravity,
+  formatDistance,
+  formatGravity,
+  formatRunTime,
+  planetTags,
+} from './format';
 
 describe('client helpers', () => {
   it('formats gravity multipliers', () => {
@@ -25,5 +31,21 @@ describe('client helpers', () => {
     expect(formatRunTime(72_345)).toBe('1:12.3');
     expect(formatRunTime(72_345, 2)).toBe('1:12.34');
     expect(formatRunTime(-5)).toBe('0:00.0');
+  });
+});
+
+describe('formatDistance', () => {
+  it('formats light-years', () => {
+    expect(formatDistance(0)).toBe('Home');
+    expect(formatDistance(41)).toBe('≈ 41 light-years');
+    expect(formatDistance(2500)).toBe('≈ 2,500 light-years');
+  });
+});
+
+describe('describeGravity', () => {
+  it('describes light, Earth-like and heavy worlds', () => {
+    expect(describeGravity(0.38)).toContain('Very light');
+    expect(describeGravity(1)).toBe('Earth-like.');
+    expect(describeGravity(2.53)).toContain('Very heavy');
   });
 });

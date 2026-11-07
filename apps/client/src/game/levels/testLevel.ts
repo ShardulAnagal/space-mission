@@ -1,7 +1,9 @@
-import type { PrototypeLevel } from './levelTypes';
+import type { LevelDefinition } from '@space-mission/shared';
 
 /**
- * Phase 1 test level: 4.5 screens wide, 15 coins, 8 asteroids.
+ * Phase 1 test level (development only, from the dev menu): 4.5 screens wide, 15 coins,
+ * 8 asteroids. Not a catalogue level, so results are never saved; gravity is Earth's unless
+ * the dev planet selector overrides it.
  *
  * Sections (left → right):
  *   1. Warm-up       (0–1500)    easy coin arc, then one high coin that needs a climb
@@ -10,12 +12,11 @@ import type { PrototypeLevel } from './levelTypes';
  *   4. Tunnel        (4300–5700) a narrow gap between two big asteroids
  *   5. Final guard   (5700–7200) a sideways patrol guarding a coin, then the finish gate
  */
-export const TEST_LEVEL: PrototypeLevel = {
-  id: 'prototype-test',
-  name: 'Flight Test',
+export const TEST_LEVEL_ID = 'prototype-test';
+
+export const TEST_LEVEL: LevelDefinition = {
+  id: TEST_LEVEL_ID,
   width: 7200,
-  height: 900,
-  groundY: 830,
   start: { x: 200, y: 790 },
   coins: [
     // 1. Warm-up
@@ -93,4 +94,6 @@ export const TEST_LEVEL: PrototypeLevel = {
     },
   ],
   finish: { x: 6950, width: 60 },
+  parTimeSeconds: 45,
+  minPlausibleTimeSeconds: 10.8,
 };

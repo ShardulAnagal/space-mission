@@ -14,9 +14,9 @@ export type LevelId = string;
 export interface Palette {
   /** Deep space / sky background colour. */
   background: string;
-  /** Main colour for the planet surface or dominant scenery. */
+  /** Dominant scenery colour: the horizon glow and map orb. */
   primary: string;
-  /** Secondary scenery colour. */
+  /** Ground colour (the client darkens it for the ground fill and uses it as-is for the surface line). */
   secondary: string;
   /** Highlights: coins, UI accents, the finish gate. */
   accent: string;
@@ -72,6 +72,8 @@ export interface StarSystem {
   order: number;
   /** One-line theme description for the galaxy map. */
   description: string;
+  /** Approximate distance from Earth in light-years (0 for the Solar System). */
+  distanceLightYears: number;
   /** Total stars (from all previous systems) required to enter. 0 = unlocked from the start. */
   starsRequiredToUnlock: number;
   /** Whether combat is part of this system's levels. */
