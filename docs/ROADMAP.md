@@ -136,6 +136,7 @@ Each phase ends with: typecheck, lint, tests green; docs updated; a local git co
 
 - [ ] End-to-end tests (Playwright)
 - [ ] Deployment (client static hosting, server + managed PostgreSQL)
+- [ ] Confirm PROGRESSION_LOCKS_ENABLED=true in production
 - [ ] README polish, screenshots, demo video
 
 ### Phase 8: Post-MVP

@@ -45,9 +45,21 @@ export class DevHud {
       color: '#7d8bab',
     });
     const run = scene.registry.get(REGISTRY_KEYS.run) as RunState | undefined;
+    if (!run?.combat) {
+      scene.add.text(
+        32,
+        128 + SOLAR_PLANETS.length * 26 + 36,
+        'G  god mode (no crashes, not saved)',
+        {
+          fontFamily: MONO,
+          fontSize: '18px',
+          color: '#7d8bab',
+        },
+      );
+    }
     if (run?.combat) {
       const top = 128 + SOLAR_PLANETS.length * 26 + 36;
-      scene.add.text(32, top, 'G god mode · H refill · K skip to boss', {
+      scene.add.text(32, top, 'G god mode (not saved) · H refill · K skip to boss', {
         fontFamily: MONO,
         fontSize: '18px',
         color: '#7d8bab',

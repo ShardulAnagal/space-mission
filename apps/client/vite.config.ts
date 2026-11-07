@@ -2,8 +2,19 @@ import { defaultClientConditions } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   plugins: [react()],
+  // Review mode safety: a production build never reads VITE_PROGRESSION_LOCKS_ENABLED from
+  // apps/client/.env (which is set to false for local review). It uses only a value set in the
+  // build environment itself, and defaults to locks ON.
+  define:
+    command === 'build'
+      ? {
+          'import.meta.env.VITE_PROGRESSION_LOCKS_ENABLED': JSON.stringify(
+            process.env.VITE_PROGRESSION_LOCKS_ENABLED ?? 'true',
+          ),
+        }
+      : {},
   resolve: {
     // Use @space-mission/shared's TypeScript source directly (no separate build step in dev).
     conditions: ['source', ...defaultClientConditions],
@@ -33,4 +44,4 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.test.ts'],
   },
-});
+}));

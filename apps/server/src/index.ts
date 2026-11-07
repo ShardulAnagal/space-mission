@@ -6,6 +6,12 @@ import { createDb } from './db.js';
 const config = loadConfig();
 const db = createDb(config.databaseUrl);
 const app = await buildApp({ config, db }, { logger: true });
+if (!config.progressionLocksEnabled) {
+  const message =
+    'Review mode: PROGRESSION_LOCKS_ENABLED=false, every MVP level is unlocked. Set it to true before deploying.';
+  if (config.production) app.log.error(message);
+  else app.log.warn(message);
+}
 
 const shutdown = async (signal: string) => {
   app.log.info(`Received ${signal}, shutting down`);

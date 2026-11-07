@@ -5,8 +5,14 @@ import type {
   MergeResponse,
   PublicUser,
   RunResult,
+  ServerConfigResponse,
 } from '@space-mission/shared';
 import { ApiError, createApiClient, NetworkError, type ApiClient } from '../lib/api';
+import {
+  CLIENT_LOCKS_ENABLED,
+  effectiveUnlockOptions,
+  resolveLocks,
+} from '../settings/progressionLocks';
 import { ApiProgressRepository } from './ApiProgressRepository';
 import { readDevUnlockAll, writeDevUnlockAll } from './devSettings';
 import { browserStorage, LocalStorageProgressRepository } from './LocalStorageProgressRepository';
@@ -66,6 +72,8 @@ export function ProgressProvider({ children, api: apiProp }: ProgressProviderPro
   const [state, setState] = useState<State | null>(null);
   const [notice, setNotice] = useState<string | undefined>();
   const [unlockAll, setUnlockAllState] = useState(readDevUnlockAll);
+  /** The server's PROGRESSION_LOCKS_ENABLED (undefined until known, or when offline). */
+  const [serverLocks, setServerLocks] = useState<boolean | undefined>();
 
   const guestState = useCallback(async (): Promise<State> => {
     const repo = new LocalStorageProgressRepository({ storage: browserStorage() });
@@ -111,6 +119,13 @@ export function ProgressProvider({ children, api: apiProp }: ProgressProviderPro
 
   useEffect(() => {
     let cancelled = false;
+    // Ask the server for its lock setting alongside the session check (it wins over the client's).
+    api
+      .get<ServerConfigResponse>('/config')
+      .then((config) => {
+        if (!cancelled) setServerLocks(config.progressionLocksEnabled);
+      })
+      .catch(() => undefined);
     const boot = async (): Promise<State> => {
       try {
         const me = await api.get<MeResponse>('/auth/me');
@@ -199,12 +214,15 @@ export function ProgressProvider({ children, api: apiProp }: ProgressProviderPro
   }, []);
   const dismissNotice = useCallback(() => setNotice(undefined), []);
 
+  const locks = useMemo(() => resolveLocks(CLIENT_LOCKS_ENABLED, serverLocks), [serverLocks]);
   const value = useMemo<ProgressContextValue | null>(
     () =>
       state && {
         snapshot: state.snapshot,
         account: state.account,
-        unlockOptions: { unlockAll: import.meta.env.DEV && unlockAll },
+        unlockOptions: effectiveUnlockOptions(locks, import.meta.env.DEV && unlockAll),
+        reviewMode: !locks.locksEnabled,
+        locksMismatch: import.meta.env.DEV ? locks.mismatch : undefined,
         recordRun,
         resetProgress,
         login,
@@ -217,6 +235,7 @@ export function ProgressProvider({ children, api: apiProp }: ProgressProviderPro
       },
     [
       state,
+      locks,
       unlockAll,
       recordRun,
       resetProgress,

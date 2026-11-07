@@ -159,8 +159,9 @@ export class HudScene extends Phaser.Scene {
     this.parText.setVisible(!run.isTraining);
     this.setText(this.parText, `par ${formatRunTime(run.parTimeSeconds * 1000)}`);
     if (planet) {
-      this.setText(this.planetText, planetLabel(planet) + (run.gravityOverridden ? '  (dev)' : ''));
-      this.planetText.setColor(run.gravityOverridden ? '#ff9b7d' : '#9fb8d9');
+      const dev = `${run.gravityOverridden ? '  (dev)' : ''}${import.meta.env.DEV && run.godMode ? '  (god mode)' : ''}`;
+      this.setText(this.planetText, planetLabel(planet) + dev);
+      this.planetText.setColor(dev ? '#ff9b7d' : '#9fb8d9');
     }
     this.hintText.setVisible(run.status === 'countdown' && !run.prompt);
 

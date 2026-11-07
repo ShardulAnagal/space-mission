@@ -6,6 +6,8 @@
 //   --play     clicks through title > galaxy > Solar System > Mercury demo > play > results >
 //              back to map as a guest; creates an account (guest progress carries over); plays
 //              Venus; checks the leaderboard; logs out and back in; then exercises the dev tools.
+//              Works in both progression modes: it asks the server (GET /api/config) whether
+//              review mode is on (PROGRESSION_LOCKS_ENABLED=false) and checks the maps accordingly.
 // Needs `npm run dev` running with the database up (`npm run db:up`), since accounts are real.
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -97,23 +99,86 @@ try {
   console.log('title screen OK');
 
   if (flag('--play')) {
+    // ── Which progression mode is the server in? ──
+    const serverConfig = await page.evaluate(() => fetch('/api/config').then((r) => r.json()));
+    const review = serverConfig.progressionLocksEnabled === false;
+    console.log(`progression locks ${review ? 'OFF (review mode)' : 'ON'}`);
+
     // ── Title > galaxy > Solar System ──
     await page.click('[data-testid="play"]');
     await page.waitForSelector('[data-testid="system-sol"]');
     expect(pathname() === '/galaxy', `expected /galaxy, got ${pathname()}`);
+    const status = (id) => page.getAttribute(`[data-testid="planet-${id}"]`, 'data-status');
+    const systemIds = ['sol', 'hr8799', '55cnc', 'trappist1', 'kepler90'];
+    const lockedSystems = [];
+    for (const id of systemIds) {
+      if ((await page.getAttribute(`[data-testid="system-${id}"]`, 'data-locked')) === 'true') {
+        lockedSystems.push(id);
+      }
+    }
+    const banner = await page.$('[data-testid="review-banner"]');
     expect(
-      (await page.getAttribute('[data-testid="system-hr8799"]', 'data-locked')) === 'true',
-      'HR 8799 should start locked',
+      !(await page.$('[data-testid="locks-mismatch"]')),
+      'client and server lock settings differ',
     );
+    if (review) {
+      expect(banner !== null, 'review mode: the galaxy map should show the review banner');
+      expect(
+        (await banner.innerText()) === 'Review mode: all levels unlocked',
+        'review banner text',
+      );
+      expect(lockedSystems.length === 0, `review mode: locked systems ${lockedSystems}`);
+      await shot('galaxy-review');
+      // Every system map: all 12 MVP levels open, everything else "coming soon".
+      const mvp = new Set([
+        'sol-mercury-demo',
+        'sol-venus-demo',
+        'sol-earth',
+        'sol-mars',
+        'sol-jupiter',
+        'sol-saturn',
+        'sol-uranus',
+        'sol-neptune',
+        'hr8799-e',
+        '55cnc-e',
+        'trappist1-b',
+        'kepler90-b',
+      ]);
+      let open = 0;
+      for (const id of systemIds) {
+        await page.goto(`${url}/system/${id}`, { waitUntil: 'networkidle' });
+        await page.waitForSelector('[data-testid^="planet-"]');
+        const planets = await page.$$eval('[data-testid^="planet-"]', (els) =>
+          els.map((el) => [el.dataset.testid.slice('planet-'.length), el.dataset.status]),
+        );
+        for (const [planet, state] of planets) {
+          const want = mvp.has(planet) ? 'unlocked' : 'coming-soon';
+          expect(state === want, `review mode: ${planet} is ${state}, expected ${want}`);
+          if (mvp.has(planet)) open += 1;
+        }
+        if (id === 'kepler90') await shot('system-review-kepler90');
+      }
+      expect(open === mvp.size, `review mode: ${open} of ${mvp.size} MVP levels on the maps`);
+      await page.goto(`${url}/galaxy`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('[data-testid="system-sol"]');
+    } else {
+      expect(banner === null, 'normal mode: no review banner');
+      expect(
+        lockedSystems.join() === 'hr8799,55cnc,trappist1,kepler90',
+        `only the Solar System should start open (locked: ${lockedSystems})`,
+      );
+    }
     await shot('galaxy');
     await page.click('[data-testid="system-sol"]');
     await page.waitForSelector('[data-testid="planet-sol-mercury-demo"]');
     expect(pathname() === '/system/sol', `expected /system/sol, got ${pathname()}`);
-    const status = (id) => page.getAttribute(`[data-testid="planet-${id}"]`, 'data-status');
     expect((await status('sol-mercury-demo')) === 'unlocked', 'Mercury demo should be unlocked');
-    expect((await status('sol-venus-demo')) === 'locked', 'Venus demo should start locked');
+    expect(
+      (await status('sol-venus-demo')) === (review ? 'unlocked' : 'locked'),
+      `Venus demo should start ${review ? 'unlocked (review mode)' : 'locked'}`,
+    );
     await shot('system');
-    console.log('galaxy and system maps OK');
+    console.log(`galaxy and system maps OK${review ? ': review banner, all 12 levels open' : ''}`);
 
     // ── Mercury demo: intro, countdown, play, results ──
     await page.click('[data-testid="planet-sol-mercury-demo"]');
@@ -276,6 +341,23 @@ try {
       timeout: 5000,
     });
     console.log('Solar System unchanged: no weapon, one hit crashes');
+
+    // ── Dev god mode in a Solar System level: no crash, and the result is not saved ──
+    await page.goto(`${url}/play/sol-earth?dev=1`, { waitUntil: 'networkidle' });
+    await waitForGame();
+    await waitForStatus('playing');
+    await page.keyboard.press('KeyG');
+    await page.evaluate(() => window.__SPACE_MISSION_DEBUG__.teleport(3950, 420)); // into a rock
+    await page.waitForTimeout(1200);
+    expect((await debug()).status === 'playing', 'god mode: the rock must not crash the ship');
+    await shot('god-mode');
+    await finishLevel();
+    const note = await page.innerText('[data-testid="results"] .results-warning');
+    expect(note.includes('god mode was on'), `god mode results note: ${note}`);
+    await page.goto(`${url}/system/sol`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-testid="planet-sol-earth"]');
+    expect((await status('sol-earth')) === 'unlocked', 'a god mode run must not be saved');
+    console.log('god mode: Solar level survived a rock; result not saved');
 
     // ── Combat levels: fire, break a rock, take a hit ──
     const combatChecks = [

@@ -4,6 +4,7 @@ import { getStarSystems, getSystemStatus, MILKY_WAY, totalStars } from '@space-m
 import { StarIcon } from '../components/PlanetIcon';
 import { LockIcon, ScreenHeader, StarTotal, SyncBadge, WalletBadge } from '../components/ui';
 import { seededRandom } from '../game/logic/random';
+import { mismatchMessage, REVIEW_BANNER } from '../settings/progressionLocks';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { formatDistance } from '../lib/format';
 import { GALAXY_NODE_POSITIONS, smoothSegments, spiralArm } from '../lib/mapLayout';
@@ -68,7 +69,7 @@ function GalaxyBackdrop() {
 
 export function GalaxyMapScreen() {
   const navigate = useNavigate();
-  const { snapshot, unlockOptions } = useProgress();
+  const { snapshot, unlockOptions, reviewMode, locksMismatch } = useProgress();
   const systems = getStarSystems();
   const statuses = systems.map((s) => getSystemStatus(snapshot.progress, s, unlockOptions));
   const segments = smoothSegments(GALAXY_NODE_POSITIONS);
@@ -91,6 +92,21 @@ export function GalaxyMapScreen() {
           🏆 Leaderboard
         </button>
       </ScreenHeader>
+
+      {reviewMode && (
+        <p className="review-banner" role="status" data-testid="review-banner">
+          {REVIEW_BANNER}
+        </p>
+      )}
+      {import.meta.env.DEV && locksMismatch && (
+        <p
+          className="review-banner review-banner--warning"
+          role="alert"
+          data-testid="locks-mismatch"
+        >
+          {mismatchMessage(locksMismatch)}
+        </p>
+      )}
 
       <section className="map-board map-board--galaxy" aria-label="Star systems">
         <GalaxyBackdrop />

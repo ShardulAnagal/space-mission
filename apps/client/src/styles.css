@@ -1293,3 +1293,25 @@ kbd {
   background: #2a1430;
   border-left: 3px solid #ff5ad1;
 }
+
+/* Review mode (PROGRESSION_LOCKS_ENABLED=false): makes it obvious this is not normal play. */
+.review-banner {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px dashed var(--accent);
+  background: rgb(255 210 63 / 12%);
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.review-banner--warning {
+  border-color: #ff9b7d;
+  background: rgb(255 155 125 / 12%);
+  color: #ff9b7d;
+  font-weight: 500;
+}

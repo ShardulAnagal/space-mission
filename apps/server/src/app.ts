@@ -8,6 +8,7 @@ import type { ServerConfig } from './config.js';
 import type { Db } from './db.js';
 import { installErrorHandler } from './errors.js';
 import { authRoutes } from './routes/auth.js';
+import { configRoutes } from './routes/config.js';
 import { healthRoutes } from './routes/health.js';
 import { leaderboardRoutes } from './routes/leaderboards.js';
 import { progressRoutes } from './routes/progress.js';
@@ -51,6 +52,7 @@ export async function buildApp(
   installSessionHook(app, db, config);
 
   await app.register(healthRoutes, { prefix: '/api' });
+  await app.register(configRoutes(deps), { prefix: '/api' });
   await app.register(authRoutes(deps), { prefix: '/api/auth' });
   await app.register(progressRoutes(deps), { prefix: '/api' });
   await app.register(leaderboardRoutes(deps), { prefix: '/api/leaderboards' });

@@ -1,4 +1,6 @@
 /** Server configuration read from environment variables, with safe local defaults. */
+import { parseProgressionLocks, PROGRESSION_LOCKS_ENV } from '@space-mission/shared';
+
 export interface RateLimitConfig {
   max: number;
   /** Window length in milliseconds. */
@@ -17,6 +19,11 @@ export interface ServerConfig {
   cookieSecure: boolean;
   /** Sliding session lifetime: a session expires after this long without use. */
   sessionTtlMs: number;
+  /**
+   * PROGRESSION_LOCKS_ENABLED. False = review mode: runs on any MVP level are accepted. Missing
+   * means true, so a deployment can't ship unlocked by accident.
+   */
+  progressionLocksEnabled: boolean;
   /** Fastify `trustProxy`, needed for correct client IPs behind a reverse proxy. */
   trustProxy: boolean;
   rateLimits: {
@@ -57,6 +64,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     clientOrigins,
     cookieSecure: production || env.COOKIE_SECURE === 'true',
     sessionTtlMs: int(env, 'SESSION_TTL_DAYS', 30) * DAY_MS,
+    progressionLocksEnabled: parseProgressionLocks(env[PROGRESSION_LOCKS_ENV]),
     trustProxy: env.TRUST_PROXY === 'true',
     rateLimits: {
       auth: { max: int(env, 'AUTH_RATE_LIMIT_MAX', 10), windowMs: 60_000 },

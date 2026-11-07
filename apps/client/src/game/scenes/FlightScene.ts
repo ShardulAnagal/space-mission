@@ -161,6 +161,10 @@ export class FlightScene extends Phaser.Scene {
   private levelSeconds = 0;
   private furthestX = 0;
   private invulnerableUntil = 0;
+  /** Dev god mode (development builds only): nothing can crash the ship. */
+  private godMode = false;
+  /** God mode was on at some point in this run, so the result must not be saved. */
+  private godModeUsed = false;
   /** Training levels: between a crash and the respawn (no control). */
   private respawning = false;
   private lastScrollX = 0;
@@ -213,6 +217,9 @@ export class FlightScene extends Phaser.Scene {
     this.levelSeconds = 0;
     this.furthestX = this.level.start.x;
     this.invulnerableUntil = 0;
+    this.godMode = import.meta.env.DEV && this.registry.get(REGISTRY_KEYS.godMode) === true;
+    this.godModeUsed = this.godMode;
+    this.run.godMode = this.godMode;
     this.respawning = false;
     this.lastScrollX = 0;
     this.thrustSounding = false;
@@ -537,12 +544,10 @@ export class FlightScene extends Phaser.Scene {
         if (planet) onPress(keyName, () => this.selectGravity(planet.id));
       });
       onPress('ZERO', () => this.selectGravity(undefined));
+      // God mode works in every level: no crash outside combat, no damage inside it.
+      onPress('G', () => this.devGodMode(!this.godMode));
+      if (this.godMode) this.showMessage('God mode on (G to turn off)', 1600);
       if (this.combat) {
-        let god = false;
-        onPress('G', () => {
-          god = !god;
-          this.devGodMode(god);
-        });
         onPress('H', () => this.combat?.refill());
         onPress('K', () => this.devSkipToBoss());
       }
@@ -823,6 +828,7 @@ export class FlightScene extends Phaser.Scene {
 
   private crash(): void {
     if (this.run.status !== 'playing' || this.respawning) return;
+    if (import.meta.env.DEV && this.godMode) return; // dev god mode: fly through anything
     if (this.levelSeconds < this.invulnerableUntil) return;
     const { x, y } = this.ship;
     this.ship.disableBody(true, true);
@@ -911,6 +917,7 @@ export class FlightScene extends Phaser.Scene {
       coinsTotal: this.coinTracker.total,
       timeMs: this.run.elapsedMs,
       gravityOverridden: this.run.gravityOverridden,
+      devGodMode: this.godModeUsed,
       destroyedEnemyIds: [...(this.combat?.destroyedEnemyIds ?? [])],
       hitsTaken: this.combat?.defense.hitsTaken ?? 0,
     };
@@ -965,6 +972,7 @@ export class FlightScene extends Phaser.Scene {
         onTutorialEvent: (event) => this.tutorialEvents.add(event),
       },
     );
+    if (this.godMode) this.combat.setGodMode(true);
     audio.setMusic('combat');
     if (this.combat.gateLocked) {
       const { finish } = this.level;
@@ -1055,6 +1063,10 @@ export class FlightScene extends Phaser.Scene {
 
   devGodMode(on: boolean): void {
     if (!import.meta.env.DEV) return; // dev tool: compiled out of production builds
+    this.godMode = on;
+    this.run.godMode = on;
+    if (on) this.godModeUsed = true;
+    this.registry.set(REGISTRY_KEYS.godMode, on);
     this.combat?.setGodMode(on);
     this.showMessage(on ? 'God mode on' : 'God mode off', 900);
   }

@@ -76,7 +76,22 @@ Press **Play** on the title screen, pick a star system on the galaxy map, then a
 - Inside a level: **1–8** replays the level with a Solar System planet's gravity (results aren't saved); **0** restores the level's own gravity. **\`** (backtick) toggles the debug overlay, and **◂ Tuning (dev)** (top right) changes the flight feel live. All tuning values live in [`apps/client/src/game/tuning.ts`](apps/client/src/game/tuning.ts).
 - Levels live in [`packages/shared/src/levels/data/`](packages/shared/src/levels/data/), one file each (including their hazards and checkpoints), and are validated by the tests.
 - Add `&clean` to a level URL to hide the dev HUD (for screenshots).
-- Combat levels: **G** god mode, **H** refill hull and shield, **K** skip to the boss, and the dev HUD's `+scout` / `+shooter` / `+kamikaze` / `+swarm` buttons spawn enemies.
+- **G** god mode in **every** level (development builds only): the ship can't crash, and in combat levels it takes no damage. It stays on across restarts of the level until you press G again, and the HUD shows "(god mode)". Runs with god mode on at any point are **not saved**, and the results screen says so.
+- Combat levels: **H** refill hull and shield, **K** skip to the boss, and the dev HUD's `+scout` / `+shooter` / `+kamikaze` / `+swarm` buttons spawn enemies.
+
+### Review mode (all levels unlocked)
+
+During development every built level can be opened without earning stars. One setting controls it, read by both the server and the client:
+
+| File               | Variable                         | Locked (normal play) | Review mode |
+| ------------------ | -------------------------------- | -------------------- | ----------- |
+| `apps/server/.env` | `PROGRESSION_LOCKS_ENABLED`      | `true`               | `false`     |
+| `apps/client/.env` | `VITE_PROGRESSION_LOCKS_ENABLED` | `true`               | `false`     |
+
+- With locks off, all 12 MVP levels and every star system are open for guests and accounts, the galaxy map shows **"Review mode: all levels unlocked"**, and planets without a level stay "Coming soon". Stars, bests, coins and leaderboards still work, and the server still runs every validation rule except "is this level unlocked".
+- **To turn locks back on:** set both variables to `true` and restart `npm run dev`. If the two disagree, the server's value wins, and a warning appears on the galaxy map in development.
+- A missing value means `true`. The `.env.example` templates say `true`, and production builds (`npm run build`) ignore `apps/client/.env` for this setting and default to `true`.
+- ⚠️ **`PROGRESSION_LOCKS_ENABLED` must be `true` (or unset) before any deployment.** A server running with `false` logs a warning at startup (an error with `NODE_ENV=production`).
 
 ## Scripts (from the repo root)
 
@@ -113,16 +128,17 @@ Optionally `cp .env.example .env` to change the container's user, password, data
 
 ### Environment variables (`apps/server/.env`)
 
-| Variable                                    | Default                          | Purpose                                                         |
-| ------------------------------------------- | -------------------------------- | --------------------------------------------------------------- |
-| `DATABASE_URL`                              | local container, schema `public` | PostgreSQL connection                                           |
-| `CLIENT_ORIGIN`                             | `http://localhost:5173`          | Browser origin(s) allowed to call the API (CORS and CSRF check) |
-| `SESSION_TTL_DAYS`                          | `30`                             | Sliding session lifetime                                        |
-| `NODE_ENV`                                  | `development`                    | `production` turns on Secure cookies                            |
-| `COOKIE_SECURE`, `TRUST_PROXY`              | `false`                          | Secure cookies outside production; trust a reverse proxy        |
-| `AUTH_RATE_LIMIT_MAX`, `RUN_RATE_LIMIT_MAX` | `10`, `30`                       | Per-minute limits                                               |
-| `HOST`, `PORT`                              | `127.0.0.1`, `3000`              | API listen address                                              |
-| `TEST_DATABASE_URL`                         | `DATABASE_URL`                   | Optional database for API tests                                 |
+| Variable                                    | Default                          | Purpose                                                                                         |
+| ------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                              | local container, schema `public` | PostgreSQL connection                                                                           |
+| `CLIENT_ORIGIN`                             | `http://localhost:5173`          | Browser origin(s) allowed to call the API (CORS and CSRF check)                                 |
+| `SESSION_TTL_DAYS`                          | `30`                             | Sliding session lifetime                                                                        |
+| `NODE_ENV`                                  | `development`                    | `production` turns on Secure cookies                                                            |
+| `COOKIE_SECURE`, `TRUST_PROXY`              | `false`                          | Secure cookies outside production; trust a reverse proxy                                        |
+| `AUTH_RATE_LIMIT_MAX`, `RUN_RATE_LIMIT_MAX` | `10`, `30`                       | Per-minute limits                                                                               |
+| `HOST`, `PORT`                              | `127.0.0.1`, `3000`              | API listen address                                                                              |
+| `TEST_DATABASE_URL`                         | `DATABASE_URL`                   | Optional database for API tests                                                                 |
+| `PROGRESSION_LOCKS_ENABLED`                 | `true`                           | `false` = review mode, every MVP level unlocked (see Review mode). Must be `true` in production |
 
 Real `.env` files are gitignored; only the `.env.example` templates are committed.
 

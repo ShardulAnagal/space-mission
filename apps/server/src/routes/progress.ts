@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
+import { unlockOptionsFor } from '@space-mission/shared';
 import type {
   MergeRequest,
   MergeResponse,
@@ -65,6 +66,8 @@ const mergeSchema = {
 export const progressRoutes =
   ({ db, config }: AppDeps): FastifyPluginAsync =>
   async (app) => {
+    // Review mode: PROGRESSION_LOCKS_ENABLED=false skips only the "level is unlocked" check.
+    const unlock = unlockOptionsFor(config.progressionLocksEnabled);
     const perUser = (limit: { max: number; windowMs: number }) => ({
       rateLimit: {
         max: limit.max,
@@ -77,7 +80,7 @@ export const progressRoutes =
     });
 
     app.get<{ Reply: ProgressResponse }>('/progress', { preHandler: requireUser }, (request) =>
-      getProgress(db, currentUser(request).id),
+      getProgress(db, currentUser(request).id, unlock),
     );
 
     app.post<{ Body: RunSubmission; Reply: RunResponse }>(
@@ -90,7 +93,7 @@ export const progressRoutes =
       async (request) => {
         const user = currentUser(request);
         try {
-          return await submitRun(db, user.id, request.body);
+          return await submitRun(db, user.id, request.body, unlock);
         } catch (error) {
           if (error instanceof RunRejected) {
             // Logged for anti-cheat review; never stored as a result.
@@ -113,7 +116,7 @@ export const progressRoutes =
       },
       async (request) => {
         const user = currentUser(request);
-        const response = await mergeGuest(db, user.id, request.body);
+        const response = await mergeGuest(db, user.id, request.body, unlock);
         if (response.merge.rejected.length > 0) {
           request.log.warn(
             { userId: user.id, guestId: request.body.guestId, rejected: response.merge.rejected },

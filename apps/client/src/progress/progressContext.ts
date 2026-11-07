@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { PublicUser, RunOutcome, RunResult, UnlockOptions } from '@space-mission/shared';
+import type { LockState } from '../settings/progressionLocks';
 import type { ProgressSnapshot } from './ProgressRepository';
 
 export interface ProgressContextValue {
@@ -8,6 +9,10 @@ export interface ProgressContextValue {
   account: PublicUser | null;
   /** Pass to every unlock query (carries the dev "unlock everything" switch). */
   unlockOptions: UnlockOptions;
+  /** Review mode: PROGRESSION_LOCKS_ENABLED is false, so every MVP level is open. */
+  reviewMode: boolean;
+  /** Development builds only: client and server lock settings disagree. */
+  locksMismatch: LockState['mismatch'];
   recordRun: (run: RunResult) => Promise<RunOutcome>;
   /** Guest saves only. */
   resetProgress: () => Promise<void>;

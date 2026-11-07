@@ -4,6 +4,12 @@ import type { ResultRejection } from './progression/validation.js';
 import type { LevelId, StarRating, StarSystemId } from './types.js';
 
 /** Response body of `GET /api/health`. */
+/** GET /api/config: public server settings the client needs to agree with. */
+export interface ServerConfigResponse {
+  /** False = review mode: the server accepts runs on any MVP level (other checks stay on). */
+  progressionLocksEnabled: boolean;
+}
+
 export interface HealthResponse {
   status: 'ok';
   /** ISO-8601 timestamp of when the response was generated. */

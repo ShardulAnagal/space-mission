@@ -12,6 +12,7 @@ import { paths } from '../paths';
 import { useProgress } from '../progress/progressContext';
 import { getLevelInfo, nextLevelFor } from './levelInfo';
 import { ResultsPanel } from './ResultsPanel';
+import { unsavedNoteFor } from './unsavedNote';
 
 // Dev-only: the dynamic import sits behind a compile-time constant, so production builds drop it.
 const TuningPanel = import.meta.env.DEV
@@ -56,14 +57,10 @@ function PlayScreen({ levelId }: { levelId: string }) {
   const handlerRef = useRef<(report: RunReport) => void>(() => undefined);
   useEffect(() => {
     handlerRef.current = (report) => {
-      // Both cases only exist in development builds.
-      const unsavedNote = !import.meta.env.DEV
-        ? undefined
-        : isTest
-          ? 'Test level: results are not saved.'
-          : report.gravityOverridden
-            ? 'Dev gravity override was on: this result was not saved.'
-            : undefined;
+      // Every reason not to save is a dev tool, so production builds drop this check entirely.
+      const unsavedNote = import.meta.env.DEV
+        ? unsavedNoteFor(report, { dev: true, isTest })
+        : undefined;
       if (!report.completed || unsavedNote) {
         setFinished({ report, outcome: null, unsavedNote });
         return;

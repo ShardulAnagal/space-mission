@@ -11,6 +11,8 @@ export interface RunState {
   /** Planet whose gravity is in use (the level's own, or a dev override). */
   gravityPlanetId: string;
   gravityOverridden: boolean;
+  /** Dev god mode is on (development builds only): the HUD marks the run. */
+  godMode: boolean;
   /** Training levels show no par time. */
   isTraining: boolean;
   parTimeSeconds: number;
@@ -43,6 +45,8 @@ export const REGISTRY_KEYS = {
   launch: 'launch',
   /** Dev tool: planet id whose gravity replaces the level's own. */
   gravityOverride: 'gravityOverride',
+  /** Dev tool: god mode stays on across restarts until G turns it off. */
+  godMode: 'godMode',
   debug: 'debug',
 } as const;
 
@@ -57,6 +61,7 @@ export function createRunState(init: {
   return {
     ...init,
     status: 'countdown',
+    godMode: false,
     countdown: 3,
     prompt: null,
     promptDoneUntilMs: 0,

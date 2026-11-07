@@ -22,6 +22,7 @@ import {
   type RunResponse,
   type RunSubmission,
   type StarRating,
+  type UnlockOptions,
 } from '@space-mission/shared';
 import type { Db } from '../db.js';
 import { HttpError } from '../errors.js';
@@ -65,12 +66,21 @@ async function lockUser(tx: Tx, userId: string): Promise<void> {
   await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
 }
 
-export function toProgressResponse(progress: ProgressState, wallet: number): ProgressResponse {
+/**
+ * `unlock` comes from the server's PROGRESSION_LOCKS_ENABLED setting (`unlockOptionsFor`). The
+ * default `{}` is normal locked progression.
+ */
+export function toProgressResponse(
+  progress: ProgressState,
+  wallet: number,
+  unlock: UnlockOptions = {},
+): ProgressResponse {
   const levels: ProgressResponse['unlocks']['levels'] = {};
-  for (const planet of getAllPlanets()) levels[planet.id] = getLevelStatus(progress, planet);
+  for (const planet of getAllPlanets())
+    levels[planet.id] = getLevelStatus(progress, planet, unlock);
   const systems: ProgressResponse['unlocks']['systems'] = {};
   for (const system of getStarSystems()) {
-    const status = getSystemStatus(progress, system);
+    const status = getSystemStatus(progress, system, unlock);
     systems[system.id] = { unlocked: status.unlocked, starsMissing: status.starsMissing };
   }
   return {
@@ -81,12 +91,16 @@ export function toProgressResponse(progress: ProgressState, wallet: number): Pro
   };
 }
 
-export async function getProgress(db: Db, userId: string): Promise<ProgressResponse> {
+export async function getProgress(
+  db: Db,
+  userId: string,
+  unlock: UnlockOptions = {},
+): Promise<ProgressResponse> {
   const [progress, wallet] = await Promise.all([
     loadProgress(db, userId),
     walletBalance(db, userId),
   ]);
-  return toProgressResponse(progress, wallet);
+  return toProgressResponse(progress, wallet, unlock);
 }
 
 /** Writes one level's merged record (bestTimeAt / bestScoreAt move only when that best improved). */
@@ -112,11 +126,13 @@ async function saveRecord(
 /**
  * Validates and records a completed run. Order of checks: shape (route schema) → level exists
  * and is playable → time and coin ids (shared `validateCompletedRun`) → unlocked for this player.
+ * In review mode (`unlock.unlockAll`) only the unlock step is skipped; every other check runs.
  */
 export async function submitRun(
   db: Db,
   userId: string,
   submission: RunSubmission,
+  unlock: UnlockOptions = {},
 ): Promise<RunResponse> {
   const check = validateCompletedRun(submission);
   if (!check.ok) throw new RunRejected(check.code, REJECTION_MESSAGES[check.code]);
@@ -124,7 +140,7 @@ export async function submitRun(
   return db.$transaction(async (tx) => {
     await lockUser(tx, userId);
     const progress = await loadProgress(tx, userId);
-    if (!canPlay(progress, submission.levelId)) {
+    if (!canPlay(progress, submission.levelId, unlock)) {
       throw new RunRejected('LEVEL_LOCKED', REJECTION_MESSAGES.LEVEL_LOCKED);
     }
     const outcome = applyRunResult(progress, { ...submission, completed: true });
@@ -169,7 +185,7 @@ export async function submitRun(
         unlockedLevelIds: outcome.unlockedLevelIds,
         unlockedSystemIds: outcome.unlockedSystemIds,
       },
-      progress: toProgressResponse(outcome.progress, await walletBalance(tx, userId)),
+      progress: toProgressResponse(outcome.progress, await walletBalance(tx, userId), unlock),
     };
   });
 }
@@ -183,6 +199,7 @@ export async function mergeGuest(
   db: Db,
   userId: string,
   request: MergeRequest,
+  unlock: UnlockOptions = {},
 ): Promise<MergeResponse> {
   try {
     return await db.$transaction(async (tx) => {
@@ -201,7 +218,7 @@ export async function mergeGuest(
           walletBalance(tx, userId),
         ]);
         return {
-          progress: toProgressResponse(progress, wallet),
+          progress: toProgressResponse(progress, wallet, unlock),
           merge: { alreadyMerged: true, levelsMerged: 0, coinsBanked: 0, rejected: [] },
         };
       }
@@ -242,7 +259,7 @@ export async function mergeGuest(
         },
       });
       return {
-        progress: toProgressResponse(merged.progress, await walletBalance(tx, userId)),
+        progress: toProgressResponse(merged.progress, await walletBalance(tx, userId), unlock),
         merge: {
           alreadyMerged: false,
           levelsMerged: merged.changes.length,
