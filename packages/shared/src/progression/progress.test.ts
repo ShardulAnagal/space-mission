@@ -12,8 +12,13 @@ import {
   mergeLevelRecord,
   nextPlayableAfter,
   totalStars,
+  coinsToBank,
+  mergeGuestProgress,
+  walletFromProgress,
+  type LevelRecord,
   type ProgressState,
 } from './progress.js';
+import { ResultValidationError } from './validation.js';
 
 const planet = (id: string): Planet => {
   const found = getPlanetById(id);
@@ -30,15 +35,15 @@ const system = (id: string): StarSystem => {
 function complete(progress: ProgressState, id: string, stars: StarRating = 3) {
   const level = getLevel(id);
   if (!level) throw new Error(`no level ${id}`);
-  const total = level.coins.length;
+  const all = level.coins.map((c) => c.id);
   const par = level.parTimeSeconds * 1000;
   const run =
     stars === 3
-      ? { coinsCollected: total, timeMs: par - 1000 }
+      ? { collectedCoinIds: all, timeMs: par - 1000 }
       : stars === 2
-        ? { coinsCollected: total, timeMs: par + 1000 }
-        : { coinsCollected: 0, timeMs: par + 5000 };
-  return applyRunResult(progress, { levelId: id, completed: true, coinsTotal: total, ...run });
+        ? { collectedCoinIds: all, timeMs: par + 1000 }
+        : { collectedCoinIds: [], timeMs: par + 5000 };
+  return applyRunResult(progress, { levelId: id, completed: true, ...run });
 }
 
 function completeAll(ids: string[], stars: StarRating = 3): ProgressState {
@@ -98,8 +103,7 @@ describe('level-by-level unlocking', () => {
     const outcome = applyRunResult(progress, {
       levelId: 'sol-earth',
       completed: false,
-      coinsCollected: 5,
-      coinsTotal: 13,
+      collectedCoinIds: ['c01', 'c02'],
       timeMs: 4000,
     });
     expect(outcome.progress).toBe(progress);
@@ -122,11 +126,10 @@ describe('coming soon planets', () => {
       applyRunResult(EMPTY_PROGRESS, {
         levelId: 'hr8799-d',
         completed: true,
-        coinsCollected: 1,
-        coinsTotal: 1,
-        timeMs: 1,
+        collectedCoinIds: [],
+        timeMs: 99_000,
       }),
-    ).toThrow('not a playable level');
+    ).toThrow('not playable');
   });
 });
 
@@ -193,8 +196,14 @@ describe('totals', () => {
   it('ignores ids that are not in the catalogue', () => {
     const progress: ProgressState = {
       levels: {
-        'sol-earth': { bestStars: 2, bestTimeMs: 1, bestCoins: 1, completions: 1 },
-        'old-removed-level': { bestStars: 3, bestTimeMs: 1, bestCoins: 1, completions: 1 },
+        'sol-earth': { bestStars: 2, bestTimeMs: 1, bestCoins: 1, bestScore: 1, completions: 1 },
+        'old-removed-level': {
+          bestStars: 3,
+          bestTimeMs: 1,
+          bestCoins: 1,
+          bestScore: 1,
+          completions: 1,
+        },
       },
     };
     expect(totalStars(progress)).toBe(2);
@@ -202,16 +211,29 @@ describe('totals', () => {
 });
 
 describe('best results', () => {
-  const first = { bestStars: 2 as StarRating, bestTimeMs: 40_000, bestCoins: 10, completions: 1 };
+  const first = {
+    bestStars: 2 as StarRating,
+    bestTimeMs: 40_000,
+    bestCoins: 10,
+    bestScore: 1000,
+    completions: 1,
+  };
 
   it('a slower run with more coins still updates best coins', () => {
     const { record, newBest } = mergeLevelRecord(first, {
       stars: 2,
       timeMs: 55_000,
       coinsCollected: 12,
+      score: 1200,
     });
-    expect(record).toEqual({ bestStars: 2, bestTimeMs: 40_000, bestCoins: 12, completions: 2 });
-    expect(newBest).toEqual({ stars: false, time: false, coins: true });
+    expect(record).toEqual({
+      bestStars: 2,
+      bestTimeMs: 40_000,
+      bestCoins: 12,
+      bestScore: 1200,
+      completions: 2,
+    });
+    expect(newBest).toEqual({ stars: false, time: false, coins: true, score: true });
   });
 
   it('a faster run with fewer coins updates best time only', () => {
@@ -219,41 +241,150 @@ describe('best results', () => {
       stars: 1,
       timeMs: 30_000,
       coinsCollected: 3,
+      score: 300,
     });
-    expect(record).toEqual({ bestStars: 2, bestTimeMs: 30_000, bestCoins: 10, completions: 2 });
-    expect(newBest).toEqual({ stars: false, time: true, coins: false });
+    expect(record).toEqual({
+      bestStars: 2,
+      bestTimeMs: 30_000,
+      bestCoins: 10,
+      bestScore: 1000,
+      completions: 2,
+    });
+    expect(newBest).toEqual({ stars: false, time: true, coins: false, score: false });
   });
 
   it('stars only go up', () => {
     expect(
-      mergeLevelRecord(first, { stars: 3, timeMs: 39_000, coinsCollected: 13 }).record.bestStars,
+      mergeLevelRecord(first, { stars: 3, timeMs: 39_000, coinsCollected: 13, score: 1300 }).record
+        .bestStars,
     ).toBe(3);
     expect(
-      mergeLevelRecord(first, { stars: 1, timeMs: 39_000, coinsCollected: 1 }).record.bestStars,
+      mergeLevelRecord(first, { stars: 1, timeMs: 39_000, coinsCollected: 1, score: 100 }).record
+        .bestStars,
     ).toBe(2);
   });
 
   it('an equal result is not a new best', () => {
-    const { newBest } = mergeLevelRecord(first, { stars: 2, timeMs: 40_000, coinsCollected: 10 });
-    expect(newBest).toEqual({ stars: false, time: false, coins: false });
+    const { newBest } = mergeLevelRecord(first, {
+      stars: 2,
+      timeMs: 40_000,
+      coinsCollected: 10,
+      score: 1000,
+    });
+    expect(newBest).toEqual({ stars: false, time: false, coins: false, score: false });
   });
 
   it('the first clear sets every best', () => {
     const outcome = complete(EMPTY_PROGRESS, 'sol-mercury-demo');
     expect(outcome.firstClear).toBe(true);
-    expect(outcome.newBest).toEqual({ stars: true, time: true, coins: true });
+    expect(outcome.newBest).toEqual({ stars: true, time: true, coins: true, score: true });
     expect(complete(outcome.progress, 'sol-mercury-demo').firstClear).toBe(false);
   });
 
-  it('clamps impossible coin counts to the level total', () => {
-    const outcome = applyRunResult(EMPTY_PROGRESS, {
-      levelId: 'sol-mercury-demo',
-      completed: true,
-      coinsCollected: 99,
-      coinsTotal: 99,
-      timeMs: 10_000,
+  it('rejects impossible runs instead of storing them', () => {
+    expect(() =>
+      applyRunResult(EMPTY_PROGRESS, {
+        levelId: 'sol-mercury-demo',
+        completed: true,
+        collectedCoinIds: ['c01', 'c01'],
+        timeMs: 10_000,
+      }),
+    ).toThrow(ResultValidationError);
+  });
+});
+
+describe('wallet', () => {
+  const allCoins = (id: string) => getLevel(id)?.coins.map((c) => c.id) ?? [];
+  const run = (ids: string[], timeMs = 60_000) => ({
+    levelId: 'sol-earth',
+    completed: true,
+    collectedCoinIds: ids,
+    timeMs,
+  });
+  const base = completeAll(['sol-mercury-demo', 'sol-venus-demo']);
+
+  it('banks only the improvement in best coins', () => {
+    const first = applyRunResult(base, run(allCoins('sol-earth').slice(0, 5)));
+    expect(first.coinsBanked).toBe(5);
+    const better = applyRunResult(first.progress, run(allCoins('sol-earth').slice(0, 8)));
+    expect(better.coinsBanked).toBe(3);
+  });
+
+  it('banks nothing for replays that do not beat the best coin count (no farming)', () => {
+    const first = applyRunResult(base, run(allCoins('sol-earth').slice(0, 8)));
+    const replay = applyRunResult(first.progress, run(allCoins('sol-earth').slice(0, 8), 30_000));
+    const worse = applyRunResult(replay.progress, run(allCoins('sol-earth').slice(0, 2)));
+    expect(replay.coinsBanked).toBe(0);
+    expect(worse.coinsBanked).toBe(0);
+  });
+
+  it('equals the sum of best coin counts', () => {
+    const p = applyRunResult(base, run(allCoins('sol-earth').slice(0, 8))).progress;
+    expect(walletFromProgress(p)).toBe(8 + 9 + 10); // Earth + Mercury + Venus
+    expect(coinsToBank(5, 3)).toBe(0);
+  });
+});
+
+describe('mergeGuestProgress', () => {
+  const rec = (overrides: Partial<LevelRecord> = {}): LevelRecord => ({
+    bestStars: 2,
+    bestTimeMs: 25_000,
+    bestCoins: 10,
+    bestScore: 1000,
+    completions: 2,
+    ...overrides,
+  });
+
+  it('merges best-of per field, adds completions and banks only improvements', () => {
+    const account: ProgressState = {
+      levels: {
+        'sol-earth': rec({ bestStars: 1, bestTimeMs: 22_000, bestCoins: 6, bestScore: 600 }),
+      },
+    };
+    const result = mergeGuestProgress(account, { 'sol-earth': rec() });
+    expect(result.progress.levels['sol-earth']).toEqual({
+      bestStars: 2,
+      bestTimeMs: 22_000,
+      bestCoins: 10,
+      bestScore: 1000,
+      completions: 4,
     });
-    expect(outcome.progress.levels['sol-mercury-demo']?.bestCoins).toBe(9);
+    expect(result.coinsBanked).toBe(4);
+  });
+
+  it('merging the same data again banks nothing more', () => {
+    const once = mergeGuestProgress(EMPTY_PROGRESS, { 'sol-earth': rec() });
+    const twice = mergeGuestProgress(once.progress, { 'sol-earth': rec() });
+    expect(once.coinsBanked).toBe(10);
+    expect(twice.coinsBanked).toBe(0);
+    expect(twice.progress.levels['sol-earth']?.bestCoins).toBe(10);
+  });
+
+  it('rejects impossible records and keeps the rest', () => {
+    const result = mergeGuestProgress(EMPTY_PROGRESS, {
+      'sol-earth': rec(),
+      'sol-mars': rec({ bestTimeMs: 100 }),
+      'sol-jupiter': rec({ bestCoins: 999 }),
+      'hr8799-d': rec(),
+      nonsense: rec(),
+    });
+    expect(Object.keys(result.progress.levels)).toEqual(['sol-earth']);
+    expect(result.rejected).toEqual([
+      { levelId: 'sol-mars', code: 'TIME_TOO_FAST' },
+      { levelId: 'sol-jupiter', code: 'TOO_MANY_COINS' },
+      { levelId: 'hr8799-d', code: 'LEVEL_NOT_PLAYABLE' },
+      { levelId: 'nonsense', code: 'UNKNOWN_LEVEL' },
+    ]);
+  });
+
+  it('caps claimed stars and score at what the bests allow', () => {
+    // 3 stars needs all 13 coins within par; 10 coins can give at most 2.
+    const result = mergeGuestProgress(EMPTY_PROGRESS, {
+      'sol-earth': rec({ bestStars: 3, bestScore: 999_999 }),
+    });
+    const merged = result.progress.levels['sol-earth'];
+    expect(merged?.bestStars).toBe(2);
+    expect(merged?.bestScore).toBe(10 * 100); // 25 s is over the 20 s par: no time bonus
   });
 });
 

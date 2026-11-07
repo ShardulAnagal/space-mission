@@ -16,15 +16,28 @@
     "db:format": "prisma format",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "generate": "prisma generate",
+    "pretypecheck": "prisma generate",
+    "pretest": "prisma generate",
+    "prebuild": "prisma generate",
+    "db:deploy": "prisma migrate deploy"
   },
   "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/cors": "^11.4.1",
+    "@fastify/helmet": "^13.2.0",
+    "@fastify/rate-limit": "^11.2.2",
+    "@node-rs/argon2": "^2.2.2",
+    "@prisma/adapter-pg": "~7.10.1",
     "@prisma/client": "~7.10.1",
     "@space-mission/shared": "0.0.0",
     "dotenv": "^17.4.2",
-    "fastify": "^5.12.8"
+    "fastify": "^5.12.8",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@types/pg": "^8.23.1",
     "prisma": "~7.10.1",
     "tsx": "^4.23.15"
   }

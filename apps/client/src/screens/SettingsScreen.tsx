@@ -7,7 +7,7 @@ import { useProgress } from '../progress/progressContext';
 
 export function SettingsScreen() {
   const navigate = useNavigate();
-  const { snapshot, resetProgress } = useProgress();
+  const { snapshot, resetProgress, account } = useProgress();
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState(false);
   useHotkeys({
@@ -26,11 +26,18 @@ export function SettingsScreen() {
 
       <section className="settings-section" aria-labelledby="settings-progress">
         <h2 id="settings-progress">Progress</h2>
-        <p>
-          You are playing as a guest. Your stars and best times are saved in this browser only.
-          Accounts and cloud saves are coming in a later update.
-        </p>
-        {!confirming ? (
+        {account ? (
+          <p>
+            Signed in as <strong>{account.username}</strong>. Your progress is saved to your account
+            on the server. Resetting an account isn’t available in the game yet.
+          </p>
+        ) : (
+          <p>
+            You are playing as a guest. Your stars and best times are saved in this browser only.
+            Create an account to keep them safe in the cloud.
+          </p>
+        )}
+        {account ? null : !confirming ? (
           <button
             type="button"
             className="button button--danger"
@@ -85,11 +92,17 @@ export function SettingsScreen() {
       <section className="settings-section" aria-labelledby="settings-about">
         <h2 id="settings-about">About this save</h2>
         <p className="settings-muted">
-          Guest id: <code>{snapshot.guestId}</code>
-          <br />
-          {snapshot.persistent
-            ? 'Stored in this browser’s local storage.'
-            : 'This browser is blocking storage, so progress lasts until you close the tab.'}
+          {snapshot.guestId ? (
+            <>
+              Guest id: <code>{snapshot.guestId}</code>
+              <br />
+              {snapshot.persistent
+                ? 'Stored in this browser’s local storage.'
+                : 'This browser is blocking storage, so progress lasts until you close the tab.'}
+            </>
+          ) : (
+            'Stored on the Space Mission server. Only your username is public.'
+          )}
         </p>
       </section>
     </main>

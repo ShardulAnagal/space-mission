@@ -12,7 +12,13 @@ import {
   type StarSystem,
   type StarSystemId,
 } from '../types.js';
-import { calculateStars, type RunResult } from './stars.js';
+import type { RunResult } from './stars.js';
+import {
+  ResultValidationError,
+  validateCompletedRun,
+  validateGuestRecord,
+  type ResultRejection,
+} from './validation.js';
 
 /** Best results on one level. Exists only once the level has been completed at least once. */
 export interface LevelRecord {
@@ -21,6 +27,8 @@ export interface LevelRecord {
   bestTimeMs: number;
   /** Most coins collected in a completed run (independent of the time). */
   bestCoins: number;
+  /** Highest leaderboard score in a single completed run (see `calculateScore`). */
+  bestScore: number;
   /** Number of completed runs. */
   completions: number;
 }
@@ -43,6 +51,7 @@ export interface NewBest {
   stars: boolean;
   time: boolean;
   coins: boolean;
+  score: boolean;
 }
 
 // ── Catalogue helpers ────────────────────────────────────────────────────────
@@ -203,7 +212,7 @@ export function canPlay(progress: ProgressState, levelId: LevelId, options: Unlo
  */
 export function mergeLevelRecord(
   previous: LevelRecord | undefined,
-  run: { stars: StarRating; timeMs: number; coinsCollected: number },
+  run: { stars: StarRating; timeMs: number; coinsCollected: number; score: number },
 ): { record: LevelRecord; newBest: NewBest } {
   if (!previous) {
     return {
@@ -211,25 +220,44 @@ export function mergeLevelRecord(
         bestStars: run.stars,
         bestTimeMs: run.timeMs,
         bestCoins: run.coinsCollected,
+        bestScore: run.score,
         completions: 1,
       },
-      newBest: { stars: true, time: true, coins: true },
+      newBest: { stars: true, time: true, coins: true, score: true },
     };
   }
   const newBest: NewBest = {
     stars: run.stars > previous.bestStars,
     time: run.timeMs < previous.bestTimeMs,
     coins: run.coinsCollected > previous.bestCoins,
+    score: run.score > previous.bestScore,
   };
   return {
     record: {
       bestStars: newBest.stars ? run.stars : previous.bestStars,
       bestTimeMs: newBest.time ? run.timeMs : previous.bestTimeMs,
       bestCoins: newBest.coins ? run.coinsCollected : previous.bestCoins,
+      bestScore: newBest.score ? run.score : previous.bestScore,
       completions: previous.completions + 1,
     },
     newBest,
   };
+}
+
+/**
+ * Wallet rule: coins are banked only when a level's best coin count improves, by the
+ * improvement. Replaying a level can never bank the same coins twice.
+ */
+export function coinsToBank(previousBestCoins: number, newBestCoins: number): number {
+  return Math.max(0, newBestCoins - previousBestCoins);
+}
+
+/**
+ * Coins a player has banked in total. Because banking telescopes, this is simply the sum of
+ * best coin counts (before any future shop spending). Guests see this as their wallet.
+ */
+export function walletFromProgress(progress: ProgressState): number {
+  return Object.values(progress.levels).reduce((sum, record) => sum + record.bestCoins, 0);
 }
 
 export interface RunOutcome {
@@ -240,13 +268,17 @@ export interface RunOutcome {
   firstClear: boolean;
   /** Which bests this run improved (all false for a crash). */
   newBest: NewBest;
+  /** Leaderboard score of this run (0 for a crash). */
+  score: number;
+  /** Coins added to the wallet (only when the best coin count improved). */
+  coinsBanked: number;
   /** Levels that became playable because of this run. */
   unlockedLevelIds: LevelId[];
   /** Star systems that became accessible because of this run. */
   unlockedSystemIds: StarSystemId[];
 }
 
-const NO_BEST: NewBest = { stars: false, time: false, coins: false };
+const NO_BEST: NewBest = { stars: false, time: false, coins: false, score: false };
 
 function unlockedSnapshot(progress: ProgressState) {
   const systems = new Set(
@@ -263,19 +295,20 @@ function unlockedSnapshot(progress: ProgressState) {
 }
 
 /**
- * Applies one run to the progress. Crashes change nothing. Throws for ids that are not playable
- * levels (the server will reject those in Phase 3; the client never sends them).
+ * Applies one run to the progress. Crashes change nothing. Completed runs are validated against
+ * the level data first (throws ResultValidationError); unlock order is the caller's concern.
  */
 export function applyRunResult(progress: ProgressState, run: RunResult): RunOutcome {
   const found = findPlanet(run.levelId);
-  const level = getLevel(run.levelId);
-  if (!found || !level || !isPlayable(found.planet)) {
-    throw new Error(`"${run.levelId}" is not a playable level`);
+  if (!found || !isPlayable(found.planet)) {
+    throw new ResultValidationError(found ? 'LEVEL_NOT_PLAYABLE' : 'UNKNOWN_LEVEL');
   }
   if (!run.completed) {
     return {
       progress,
       stars: 0,
+      score: 0,
+      coinsBanked: 0,
       completed: false,
       firstClear: false,
       newBest: NO_BEST,
@@ -284,16 +317,13 @@ export function applyRunResult(progress: ProgressState, run: RunResult): RunOutc
     };
   }
 
-  const coinsTotal = level.coins.length;
-  const coinsCollected = Math.max(0, Math.min(coinsTotal, Math.floor(run.coinsCollected)));
-  const timeMs = Math.max(0, run.timeMs);
-  const stars = calculateStars(
-    { completed: true, coinsCollected, coinsTotal, timeMs },
-    { isDemo: found.planet.isDemo, parTimeSeconds: level.parTimeSeconds },
-  );
+  const check = validateCompletedRun(run);
+  if (!check.ok) throw new ResultValidationError(check.code);
+  const { stars, score, coinsCollected } = check;
+  const timeMs = run.timeMs;
 
   const previous = recordFor(progress, run.levelId);
-  const { record, newBest } = mergeLevelRecord(previous, { stars, timeMs, coinsCollected });
+  const { record, newBest } = mergeLevelRecord(previous, { stars, timeMs, coinsCollected, score });
   const next: ProgressState = { levels: { ...progress.levels, [run.levelId]: record } };
 
   const before = unlockedSnapshot(progress);
@@ -301,10 +331,65 @@ export function applyRunResult(progress: ProgressState, run: RunResult): RunOutc
   return {
     progress: next,
     stars,
+    score,
+    coinsBanked: coinsToBank(previous?.bestCoins ?? 0, record.bestCoins),
     completed: true,
     firstClear: previous === undefined,
     newBest,
     unlockedLevelIds: [...after.levels].filter((id) => !before.levels.has(id)),
     unlockedSystemIds: [...after.systems].filter((id) => !before.systems.has(id)),
+  };
+}
+
+export interface GuestMergeResult {
+  progress: ProgressState;
+  /** Per level: the merged record and the coins banked by the merge. */
+  changes: { levelId: LevelId; record: LevelRecord; coinsBanked: number }[];
+  rejected: { levelId: LevelId; code: ResultRejection }[];
+  coinsBanked: number;
+}
+
+/**
+ * Merges a guest's records into an account's progress: every guest record is validated
+ * (`validateGuestRecord`), then each best is merged best-of. Completions are added. Coins are
+ * banked by best-coin improvement only, so nothing is double counted. Unlock order is not
+ * checked (guest unlocks used the same shared rules); impossible results are rejected.
+ */
+export function mergeGuestProgress(
+  account: ProgressState,
+  guest: Readonly<Record<LevelId, LevelRecord>>,
+): GuestMergeResult {
+  const levels: Record<LevelId, LevelRecord> = { ...account.levels };
+  const changes: GuestMergeResult['changes'] = [];
+  const rejected: GuestMergeResult['rejected'] = [];
+  for (const [levelId, raw] of Object.entries(guest)) {
+    const check = validateGuestRecord(levelId, raw);
+    if (!check.ok) {
+      rejected.push({ levelId, code: check.code });
+      continue;
+    }
+    const g = check.record;
+    const a = recordFor(account, levelId);
+    const record: LevelRecord = a
+      ? {
+          bestStars: Math.max(a.bestStars, g.bestStars) as StarRating,
+          bestTimeMs: Math.min(a.bestTimeMs, g.bestTimeMs),
+          bestCoins: Math.max(a.bestCoins, g.bestCoins),
+          bestScore: Math.max(a.bestScore, g.bestScore),
+          completions: a.completions + g.completions,
+        }
+      : g;
+    levels[levelId] = record;
+    changes.push({
+      levelId,
+      record,
+      coinsBanked: coinsToBank(a?.bestCoins ?? 0, record.bestCoins),
+    });
+  }
+  return {
+    progress: { levels },
+    changes,
+    rejected,
+    coinsBanked: changes.reduce((sum, c) => sum + c.coinsBanked, 0),
   };
 }

@@ -1,15 +1,25 @@
 import { createContext, useContext } from 'react';
-import type { RunOutcome, RunResult, UnlockOptions } from '@space-mission/shared';
+import type { PublicUser, RunOutcome, RunResult, UnlockOptions } from '@space-mission/shared';
 import type { ProgressSnapshot } from './ProgressRepository';
 
 export interface ProgressContextValue {
   snapshot: ProgressSnapshot;
+  /** The signed-in player, or null in guest mode. */
+  account: PublicUser | null;
   /** Pass to every unlock query (carries the dev "unlock everything" switch). */
   unlockOptions: UnlockOptions;
   recordRun: (run: RunResult) => Promise<RunOutcome>;
+  /** Guest saves only. */
   resetProgress: () => Promise<void>;
+  /** Signs in, merges any local guest progress into the account, then uses the account. */
+  login: (username: string, password: string) => Promise<void>;
+  register: (username: string, password: string) => Promise<void>;
+  /** Signs out and returns to guest mode with a fresh local save. */
+  logout: () => Promise<void>;
   /** Development only. */
   setUnlockAll: (value: boolean) => void;
+  /** One-off messages (save recovered, guest progress merged, …). */
+  notice: string | undefined;
   dismissNotice: () => void;
 }
 

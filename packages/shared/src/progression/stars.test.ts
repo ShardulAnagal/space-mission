@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { calculateStars, coinsForTwoStars, meetsCoinPercent, STAR_RULES } from './stars.js';
+import {
+  calculateScore,
+  calculateStars,
+  coinsForTwoStars,
+  meetsCoinPercent,
+  STAR_RULES,
+} from './stars.js';
 
 const level = { isDemo: false, parTimeSeconds: 40 };
 const run = (coinsCollected: number, coinsTotal: number, timeMs: number, completed = true) => ({
@@ -63,5 +69,18 @@ describe('meetsCoinPercent', () => {
     expect(meetsCoinPercent(7, 10, 70)).toBe(true);
     expect(meetsCoinPercent(69, 100, 70)).toBe(false);
     expect(meetsCoinPercent(0, 0, 70)).toBe(true);
+  });
+});
+
+describe('calculateScore', () => {
+  it('is coins × 100 plus 50 points per second under par', () => {
+    expect(calculateScore(10, 30_000, 40)).toBe(1000 + 500);
+    expect(calculateScore(10, 39_990, 40)).toBe(1000 + 1); // 0.01 s × 50 = 0.5 → rounds to 1
+  });
+
+  it('gives no time bonus at or over par', () => {
+    expect(calculateScore(7, 40_000, 40)).toBe(700);
+    expect(calculateScore(7, 90_000, 40)).toBe(700);
+    expect(calculateScore(0, 90_000, 40)).toBe(0);
   });
 });

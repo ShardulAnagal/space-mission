@@ -51,7 +51,9 @@ Press **Play** on the title screen, pick a star system on the galaxy map, then a
 
 - **Stars:** ★ finish, ★★ at least 70% of the coins, ★★★ every coin at or under the par time. The Mercury and Venus training levels give no stars but unlock Earth.
 - **Unlocking:** finishing a level opens the next one. A new star system needs a total number of stars (shown on the galaxy map) and every level of the previous system completed.
-- **Saving:** progress is saved automatically in your browser (guest mode). Settings → Reset progress wipes it.
+- **Saving:** as a guest, progress is saved in your browser (Settings → Reset progress wipes it). **Create account** on the title screen to save it to the cloud and appear on leaderboards: your guest progress is added to the account. Accounts need only a username and password; there is no password reset yet.
+- **Coins:** you bank coins when you beat your best coin count on a level (only the extra coins), so replays can't farm them. The shop comes later.
+- **Score:** coins × 100 + 50 per second under par. Leaderboards rank fastest time and best score per level, and total stars overall.
 
 ### Dev tools (development builds only)
 
@@ -61,30 +63,59 @@ Press **Play** on the title screen, pick a star system on the galaxy map, then a
 
 ## Scripts (from the repo root)
 
-| Script                      | What it does                                                                                                                                                                |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`               | Start the server (tsx watch) and the client (Vite) together                                                                                                                 |
-| `npm run build`             | Build shared → server → client                                                                                                                                              |
-| `npm run typecheck`         | Type-check every workspace                                                                                                                                                  |
-| `npm run lint`              | ESLint over the whole repo                                                                                                                                                  |
-| `npm run test`              | Run Vitest in every workspace                                                                                                                                               |
-| `npm run format`            | Format with Prettier (`format:check` to verify only)                                                                                                                        |
-| `npm run check`             | typecheck + lint + format check + tests                                                                                                                                     |
-| `npm run smoke`             | Browser smoke test against a running `npm run dev` (uses your installed Google Chrome; `-- --play` clicks through title → Mercury demo → results → map, then the dev tools) |
-| `npm run db:up` / `db:down` | Start / stop the local PostgreSQL container                                                                                                                                 |
+| Script                      | What it does                                                                                                                                                                                                              |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`               | Start the server (tsx watch) and the client (Vite) together                                                                                                                                                               |
+| `npm run build`             | Build shared → server → client                                                                                                                                                                                            |
+| `npm run typecheck`         | Type-check every workspace                                                                                                                                                                                                |
+| `npm run lint`              | ESLint over the whole repo                                                                                                                                                                                                |
+| `npm run test`              | Run Vitest in every workspace                                                                                                                                                                                             |
+| `npm run format`            | Format with Prettier (`format:check` to verify only)                                                                                                                                                                      |
+| `npm run check`             | typecheck + lint + format check + tests                                                                                                                                                                                   |
+| `npm run smoke`             | Browser smoke test against a running `npm run dev` (uses your installed Google Chrome; `-- --play` plays as a guest, creates an account, checks the leaderboard, logs out and in, then the dev tools; needs the database) |
+| `npm run db:up` / `db:down` | Start / stop the local PostgreSQL container                                                                                                                                                                               |
 
 Server-only database scripts (run with `-w @space-mission/server`): `db:validate`, `db:generate`, `db:migrate`, `db:studio`.
 
-## Local database (from Phase 3)
+## Database and accounts (Phase 3)
+
+Accounts, cloud save and leaderboards need PostgreSQL. Guest play works without it.
+
+**From scratch** (needs Docker Desktop running):
 
 ```bash
-cp .env.example .env                              # optional: override the docker-compose defaults
-cp apps/server/.env.example apps/server/.env
+npm install
+cp apps/server/.env.example apps/server/.env      # defaults match docker-compose.yml
 npm run db:up                                     # PostgreSQL 17 on localhost:5433
-npm run db:migrate -w @space-mission/server       # create the tables
+npm run db:migrate -w @space-mission/server       # apply migrations (dev)
+npm run dev                                       # API on :3000, client on :5173
 ```
 
-Host port **5433** is used so it doesn't clash with a locally installed PostgreSQL on 5432.
+Optionally `cp .env.example .env` to change the container's user, password, database or port. Host port **5433** avoids clashing with a locally installed PostgreSQL on 5432. `npm run db:down` stops the container; the data stays in the `pgdata` volume.
+
+### Environment variables (`apps/server/.env`)
+
+| Variable                                    | Default                          | Purpose                                                         |
+| ------------------------------------------- | -------------------------------- | --------------------------------------------------------------- |
+| `DATABASE_URL`                              | local container, schema `public` | PostgreSQL connection                                           |
+| `CLIENT_ORIGIN`                             | `http://localhost:5173`          | Browser origin(s) allowed to call the API (CORS and CSRF check) |
+| `SESSION_TTL_DAYS`                          | `30`                             | Sliding session lifetime                                        |
+| `NODE_ENV`                                  | `development`                    | `production` turns on Secure cookies                            |
+| `COOKIE_SECURE`, `TRUST_PROXY`              | `false`                          | Secure cookies outside production; trust a reverse proxy        |
+| `AUTH_RATE_LIMIT_MAX`, `RUN_RATE_LIMIT_MAX` | `10`, `30`                       | Per-minute limits                                               |
+| `HOST`, `PORT`                              | `127.0.0.1`, `3000`              | API listen address                                              |
+| `TEST_DATABASE_URL`                         | `DATABASE_URL`                   | Optional database for API tests                                 |
+
+Real `.env` files are gitignored; only the `.env.example` templates are committed.
+
+### Running the API tests
+
+```bash
+npm run db:up
+npm test -w @space-mission/server
+```
+
+Each run creates its own schema (`test_<time>_<random>`), migrates it, and drops it at the end, so your dev data is never touched. If the database isn't running, the tests stop with a message saying so. `npm run check` runs every workspace's tests, including these.
 
 ## Project layout
 

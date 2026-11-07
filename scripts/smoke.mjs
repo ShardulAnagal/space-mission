@@ -4,8 +4,9 @@
 // Usage: node scripts/smoke.mjs [--url http://localhost:5173] [--out ./smoke-output] [--play]
 //   (no flag)  loads the title screen only.
 //   --play     clicks through title > galaxy > Solar System > Mercury demo > play > results >
-//              back to map, checks the save, then exercises the dev tools on the test level.
-// Needs `npm run dev` running (a development build: it uses the dev-only debug hook).
+//              back to map as a guest; creates an account (guest progress carries over); plays
+//              Venus; checks the leaderboard; logs out and back in; then exercises the dev tools.
+// Needs `npm run dev` running with the database up (`npm run db:up`), since accounts are real.
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
@@ -49,6 +50,45 @@ const waitForStatus = (status) =>
   });
 const pathname = () => new URL(page.url()).pathname;
 
+/**
+ * Plays the current level "for real" as far as the rules go: collects every coin via the dev
+ * teleport, waits until the run is slower than the level's minimum plausible time (the server
+ * rejects faster runs), then crosses the finish gate.
+ */
+async function finishLevel() {
+  await waitForStatus('playing');
+  const layout = await page.evaluate(() => window.__SPACE_MISSION_DEBUG__.layout());
+  for (const coin of layout.coins) {
+    await page.evaluate(
+      ([x, y]) => window.__SPACE_MISSION_DEBUG__.teleport(x, y),
+      [coin.x, coin.y],
+    );
+    await page.waitForTimeout(120);
+  }
+  const collected = await debug();
+  expect(collected.coins === layout.coins.length, `collected ${collected.coins} coins`);
+  await page.waitForFunction(
+    (ms) => window.__SPACE_MISSION_DEBUG__.snapshot().elapsedMs > ms,
+    layout.minPlausibleTimeSeconds * 1000 + 300,
+    { timeout: 20000 },
+  );
+  await page.evaluate(
+    (x) => window.__SPACE_MISSION_DEBUG__.teleport(x, 450),
+    layout.finish.x + layout.finish.width / 2,
+  );
+  await page.waitForSelector('[data-testid="results"][data-outcome="complete"]', { timeout: 5000 });
+  await page.waitForTimeout(1200); // let the animations play
+  return layout;
+}
+
+async function fillAuth(path, username, password) {
+  await page.goto(`${url}${path}`, { waitUntil: 'networkidle' });
+  await page.fill('[data-testid="auth-username"]', username);
+  await page.fill('[data-testid="auth-password"]', password);
+  await page.click('[data-testid="auth-submit"]');
+  await page.waitForURL('**/galaxy', { timeout: 10000 });
+}
+
 try {
   await page.goto(url, { waitUntil: 'networkidle' });
   await page.waitForSelector('[data-testid="play"]', { timeout: 10000 });
@@ -87,27 +127,7 @@ try {
     expect(counting.status === 'countdown', `expected countdown, got ${counting.status}`);
     await page.waitForTimeout(400);
     await shot('countdown');
-    await waitForStatus('playing');
-
-    const layout = await page.evaluate(() => window.__SPACE_MISSION_DEBUG__.layout());
-    for (const coin of layout.coins) {
-      await page.evaluate(
-        ([x, y]) => window.__SPACE_MISSION_DEBUG__.teleport(x, y),
-        [coin.x, coin.y],
-      );
-      await page.waitForTimeout(120);
-    }
-    const collected = await debug();
-    expect(collected.coins === layout.coins.length, `collected ${collected.coins} coins`);
-    await shot('play');
-    await page.evaluate(
-      (x) => window.__SPACE_MISSION_DEBUG__.teleport(x, 450),
-      layout.finish.x + layout.finish.width / 2,
-    );
-    await page.waitForSelector('[data-testid="results"][data-outcome="complete"]', {
-      timeout: 5000,
-    });
-    await page.waitForTimeout(1200); // let the animations play
+    const layout = await finishLevel();
     const coinsText = await page.innerText('[data-testid="results-coins"]');
     expect(coinsText.startsWith(`${layout.coins.length} / ${layout.coins.length}`), coinsText);
     await shot('results');
@@ -126,7 +146,70 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForSelector('[data-testid="system-sol"]');
     expect(pathname() === '/galaxy', 'Esc on the system map should go to the galaxy');
-    console.log('back to map, unlock and save OK');
+    const guestWallet = await page.innerText('[data-testid="wallet"]');
+    expect(guestWallet.includes(String(layout.coins.length)), `guest wallet shows ${guestWallet}`);
+    console.log('back to map, unlock, wallet and save OK');
+
+    // ── Create an account: guest progress carries over ──
+    const username = `smoke_${Date.now().toString(36)}`.slice(0, 20);
+    const password = 'smoke test password';
+    await fillAuth('/register', username, password);
+    const notice = await page.innerText('[data-testid="save-notice"]');
+    expect(notice.includes('1 level'), `merge notice: ${notice}`);
+    await page.click('[data-testid="system-sol"]');
+    await page.waitForSelector('[data-testid="planet-sol-venus-demo"]');
+    expect((await status('sol-mercury-demo')) === 'completed', 'Mercury should carry over');
+    expect(
+      (await status('sol-venus-demo')) === 'unlocked',
+      'Venus should be unlocked on the account',
+    );
+    await shot('account-system');
+    console.log(`account ${username} created; guest progress merged`);
+
+    // ── Play Venus as the account, then check the leaderboard ──
+    await page.click('[data-testid="planet-sol-venus-demo"]');
+    await page.waitForSelector('[data-testid="launch"]');
+    await page.click('[data-testid="launch"]');
+    await waitForGame();
+    await finishLevel();
+    const banked = await page.innerText('[data-testid="coins-banked"]');
+    expect(banked.includes('banked'), `coins banked: ${banked}`);
+    await page.click('[data-testid="results-leaderboard-tab"]');
+    await page.waitForSelector('[data-testid="leaderboard-own"]');
+    await page.waitForFunction(
+      (name) => document.querySelector('[data-testid="leaderboard"]')?.textContent?.includes(name),
+      username,
+      { timeout: 5000 },
+    );
+    const own = await page.innerText('[data-testid="leaderboard-own"]');
+    expect(own.startsWith('Your rank: #'), `own rank: ${own}`);
+    await shot('results-leaderboard');
+    await page.goto(`${url}/leaderboards`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-testid="leaderboard"]');
+    await shot('global-leaderboard');
+    console.log('Venus played on the account; leaderboard shows the player');
+
+    // ── Log out: back to a fresh guest ──
+    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.click('[data-testid="logout"]');
+    await page.waitForSelector('[data-testid="login-link"]');
+    await page.goto(`${url}/system/sol`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-testid="planet-sol-mercury-demo"]');
+    expect((await status('sol-mercury-demo')) === 'unlocked', 'logout should start a fresh guest');
+
+    // ── Log back in: progress is there ──
+    await fillAuth('/login', username.toUpperCase(), password);
+    await page.click('[data-testid="system-sol"]');
+    await page.waitForSelector('[data-testid="planet-sol-earth"]');
+    expect(
+      (await status('sol-venus-demo')) === 'completed',
+      'Venus should be saved on the account',
+    );
+    expect((await status('sol-earth')) === 'unlocked', 'Earth should be unlocked on the account');
+    await page.goto(url, { waitUntil: 'networkidle' });
+    expect((await page.innerText('[data-testid="account-name"]')) === username, 'account name');
+    await shot('title-account');
+    console.log('logout and login OK');
 
     // ── Dev tools on the Phase 1 test level ──
     await page.goto(`${url}/dev`, { waitUntil: 'networkidle' });

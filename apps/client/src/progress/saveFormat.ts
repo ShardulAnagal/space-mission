@@ -5,9 +5,15 @@
  * corrupted or unreadable data falls back to a fresh save (the caller keeps a backup copy).
  * Individual bad level entries are dropped rather than discarding the whole save.
  */
-import { EMPTY_PROGRESS, type LevelRecord, type ProgressState } from '@space-mission/shared';
+import {
+  calculateScore,
+  EMPTY_PROGRESS,
+  getLevel,
+  type LevelRecord,
+  type ProgressState,
+} from '@space-mission/shared';
 
-export const CURRENT_SAVE_VERSION = 1;
+export const CURRENT_SAVE_VERSION = 2;
 
 export interface SaveFile {
   version: number;
@@ -22,11 +28,35 @@ export interface SaveFile {
 /** Upgrades raw save data from version N to N + 1. Keyed by N. */
 export type SaveMigration = (data: Record<string, unknown>) => Record<string, unknown>;
 
+const isRecordObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
 /**
- * Migration hook. Add an entry here whenever the format changes, e.g.
- * `1: (old) => ({ ...old, version: 2, settings: {} })`, then bump CURRENT_SAVE_VERSION.
+ * v1 → v2 (Phase 3): level records gain `bestScore`. Old saves never stored per-run scores, so
+ * the best coins and best time are combined, which is an upper bound. The server caps merged
+ * scores at that same bound, so this can't inflate a leaderboard.
  */
-export const SAVE_MIGRATIONS: Readonly<Record<number, SaveMigration>> = {};
+function addBestScore(data: Record<string, unknown>): Record<string, unknown> {
+  const progress = isRecordObject(data.progress) ? data.progress : {};
+  const levels = isRecordObject(progress.levels) ? progress.levels : {};
+  const upgraded: Record<string, unknown> = {};
+  for (const [id, raw] of Object.entries(levels)) {
+    if (!isRecordObject(raw)) continue;
+    const par = getLevel(id)?.parTimeSeconds;
+    const coins = typeof raw.bestCoins === 'number' ? raw.bestCoins : 0;
+    const time = typeof raw.bestTimeMs === 'number' ? raw.bestTimeMs : Infinity;
+    upgraded[id] = { ...raw, bestScore: par === undefined ? 0 : calculateScore(coins, time, par) };
+  }
+  return { ...data, version: 2, progress: { ...progress, levels: upgraded } };
+}
+
+/**
+ * Migration hook: entry N upgrades version N to N + 1. When the format changes, add an entry
+ * and bump CURRENT_SAVE_VERSION.
+ */
+export const SAVE_MIGRATIONS: Readonly<Record<number, SaveMigration>> = {
+  1: addBestScore,
+};
 
 export type LoadStatus =
   /** Read successfully at the current version. */
@@ -70,13 +100,14 @@ const isNonNegativeNumber = (value: unknown): value is number =>
 
 function sanitizeRecord(value: unknown): LevelRecord | undefined {
   if (!isRecord(value)) return undefined;
-  const { bestStars, bestTimeMs, bestCoins, completions } = value;
+  const { bestStars, bestTimeMs, bestCoins, bestScore, completions } = value;
   if (bestStars !== 0 && bestStars !== 1 && bestStars !== 2 && bestStars !== 3) return undefined;
   if (!isNonNegativeNumber(bestTimeMs) || !isNonNegativeNumber(bestCoins)) return undefined;
   return {
     bestStars,
     bestTimeMs,
     bestCoins: Math.floor(bestCoins),
+    bestScore: isNonNegativeNumber(bestScore) ? Math.floor(bestScore) : 0,
     completions: isNonNegativeNumber(completions) ? Math.max(1, Math.floor(completions)) : 1,
   };
 }

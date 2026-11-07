@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import type Phaser from 'phaser';
-import { canPlay, type RunOutcome } from '@space-mission/shared';
+import { canPlay, ResultValidationError, type RunOutcome } from '@space-mission/shared';
 import { PhaserGame } from '../components/PhaserGame';
 import { restartFlight, type GameOptions } from '../game/createGame';
 import type { RunReport } from '../game/launch';
 import { TEST_LEVEL, TEST_LEVEL_ID } from '../game/levels/testLevel';
+import { ApiError } from '../lib/api';
 import { paths } from '../paths';
 import { useProgress } from '../progress/progressContext';
 import { getLevelInfo, nextLevelFor } from './levelInfo';
@@ -69,8 +70,16 @@ function PlayScreen({ levelId }: { levelId: string }) {
       recordRun(report)
         .then((outcome) => setFinished({ report, outcome, unsavedNote }))
         .catch((error: unknown) => {
-          console.error('Could not save the result', error);
-          setFinished({ report, outcome: null, unsavedNote: 'The result could not be saved.' });
+          // Validation rejections (local or server) are expected for impossible runs: no console noise.
+          const rejected = error instanceof ApiError || error instanceof ResultValidationError;
+          if (!rejected) console.error('Could not save the result', error);
+          setFinished({
+            report,
+            outcome: null,
+            unsavedNote: rejected
+              ? `This result was not accepted: ${error.message}`
+              : 'The result could not be saved.',
+          });
         });
     };
   });
@@ -127,6 +136,8 @@ function PlayScreen({ levelId }: { levelId: string }) {
             }
             unsavedNote={finished.unsavedNote}
             persistent={snapshot.persistent}
+            pendingRuns={snapshot.pendingRuns}
+            levelId={info ? levelId : undefined}
             onRetry={retry}
             onNext={goNext}
             onMap={goMap}

@@ -1,4 +1,9 @@
-import { applyRunResult, type RunResult } from '@space-mission/shared';
+import {
+  applyRunResult,
+  walletFromProgress,
+  type LevelRecord,
+  type RunResult,
+} from '@space-mission/shared';
 import { newGuestId } from './guestId';
 import type {
   ProgressRepository,
@@ -19,6 +24,8 @@ export type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 export const SAVE_KEY = 'space-mission:save';
 /** Where unreadable save data is copied before being replaced, so it is never silently lost. */
 export const BACKUP_KEY = 'space-mission:save:backup';
+/** Where a guest save is kept (as a backup, unused) after being merged into an account. */
+export const archiveKey = (guestId: string) => `space-mission:save:merged:${guestId}`;
 
 /** Simple in-memory storage, used when localStorage is unavailable. */
 export class MemoryStorage implements StorageLike {
@@ -98,6 +105,34 @@ export class LocalStorageProgressRepository implements ProgressRepository {
     return Promise.resolve(this.snapshot());
   }
 
+  /** The stored guest progress to merge into an account, or null if there is nothing to merge. */
+  guestExport(): { guestId: string; levels: Record<string, LevelRecord> } | null {
+    const raw = this.read(SAVE_KEY);
+    if (raw === null) return null;
+    const { save } = parseSave(raw, this.parseOptions);
+    if (Object.keys(save.progress.levels).length === 0) return null;
+    return { guestId: save.guestId, levels: { ...save.progress.levels } };
+  }
+
+  /**
+   * Stops using the current guest save: it is copied to an archive key (kept as a backup) and
+   * removed, so the next guest session starts fresh with a new guest id.
+   */
+  archive(): void {
+    const raw = this.read(SAVE_KEY);
+    if (raw !== null) {
+      const { save } = parseSave(raw, this.parseOptions);
+      this.writeRaw(archiveKey(save.guestId), raw);
+    }
+    try {
+      this.storage.removeItem(SAVE_KEY);
+    } catch {
+      // ignore
+    }
+    this.save = undefined;
+    this.loadNotice = undefined;
+  }
+
   private loadSync(): ProgressSnapshot {
     if (!this.save) this.loadNotice = this.loadSave().notice;
     const notice = this.loadNotice;
@@ -126,6 +161,9 @@ export class LocalStorageProgressRepository implements ProgressRepository {
       guestId: save.guestId,
       progress: save.progress,
       persistent: this.persistent,
+      wallet: walletFromProgress(save.progress),
+      pendingRuns: 0,
+      offline: false,
     };
   }
 

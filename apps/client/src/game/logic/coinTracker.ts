@@ -18,6 +18,11 @@ export class CoinTracker {
     return this.collectedIds.has(id);
   }
 
+  /** Ids of the collected coins, in collection order (sent to the server with a run). */
+  collectedIdList(): string[] {
+    return [...this.collectedIds];
+  }
+
   get collected(): number {
     return this.collectedIds.size;
   }

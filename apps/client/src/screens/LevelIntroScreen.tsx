@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { coinsForTwoStars, getPlanetPalette, nextPlayableAfter } from '@space-mission/shared';
+import { LevelLeaderboard } from '../components/LeaderboardPanel';
 import { PlanetOrb, ScreenHeader, StarRow } from '../components/ui';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { describeGravity, formatGravity, formatRunTime } from '../lib/format';
@@ -11,6 +13,7 @@ export function LevelIntroScreen() {
   const { levelId = '' } = useParams();
   const navigate = useNavigate();
   const { snapshot, unlockOptions } = useProgress();
+  const [tab, setTab] = useState<'fact' | 'leaderboard'>('fact');
   const info = getLevelInfo(levelId);
   const reason = lockReason(snapshot.progress, levelId, unlockOptions);
   const launch = () => {
@@ -52,10 +55,39 @@ export function LevelIntroScreen() {
             {describeGravity(planet.gravityMultiplier)}
           </p>
 
-          <figure className="fact-card">
-            <figcaption>Fact card</figcaption>
-            <blockquote>{planet.fact}</blockquote>
-          </figure>
+          <div className="segmented" role="tablist" aria-label="Level details">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'fact'}
+              className={
+                tab === 'fact' ? 'segmented-option segmented-option--on' : 'segmented-option'
+              }
+              onClick={() => setTab('fact')}
+            >
+              Fact card
+            </button>
+            <button
+              type="button"
+              role="tab"
+              data-testid="intro-leaderboard-tab"
+              aria-selected={tab === 'leaderboard'}
+              className={
+                tab === 'leaderboard' ? 'segmented-option segmented-option--on' : 'segmented-option'
+              }
+              onClick={() => setTab('leaderboard')}
+            >
+              Leaderboard
+            </button>
+          </div>
+          {tab === 'fact' ? (
+            <figure className="fact-card">
+              <figcaption>Fact card</figcaption>
+              <blockquote>{planet.fact}</blockquote>
+            </figure>
+          ) : (
+            <LevelLeaderboard levelId={planet.id} />
+          )}
 
           {planet.isDemo ? (
             <p className="intro-goals">

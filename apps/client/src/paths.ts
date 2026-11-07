@@ -7,5 +7,8 @@ export const paths = {
   /** `devJump` lets the dev menu launch locked levels (development builds only). */
   play: (levelId: string, devJump = false) => `/play/${levelId}${devJump ? '?dev=1' : ''}`,
   settings: '/settings',
+  login: '/login',
+  register: '/register',
+  leaderboards: '/leaderboards',
   dev: '/dev',
 } as const;

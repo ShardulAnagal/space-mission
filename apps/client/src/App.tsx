@@ -1,9 +1,11 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router';
 import { paths } from './paths';
 import { ProgressProvider } from './progress/ProgressProvider';
 import { useProgress } from './progress/progressContext';
+import { AuthScreen } from './screens/AuthScreen';
 import { GalaxyMapScreen } from './screens/GalaxyMapScreen';
+import { GlobalLeaderboardScreen } from './screens/GlobalLeaderboardScreen';
 import { LevelIntroScreen } from './screens/LevelIntroScreen';
 import { NotFoundScreen } from './screens/NotFoundScreen';
 import { PlayRoute } from './screens/PlayScreen';
@@ -16,13 +18,18 @@ const DevMenuScreen = import.meta.env.DEV
   ? lazy(() => import('./screens/dev/DevMenuScreen'))
   : null;
 
-/** One-off message from the save system (e.g. a corrupted save was reset). */
+/** One-off messages (a corrupted save was reset, guest progress was merged, …). */
 function SaveNotice() {
-  const { snapshot, dismissNotice } = useProgress();
-  if (!snapshot.notice) return null;
+  const { notice, dismissNotice } = useProgress();
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(dismissNotice, 9000);
+    return () => clearTimeout(timer);
+  }, [notice, dismissNotice]);
+  if (!notice) return null;
   return (
-    <div className="save-notice" role="alert">
-      <span>{snapshot.notice}</span>
+    <div className="save-notice" role="status" data-testid="save-notice">
+      <span>{notice}</span>
       <button type="button" className="button button--ghost" onClick={dismissNotice}>
         OK
       </button>
@@ -42,6 +49,9 @@ export function App() {
           <Route path="/level/:levelId" element={<LevelIntroScreen />} />
           <Route path="/play/:levelId" element={<PlayRoute />} />
           <Route path={paths.settings} element={<SettingsScreen />} />
+          <Route path={paths.login} element={<AuthScreen mode="login" />} />
+          <Route path={paths.register} element={<AuthScreen mode="register" />} />
+          <Route path={paths.leaderboards} element={<GlobalLeaderboardScreen />} />
           {DevMenuScreen && (
             <Route
               path={paths.dev}

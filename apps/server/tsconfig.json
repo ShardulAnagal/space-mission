@@ -5,6 +5,6 @@
     "types": ["node"],
     "customConditions": ["source"]
   },
-  "include": ["src", "vitest.config.ts", "prisma.config.ts"],
+  "include": ["src", "test", "vitest.config.ts", "prisma.config.ts"],
   "exclude": ["src/generated"]
 }

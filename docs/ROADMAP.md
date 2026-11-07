@@ -81,15 +81,20 @@ Each phase ends with: typecheck, lint, tests green; docs updated; a local git co
 - [ ] Playtesting pass on level layouts and par times (designer)
 - [ ] Coin wallet reward rule (first clear vs replays). Coins are counted per run but not banked yet
 
-### Phase 3: Backend
+### Phase 3: Backend ✅
 
-- [ ] PostgreSQL running locally (Docker); first Prisma migration
-- [ ] Auth: register/login/logout/refresh, Argon2id, httpOnly cookies, rate limiting
-- [ ] Cloud save (`GET /api/progress`), run submission (`POST /api/runs`)
-- [ ] Guest → account merge (idempotent, best-of)
-- [ ] Result validation using shared rules
-- [ ] Leaderboards: per level (time/score), global (stars)
-- [ ] API tests against a test database; client wired to the API
+- [x] PostgreSQL running locally (Docker); first Prisma migration (`init`)
+- [x] Accounts: username + password (no email), Argon2id, revocable DB sessions in an httpOnly SameSite=Lax cookie with sliding expiry
+- [x] Security: rate limits (auth per IP, runs and merges per user), generic login errors, CORS to the client origin, helmet headers, JSON Schema validation on every endpoint, Origin check (CSRF)
+- [x] Cloud save (`GET /api/progress`) with derived unlocks, run submission (`POST /api/runs`)
+- [x] Result validation using the shared rules; the server computes stars and score; accepted runs stored, rejections logged
+- [x] Coin wallet: bank best-coin improvements only, ledger-backed balance, also shown for guests
+- [x] Guest → account merge (re-validated, best-of, idempotent, merged guest ids recorded)
+- [x] Leaderboards: per level (time and score), global (stars, tie-break by total best time), own rank
+- [x] Client: `ApiProgressRepository`, offline pending-run queue, log in / create account / account area, leaderboard tabs and global screen
+- [x] API tests against an auto-created, auto-dropped test schema; smoke test covers the account journey
+- [ ] **Password reset** (out of scope for the MVP: there's no email). Options for later: optional recovery email, or one-time recovery codes shown at sign-up
+- [ ] Shared rate-limit store (e.g. Redis) if the server runs as more than one instance (Phase 7)
 
 ### Phase 4: Solar System content
 

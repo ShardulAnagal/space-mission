@@ -14,9 +14,9 @@ const options: ParseOptions = {
   newGuestId: () => NEW_GUEST,
 };
 
-const record = { bestStars: 2, bestTimeMs: 31_000, bestCoins: 11, completions: 3 };
+const record = { bestStars: 2, bestTimeMs: 31_000, bestCoins: 11, bestScore: 1100, completions: 3 };
 const validSave = {
-  version: 1,
+  version: 2,
   guestId: GUEST,
   createdAt: '2026-11-01T00:00:00.000Z',
   updatedAt: '2026-11-02T00:00:00.000Z',
@@ -87,11 +87,8 @@ describe('parseSave', () => {
       1: (old: Record<string, unknown>) => ({ ...old, version: 2, renamed: old.guestId }),
       2: (old: Record<string, unknown>) => ({ ...old, version: 3, guestId: old.renamed }),
     };
-    const result = parseSave(JSON.stringify(validSave), {
-      ...options,
-      migrations,
-      currentVersion: 3,
-    });
+    const v1 = { ...validSave, version: 1 };
+    const result = parseSave(JSON.stringify(v1), { ...options, migrations, currentVersion: 3 });
     expect(result.status).toBe('migrated');
     expect(result.save.version).toBe(3);
     expect(result.save.guestId).toBe(GUEST);
@@ -99,20 +96,43 @@ describe('parseSave', () => {
   });
 
   it('recovers when a migration is missing or throws', () => {
-    const missing = parseSave(JSON.stringify(validSave), { ...options, currentVersion: 2 });
+    const missing = parseSave(JSON.stringify(validSave), { ...options, currentVersion: 3 });
     expect(missing.status).toBe('recovered');
-    expect(missing.problem).toBe('no migration from save version 1');
+    expect(missing.problem).toBe('no migration from save version 2');
 
     const throwing = parseSave(JSON.stringify(validSave), {
       ...options,
-      currentVersion: 2,
+      currentVersion: 3,
       migrations: {
-        1: () => {
+        2: () => {
           throw new Error('boom');
         },
       },
     });
     expect(throwing.status).toBe('recovered');
+  });
+});
+
+describe('the real v1 → v2 migration', () => {
+  it('adds bestScore from the best coins and best time', () => {
+    const v1 = {
+      version: 1,
+      guestId: GUEST,
+      createdAt: 'x',
+      updatedAt: 'y',
+      progress: {
+        levels: {
+          // Earth par is 20 s: 10 coins + 5 s under par = 1000 + 250.
+          'sol-earth': { bestStars: 2, bestTimeMs: 15_000, bestCoins: 10, completions: 1 },
+          'removed-level': { bestStars: 1, bestTimeMs: 1, bestCoins: 1, completions: 1 },
+        },
+      },
+    };
+    const result = parseSave(JSON.stringify(v1), options);
+    expect(result.status).toBe('migrated');
+    expect(result.save.version).toBe(2);
+    expect(result.save.progress.levels['sol-earth']?.bestScore).toBe(1250);
+    expect(result.save.progress.levels['removed-level']?.bestScore).toBe(0);
   });
 });
 

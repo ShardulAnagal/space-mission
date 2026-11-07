@@ -1,7 +1,14 @@
 import { useMemo, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router';
 import { getStarSystems, getSystemStatus, MILKY_WAY, totalStars } from '@space-mission/shared';
-import { LockIcon, PlanetOrb, ScreenHeader, StarTotal } from '../components/ui';
+import {
+  LockIcon,
+  PlanetOrb,
+  ScreenHeader,
+  StarTotal,
+  SyncBadge,
+  WalletBadge,
+} from '../components/ui';
 import { seededRandom } from '../game/logic/random';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { formatDistance } from '../lib/format';
@@ -78,7 +85,17 @@ export function GalaxyMapScreen() {
   return (
     <main className="screen screen--map">
       <ScreenHeader backTo={paths.title} backLabel="Title" title={MILKY_WAY.name}>
+        <SyncBadge pending={snapshot.pendingRuns} offline={snapshot.offline} />
+        <WalletBadge coins={snapshot.wallet} />
         <StarTotal stars={totalStars(snapshot.progress)} />
+        <button
+          type="button"
+          className="button button--ghost"
+          data-testid="global-leaderboard"
+          onClick={() => void navigate(paths.leaderboards)}
+        >
+          🏆 Leaderboard
+        </button>
       </ScreenHeader>
 
       <section className="map-board map-board--galaxy" aria-label="Star systems">

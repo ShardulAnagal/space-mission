@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { coinsForTwoStars, getSystemById, type RunOutcome } from '@space-mission/shared';
+import { LevelLeaderboard } from '../components/LeaderboardPanel';
 import { StarRow } from '../components/ui';
 import type { RunReport } from '../game/launch';
 import { useHotkeys } from '../hooks/useHotkeys';
@@ -20,6 +22,10 @@ interface ResultsPanelProps {
   /** Shown when the result was not saved, e.g. "Dev gravity override: not saved". */
   unsavedNote: string | undefined;
   persistent: boolean;
+  /** Signed-in runs waiting to reach the server. */
+  pendingRuns: number;
+  /** Catalogue level id (undefined for the dev test level: no leaderboard). */
+  levelId: string | undefined;
   onRetry: () => void;
   onNext: () => void;
   onMap: () => void;
@@ -33,6 +39,7 @@ function NewBest({ show }: { show: boolean }) {
 export function ResultsPanel(props: ResultsPanelProps) {
   const { report, outcome, isTraining, parTimeSeconds, next } = props;
   const completed = report.completed;
+  const [tab, setTab] = useState<'summary' | 'leaderboard'>('summary');
   const canNext = completed && next?.playable === true;
   useHotkeys({
     r: props.onRetry,
@@ -84,39 +91,81 @@ export function ResultsPanel(props: ResultsPanelProps) {
           </p>
         ))}
 
-        <dl className="results-stats">
-          <div>
-            <dt>Coins</dt>
-            <dd data-testid="results-coins">
-              {report.coinsCollected} / {report.coinsTotal}
-              <NewBest show={showBest && (outcome?.newBest.coins ?? false)} />
-            </dd>
+        {completed && props.levelId && (
+          <div className="segmented segmented--center" role="tablist" aria-label="Results">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'summary'}
+              className={
+                tab === 'summary' ? 'segmented-option segmented-option--on' : 'segmented-option'
+              }
+              onClick={() => setTab('summary')}
+            >
+              Summary
+            </button>
+            <button
+              type="button"
+              role="tab"
+              data-testid="results-leaderboard-tab"
+              aria-selected={tab === 'leaderboard'}
+              className={
+                tab === 'leaderboard' ? 'segmented-option segmented-option--on' : 'segmented-option'
+              }
+              onClick={() => setTab('leaderboard')}
+            >
+              Leaderboard
+            </button>
           </div>
-          <div>
-            <dt>Time</dt>
-            <dd>
-              {formatRunTime(report.timeMs, 2)}
-              {completed && !isTraining && (
-                <span className={underPar ? 'par par--ok' : 'par'}>
-                  par {formatRunTime(parMs)} {underPar ? '✓' : ''}
-                </span>
-              )}
-              <NewBest show={showBest && (outcome?.newBest.time ?? false)} />
-            </dd>
-          </div>
-        </dl>
+        )}
+        {tab === 'leaderboard' && props.levelId ? (
+          <LevelLeaderboard levelId={props.levelId} refreshKey={outcome} />
+        ) : (
+          <>
+            <dl className="results-stats">
+              <div>
+                <dt>Coins</dt>
+                <dd data-testid="results-coins">
+                  {report.coinsCollected} / {report.coinsTotal}
+                  <NewBest show={showBest && (outcome?.newBest.coins ?? false)} />
+                </dd>
+              </div>
+              <div>
+                <dt>Time</dt>
+                <dd>
+                  {formatRunTime(report.timeMs, 2)}
+                  {completed && !isTraining && (
+                    <span className={underPar ? 'par par--ok' : 'par'}>
+                      par {formatRunTime(parMs)} {underPar ? '✓' : ''}
+                    </span>
+                  )}
+                  <NewBest show={showBest && (outcome?.newBest.time ?? false)} />
+                </dd>
+              </div>
+            </dl>
 
-        {hint && <p className="results-hint">{hint}</p>}
-        {completed && next?.playable && outcome?.unlockedLevelIds.length ? (
-          <p className="results-note">{next.name} unlocked!</p>
-        ) : null}
-        {props.unsavedNote && <p className="results-warning">{props.unsavedNote}</p>}
-        {!props.persistent && (
-          <p className="results-warning">
-            Storage is blocked: progress lasts until you close the tab.
+            {outcome && outcome.coinsBanked > 0 && (
+              <p className="coins-banked" data-testid="coins-banked">
+                +{outcome.coinsBanked} coin{outcome.coinsBanked === 1 ? '' : 's'} banked
+              </p>
+            )}
+            {hint && <p className="results-hint">{hint}</p>}
+            {completed && next?.playable && outcome?.unlockedLevelIds.length ? (
+              <p className="results-note">{next.name} unlocked!</p>
+            ) : null}
+            {props.unsavedNote && <p className="results-warning">{props.unsavedNote}</p>}
+            {!props.persistent && (
+              <p className="results-warning">
+                Storage is blocked: progress lasts until you close the tab.
+              </p>
+            )}
+          </>
+        )}
+        {props.pendingRuns > 0 && (
+          <p className="results-warning" data-testid="results-not-synced">
+            Not synced yet: the server can’t be reached, so this result will be sent later.
           </p>
         )}
-
         <div className="results-actions">
           <button
             type="button"

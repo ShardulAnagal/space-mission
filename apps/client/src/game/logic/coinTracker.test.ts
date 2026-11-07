@@ -30,4 +30,12 @@ describe('CoinTracker', () => {
   it('treats duplicate ids in the input as one coin', () => {
     expect(new CoinTracker(['a', 'a']).total).toBe(1);
   });
+
+  it('lists collected ids in order', () => {
+    const tracker = new CoinTracker(['a', 'b', 'c']);
+    tracker.collect('c');
+    tracker.collect('a');
+    tracker.collect('c');
+    expect(tracker.collectedIdList()).toEqual(['c', 'a']);
+  });
 });

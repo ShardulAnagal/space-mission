@@ -19,10 +19,32 @@ export interface RunResult {
   levelId: LevelId;
   /** True if the ship reached the finish gate (false = crashed). */
   completed: boolean;
-  coinsCollected: number;
-  coinsTotal: number;
+  /** Ids of the coins collected (the server checks them against the level data). */
+  collectedCoinIds: readonly string[];
   /** Run time in milliseconds (timer starts at "GO"). */
   timeMs: number;
+}
+
+/**
+ * Leaderboard score, defined once for client and server:
+ *   score = coins × 100 + round(max(0, par − time) × 50)   (par and time in seconds)
+ */
+export const SCORE_RULES = {
+  pointsPerCoin: 100,
+  pointsPerSecondUnderPar: 50,
+} as const;
+
+export function calculateScore(
+  coinsCollected: number,
+  timeMs: number,
+  parTimeSeconds: number,
+): number {
+  // Integer milliseconds avoid float drift (e.g. 40 − 39.99 = 0.00999…).
+  const msUnderPar = Math.max(0, Math.round(parTimeSeconds * 1000) - Math.round(timeMs));
+  return (
+    coinsCollected * SCORE_RULES.pointsPerCoin +
+    Math.round((msUnderPar * SCORE_RULES.pointsPerSecondUnderPar) / 1000)
+  );
 }
 
 export interface StarContext {
@@ -38,7 +60,7 @@ export function meetsCoinPercent(collected: number, total: number, percent: numb
 
 /** Stars earned by a run (0 = not completed, or a training level). */
 export function calculateStars(
-  run: Pick<RunResult, 'completed' | 'coinsCollected' | 'coinsTotal' | 'timeMs'>,
+  run: { completed: boolean; coinsCollected: number; coinsTotal: number; timeMs: number },
   context: StarContext,
   rules: StarRules = STAR_RULES,
 ): StarRating {

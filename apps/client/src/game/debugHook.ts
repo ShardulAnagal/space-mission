@@ -9,6 +9,7 @@ export interface DebugSnapshot {
   vx: number;
   vy: number;
   coins: number;
+  elapsedMs: number;
   cameraScrollX: number;
 }
 

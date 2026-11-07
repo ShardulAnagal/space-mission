@@ -1,7 +1,7 @@
 # Space Mission: Architecture
 
 > **Status:** Living document. Describes _how_ the game is built. Gameplay design lives in [GDD.md](GDD.md); sequencing in [ROADMAP.md](ROADMAP.md).
-> Sections marked **(planned)** describe the target design and are not implemented yet.
+> Describes the system as built through Phase 3. Items marked **(planned)** are not implemented yet.
 
 ---
 
@@ -27,7 +27,8 @@ Space Mission is a TypeScript monorepo (npm workspaces) with three packages:
 └──────────────────────────────┘
 
 packages/shared ── imported by both client and server:
-   content types + Milky Way catalogue, API contracts, (later) star/score/validation rules
+   content types + Milky Way catalogue, levels, star/score/validation/unlock/wallet rules,
+   account rules, API contracts
 ```
 
 **Key principle:** anything that client and server must agree on (level data, star rules, score formula, validation limits, API request/response shapes) lives in `packages/shared`, written once.
@@ -49,8 +50,8 @@ packages/shared ── imported by both client and server:
 │   │       ├── screens/        Title, GalaxyMap, SystemMap, LevelIntro, Play (+ ResultsPanel),
 │   │       │                   Settings, NotFound, dev/DevMenuScreen (dev only)
 │   │       ├── components/     PhaserGame, ServerStatus, ui (stars, orbs, header), dev/TuningPanel
-│   │       ├── progress/       ProgressRepository, LocalStorageProgressRepository, saveFormat,
-│   │       │                   ProgressProvider/useProgress, devSettings
+│   │       ├── progress/       ProgressRepository, LocalStorage- and ApiProgressRepository,
+│   │       │                   PendingRunQueue, saveFormat, ProgressProvider/useProgress, devSettings
 │   │       ├── hooks/          useHotkeys (Enter / Esc / R on menus)
 │   │       ├── game/
 │   │       │   ├── createGame.ts  game factory (preview | flight + FlightLaunch), restartFlight
@@ -62,13 +63,19 @@ packages/shared ── imported by both client and server:
 │   │       │   └── textures.ts placeholder textures generated from Graphics (no image files)
 │   │       └── lib/            small pure helpers: format, mapLayout (+ tests)
 │   └── server/                 Fastify API
-│       ├── prisma/schema.prisma
+│       ├── prisma/             schema.prisma + migrations/
 │       ├── prisma.config.ts    Prisma CLI config (reads DATABASE_URL)
+│       ├── test/               API tests, globalSetup (throwaway schema), helpers
 │       └── src/
-│           ├── index.ts        process entry: load config, listen, graceful shutdown
-│           ├── app.ts          buildApp(): creates and wires Fastify (used by tests)
+│           ├── index.ts        process entry: config, Prisma, listen, graceful shutdown
+│           ├── app.ts          buildApp({ config, db }): plugins, hooks, routes
 │           ├── config.ts       env → typed config
-│           └── routes/         route plugins (health.ts)
+│           ├── db.ts           Prisma client on @prisma/adapter-pg (schema-aware)
+│           ├── errors.ts       HttpError + uniform { error: { code, message } } responses
+│           ├── security.ts     Origin check (CSRF)
+│           ├── auth/           password (Argon2id), sessions, session hook / requireUser
+│           ├── services/       progress (runs, merge, wallet), leaderboards (SQL)
+│           └── routes/         health, auth, progress (+ runs, merge), leaderboards
 ├── packages/
 │   └── shared/                 shared types + data
 │       └── src/
@@ -78,8 +85,10 @@ packages/shared ── imported by both client and server:
 │           ├── levels/         LevelDefinition, validateLevel, patrolPosition, builders,
 │           │   ├── registry.ts planet id → level
 │           │   └── data/       one file per MVP level
-│           ├── progression/    stars.ts (STAR_RULES, calculateStars), progress.ts (bests, unlocks)
-│           └── api.ts          API contracts (HealthResponse, ...)
+│           ├── progression/    stars.ts (stars, score), progress.ts (bests, unlocks, wallet, merge),
+│           │                   validation.ts (run + guest record checks)
+│           ├── accounts.ts     username / password rules
+│           └── api.ts          API contracts (request/response types)
 ├── docs/                       GDD, ARCHITECTURE, ROADMAP
 ├── docker-compose.yml          local PostgreSQL (dev only)
 ├── eslint.config.js            shared ESLint flat config
@@ -163,11 +172,28 @@ Launch pushes `/play/:id` (so back returns to the intro). Next level and Back to
 - **Countdown and timing (Phase 2):** each run starts in `countdown` (3-2-1, `tuning.countdownStepMs`), with no control and patrols frozen, so every attempt starts from the same layout. Then `playing` begins at "GO" (the timer starts here), and the run ends in `crashed` or `complete`.
 - **Dev-only tools** (`import.meta.env.DEV`; not in production bundles): the gravity override (keys 1–8 or click; 0 = the level's own; results then aren't saved), the debug overlay (backtick: hitboxes, camera dead zone, FPS, velocity, tuning values), the live tuning panel (React, lazy-loaded), the dev menu at `/dev` (unlock everything, reset, level jump), and `window.__SPACE_MISSION_DEBUG__` (snapshot, layout and teleport, used by `scripts/smoke.mjs`).
 
+### Accounts on the client (Phase 3)
+
+- `ProgressProvider` owns the session and picks the repository:
+  - At startup it calls `GET /api/auth/me`. A signed-in player uses `ApiProgressRepository`; otherwise the guest `LocalStorageProgressRepository`.
+  - If the server can't be reached, a remembered account opens from its cached progress (offline); with no remembered account, the game runs in guest mode.
+  - After login or register, the local guest save is merged (§8), then archived. Logout archives any save and starts a fresh guest.
+- **`ApiProgressRepository`** implements the same `ProgressRepository` interface.
+  - `saveResult` posts `{ levelId, timeMs, collectedCoinIds }` and returns the server's stars, score, coins banked and unlocks.
+  - On a network error, 5xx or 429, it validates and scores the run locally with the shared rules, shows that optimistic result, and stores the run in a per-account **`PendingRunQueue`** (localStorage, max 50).
+  - The queue is retried on the next launch (`load`) and after the next successful submission.
+  - Validation rejections (4xx) are shown to the player and never queued or retried.
+  - The screens show a "Not synced yet (n)" badge while runs are queued.
+- **Screens:** `/login`, `/register` (explains cloud save + leaderboards; no email), and `/leaderboards` (global).
+  - The title screen has the account area (username, Log out) and the wallet.
+  - The galaxy map has the wallet and a Leaderboard button.
+  - The level intro and results screen have a Leaderboard tab (fastest time / best score, top 10, your rank). Guests see it read-only with a "Create an account" prompt.
+
 ### State and persistence (Phase 2: guest mode)
 
 - **`ProgressRepository`** (`progress/ProgressRepository.ts`): `load()`, `saveResult(run)` and `reset()`, all async. `saveResult` returns the new snapshot plus the `RunOutcome` (stars, new bests, first clear, unlocked levels and systems). In Phase 3 an API implementation computes the outcome on the server behind the same interface.
-- **`LocalStorageProgressRepository`**: key `space-mission:save`. The save is `{ version: 1, guestId, createdAt, updatedAt, progress: { levels: { [levelId]: { bestStars, bestTimeMs, bestCoins, completions } } } }`.
-  - `saveFormat.parseSave()` never throws. Missing data gives a fresh save with a new guest UUID. Older versions run through `SAVE_MIGRATIONS` step by step (currently none; the hook is tested with injected migrations). Invalid JSON, a missing or newer version, or a failed migration all give a fresh save; the old text is copied to `space-mission:save:backup` and the player sees a one-time notice. Malformed level entries are dropped individually.
+- **`LocalStorageProgressRepository`**: key `space-mission:save`. The save is `{ version: 2, guestId, createdAt, updatedAt, progress: { levels: { [levelId]: { bestStars, bestTimeMs, bestCoins, bestScore, completions } } } }`. Migration `1 → 2` (Phase 3) adds `bestScore`. The guest wallet is the sum of best coin counts.
+  - `saveFormat.parseSave()` never throws. Missing data gives a fresh save with a new guest UUID. Older versions run through `SAVE_MIGRATIONS` step by step. Invalid JSON, a missing or newer version, or a failed migration all give a fresh save; the old text is copied to `space-mission:save:backup` and the player sees a one-time notice. Malformed level entries are dropped individually.
   - If localStorage is blocked or full, the game keeps running from memory, and the title and results screens say progress won't persist.
   - Reset keeps the guest id. `newGuestId()` falls back to `getRandomValues` where `crypto.randomUUID` is unavailable (plain-http LAN testing).
 - **`ProgressProvider` / `useProgress()`** load once and share the snapshot, `recordRun`, `resetProgress` and `unlockOptions` with every screen.
@@ -178,152 +204,187 @@ Launch pushes `/play/:id` (so back returns to the intro). Next level and Back to
 
 ## 4. Server architecture
 
-- `buildApp()` constructs the Fastify instance and registers route plugins under `/api`. `index.ts` only adds config and `listen()`. Tests call `buildApp()` and use `app.inject()` (no network port).
-- **(planned)** Plugins: `prisma` (decorates `app.prisma`), `auth` (cookie parsing, `request.user`), `rate-limit`, `helmet`/security headers, CORS (only if the client is served from a different origin).
-- **(planned)** Request/response validation with JSON Schema (Fastify native), with types shared from `packages/shared`.
-- Configuration comes from environment variables (`apps/server/.env`, see `.env.example`). The skeleton needs no database to start.
+- `buildApp({ config, db })` constructs the Fastify instance. `index.ts` only loads config, creates the Prisma client and calls `listen()`. Tests call `buildApp()` with a test database and use `app.inject()` (no network port).
+- **Plugins and hooks**, in order:
+  - `@fastify/helmet`: security headers, CSP `default-src 'none'; frame-ancestors 'none'`.
+  - `@fastify/cors`: only `CLIENT_ORIGIN`, with credentials.
+  - `@fastify/cookie`.
+  - `@fastify/rate-limit`: per route, not global.
+  - The origin check (CSRF).
+  - The session hook, which resolves `request.user` from the cookie on every request.
+- **Validation:** every route has a JSON Schema for its body, params and query. Unknown properties are rejected (`removeAdditional: false`), and the body limit is 64 KB.
+- **Errors:** every error response is `{ error: { code, message } }` (`ApiErrorBody` in shared). Unexpected errors are logged and return a generic 500.
+- **Code layout:** `src/auth/` (password, sessions, plugin), `src/services/` (progress, leaderboards), `src/routes/` (thin HTTP layer), `src/security.ts` (origin check), `src/db.ts` (Prisma client on `@prisma/adapter-pg`).
+- **All game rules come from `@space-mission/shared`**: validation, stars, score, unlocks, merge and the wallet rule. The server never re-implements them.
 
 ---
 
-## 5. Data model (planned)
+## 5. Data model
 
-Defined in [`apps/server/prisma/schema.prisma`](../apps/server/prisma/schema.prisma). No migrations have been run yet.
+Defined in [`apps/server/prisma/schema.prisma`](../apps/server/prisma/schema.prisma). The first migration is `prisma/migrations/*_init`.
 
-Content (levels, systems, upgrades) is **not** stored in the database for now. Tables reference content by **string ids** from the shared catalogue (e.g. `"sol-earth"`). This lets content change without migrations. If content moves to the database later, these columns become foreign keys.
+Content (levels, systems, upgrades) is **not** stored in the database. Tables reference it by **string ids** from the shared catalogue (e.g. `"sol-earth"`). **Unlocks, total stars and the wallet balance are never stored:** they are derived on each request.
 
-| Table                 | Purpose                                                                | Key columns                                                                                                                              |
-| --------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `users`               | Accounts                                                               | `id` (uuid), `email` (unique), `display_name` (unique, public), `password_hash` (Argon2id)                                               |
-| `sessions`            | Server-side sessions behind the auth cookie (allows logout/revocation) | `user_id`, `token_hash` (unique, SHA-256 of opaque token), `expires_at`, `revoked_at`                                                    |
-| `level_progress`      | Best results per user per level                                        | unique (`user_id`, `level_id`); `stars` (0–3), `best_time_ms`, `best_score`, `best_coins`, `attempts`, `completed_at`                    |
-| `wallets`             | Coin balance (1:1 with user)                                           | `user_id` (PK), `coins`                                                                                                                  |
-| `wallet_transactions` | Append-only ledger of coin changes (audit + anti-cheat)                | `user_id`, `amount` (±), `reason` (`LEVEL_REWARD`, `GUEST_MERGE`, `UPGRADE_PURCHASE`, `ADMIN_ADJUSTMENT`), `reference`                   |
-| `user_upgrades`       | Owned ship upgrades (post-MVP shop)                                    | unique (`user_id`, `upgrade_id`), `tier`                                                                                                 |
-| `leaderboard_entries` | Validated completed runs                                               | `user_id`, `level_id`, `time_ms`, `score`, `coins`, `stars`, `damage`; indexes on (`level_id`, `time_ms`) and (`level_id`, `score desc`) |
+| Table                 | Purpose                                                    | Key columns / indexes                                                                                                                                                                                                                                                                                  |
+| --------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `users`               | Accounts (no email)                                        | `id` uuid; `username` (display form, public); `username_key` (lower-case, **unique**: names are unique case-insensitively); `password_hash` (Argon2id)                                                                                                                                                 |
+| `sessions`            | Server-side sessions behind the cookie                     | `token_hash` (unique, SHA-256 of the cookie token), `user_id`, `expires_at` (sliding), `last_seen_at`, `revoked_at`, `user_agent`; indexes on `user_id`, `expires_at`                                                                                                                                  |
+| `level_progress`      | Each player's bests per level (one row per user and level) | PK (`user_id`, `level_id`); `best_stars`, `best_time_ms`, `best_coins`, `best_score`, `completions`, `best_time_at`, `best_score_at`, `first_completed_at`. Indexes (`level_id`, `best_time_ms`, `best_time_at`) and (`level_id`, `best_score` DESC, `best_score_at`) serve the per-level leaderboards |
+| `runs`                | Every accepted, server-validated run                       | `user_id`, `level_id`, `time_ms`, `coins_collected`, `coin_ids` (text[]), `stars`, `score`, `coins_banked` (all server-computed); indexes (`user_id`, `created_at`), (`level_id`, `time_ms`)                                                                                                           |
+| `wallet_transactions` | Append-only coin ledger                                    | `user_id`, `amount` (±), `reason` enum (`LEVEL_BEST`, `GUEST_MERGE`, `SHOP_PURCHASE`, `ADMIN_ADJUSTMENT`), `reference` (level id), `run_id`; index (`user_id`, `created_at`)                                                                                                                           |
+| `merged_guests`       | Guest saves already merged (idempotency)                   | `guest_id` (PK: a guest id merges once), `user_id`, `levels_count`, `coins_banked`, `merged_at`                                                                                                                                                                                                        |
+| `user_upgrades`       | Owned ship upgrades (post-MVP shop)                        | unique (`user_id`, `upgrade_id`), `tier`                                                                                                                                                                                                                                                               |
 
 Notes:
 
-- **Unlocked systems** are derived (sum of stars + completion), so there is no table for them.
-- **Global total-stars leaderboard** = `SUM(stars) GROUP BY user_id` over `level_progress` (cache/materialise later if needed).
-- Per-level leaderboards show each user's **best** entry (`DISTINCT ON (user_id)` or a window function). Storing every validated run keeps history for anti-cheat analysis.
-- The wallet balance should always equal the sum of its ledger entries. Balance changes happen in the same DB transaction as the ledger insert.
+- **Wallet balance = `SUM(amount)`** of the user's ledger rows (no separate balance table, so there's nothing to drift out of sync). The future shop will insert a negative `SHOP_PURCHASE` row inside the same per-user lock (see §9).
+- **Leaderboards read `level_progress`**, so each player appears once with their best. `runs` keeps the full history for analytics and later anti-cheat review.
+- Rejected runs are **not stored**. They are logged (`warn`, with user id, level and code).
 
 ---
 
-## 6. Authentication (planned)
+## 6. Authentication and sessions
 
-- **Password hashing:** Argon2id (`@node-rs/argon2` or `argon2`) with sensible memory/time cost. Passwords must be at least 8 characters; check against a common-password list.
-- **Sessions:** short-lived **access JWT** (~15 min) + long-lived opaque **refresh token** (~30 days), both in **httpOnly, Secure, SameSite=Lax** cookies. Only the refresh token's SHA-256 hash is stored in `sessions`; it is rotated on use. Logout revokes the session.
-- **CSRF:** SameSite=Lax cookies + JSON-only endpoints + an `Origin` header check on state-changing requests.
-- **Rate limiting** on auth endpoints (`@fastify/rate-limit`).
-- The JWT secret comes from `JWT_SECRET` (never committed).
-
----
-
-## 7. REST API (planned)
-
-All routes are under `/api`. JSON in and out. 🔒 = requires authentication.
-
-| Method | Path                                                        | Purpose                                                                                                     |
-| ------ | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| GET    | `/api/health`                                               | Liveness: `{ status, timestamp, uptimeSeconds }` **(implemented)**                                          |
-| POST   | `/api/auth/register`                                        | Create account `{ email, displayName, password, guestSave? }` → sets cookies; merges guest save if provided |
-| POST   | `/api/auth/login`                                           | `{ email, password, guestSave? }` → sets cookies; merges guest save if provided                             |
-| POST   | `/api/auth/logout` 🔒                                       | Revoke session, clear cookies                                                                               |
-| POST   | `/api/auth/refresh`                                         | Rotate refresh token, issue new access token                                                                |
-| GET    | `/api/me` 🔒                                                | Current user profile                                                                                        |
-| GET    | `/api/progress` 🔒                                          | Full cloud save: level progress, wallet, upgrades                                                           |
-| POST   | `/api/progress/merge` 🔒                                    | Merge a guest save into the account (idempotent)                                                            |
-| POST   | `/api/runs` 🔒                                              | Submit a completed run → validated → updates progress, wallet, leaderboard; returns new bests + rank        |
-| GET    | `/api/leaderboards/levels/:levelId?type=time\|score&limit=` | Per-level leaderboard                                                                                       |
-| GET    | `/api/leaderboards/global?limit=`                           | Global total-stars leaderboard                                                                              |
-| GET    | `/api/leaderboards/levels/:levelId/me` 🔒                   | Current user's rank on a level                                                                              |
-| GET    | `/api/catalogue`                                            | (optional) Content catalogue, if content moves server-side                                                  |
-| POST   | `/api/shop/purchase` 🔒                                     | (post-MVP) Buy an upgrade tier with coins                                                                   |
-
-Request/response types live in `packages/shared/src/api.ts`.
+- **Accounts:** username + password only (no email: less personal data to hold). Rules are in `packages/shared/src/accounts.ts` and shared with the sign-up form:
+  - usernames are 3–20 characters `[A-Za-z0-9_]`, unique case-insensitively (`username_key`);
+  - a small blocklist covers reserved names (admin, root, support, guest, …) and offensive fragments;
+  - passwords are 8–128 characters.
+- **Hashing:** Argon2id via `@node-rs/argon2` (prebuilt native module, no system install), 19 MiB memory, 2 iterations, 1 lane (the OWASP minimum).
+- **Login errors are generic** ("Incorrect username or password.") for both unknown users and wrong passwords. Unknown users are verified against a dummy hash, so both cases take the same time.
+- **Sessions:**
+  - Logging in creates a random 32-byte token (base64url). Only its SHA-256 is stored in `sessions`; the raw token lives only in the cookie.
+  - The cookie is `sm_session`: `httpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` in production (`NODE_ENV=production` or `COOKIE_SECURE=true`).
+  - **Sliding expiry:** a session lasts `SESSION_TTL_DAYS` (30) without use. Once less than half its lifetime remains, a request pushes `expires_at` to now + TTL and re-sends the cookie. Fresh sessions aren't rewritten on every request.
+  - Expired or revoked sessions resolve to "guest", and the dead cookie is cleared.
+  - **Logout revokes** the session server-side (`revoked_at`), so a copied cookie stops working. Deleting the user's session rows logs out every device.
+- **CSRF:** SameSite=Lax cookies plus an **Origin check**: every state-changing request (anything but GET/HEAD/OPTIONS) must carry an `Origin` (or, failing that, a `Referer`) that matches `CLIENT_ORIGIN`. Otherwise it gets 403 `BAD_ORIGIN`. JSON bodies only.
+- **CORS** allows only `CLIENT_ORIGIN`, with credentials. In development the client calls the API through the Vite proxy, so it's same-origin anyway.
+- **Rate limits** (`@fastify/rate-limit`, in-memory per process):
+  - login and register: `AUTH_RATE_LIMIT_MAX` (10) per minute per IP, each;
+  - run submissions: `RUN_RATE_LIMIT_MAX` (30) per minute **per user**;
+  - guest merges: 10 per minute per user.
+  - Going over returns 429 `RATE_LIMITED`. Behind a proxy, set `TRUST_PROXY=true`. With several server instances, a shared store (e.g. Redis) would be needed (Phase 7).
+- **Password reset is out of scope for the MVP** (there's no email to send to). See the ROADMAP.
 
 ---
 
-## 8. Guest → account merge flow (planned)
+## 7. REST API
+
+All routes are under `/api`, JSON in and out. 🔒 = needs a session (401 `UNAUTHENTICATED` otherwise). Types are in `packages/shared/src/api.ts`.
+
+| Method | Path                                                        | Purpose                                                                                                                                                                                       |
+| ------ | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/health`                                               | Liveness: `{ status, timestamp, uptimeSeconds }`                                                                                                                                              |
+| POST   | `/api/auth/register`                                        | `{ username, password }` → 201 `{ user }`, sets the session cookie. 400 `INVALID_USERNAME` / `INVALID_PASSWORD`, 409 `USERNAME_TAKEN`                                                         |
+| POST   | `/api/auth/login`                                           | `{ username, password }` (any casing) → `{ user }`, sets the cookie. 401 `INVALID_CREDENTIALS`                                                                                                |
+| POST   | `/api/auth/logout`                                          | Revokes the current session and clears the cookie → 204 (also fine without a session)                                                                                                         |
+| GET    | `/api/auth/me`                                              | `{ user: { username } \| null }`                                                                                                                                                              |
+| GET    | `/api/progress` 🔒                                          | `{ levels, totalStars, wallet, unlocks: { levels, systems } }`; unlocks are computed with the shared rules                                                                                    |
+| POST   | `/api/runs` 🔒                                              | `{ levelId, timeMs, collectedCoinIds }` → `{ result: { stars, score, coinsBanked, firstClear, newBest, unlockedLevelIds, unlockedSystemIds }, progress }`. 422 with a rejection code (see §9) |
+| POST   | `/api/progress/merge` 🔒                                    | `{ guestId, levels }` → `{ progress, merge: { alreadyMerged, levelsMerged, coinsBanked, rejected[] } }`. 409 `GUEST_ALREADY_MERGED` if another account merged that guest id                   |
+| GET    | `/api/leaderboards/levels/:levelId?type=time\|score&limit=` | Top entries `{ rank, username, value }[]` + `me: { rank, value } \| null`. `limit` is 1–50 (default 10); 404 for non-playable levels                                                          |
+| GET    | `/api/leaderboards/global?limit=`                           | Total stars, ties broken by the lower sum of best times; same shape                                                                                                                           |
+
+Leaderboards are public (guests get `me: null`). **Only usernames leave the server**: no ids, no timestamps.
+
+---
+
+## 8. Guest → account merge
 
 ```
-Guest plays ──► progress saved to localStorage (versioned GuestSave)
+Guest plays ──► progress in localStorage (save v2, with a random guestId)
                     │
-        user signs up or logs in
+     register or login succeeds (session cookie set)
                     │
-Client sends GuestSave with register/login (or POST /api/progress/merge right after)
+Client: POST /api/progress/merge { guestId, levels: { [levelId]: LevelRecord } }
                     │
-Server, in ONE transaction:
-  for each level in GuestSave:
-     validate entry against level rules (same checks as /api/runs, §9)
-     upsert level_progress keeping the BEST of each field:
-        stars = max, best_time_ms = min, best_score = max, best_coins = max
-  wallet: credit guest coins (capped at the sum of the level coin totals
-          the guest has plausibly earned); ledger reason = GUEST_MERGE
-  record merge id (hash of GuestSave) to make retries idempotent
+Server, in ONE transaction, holding a row lock on the user:
+  guestId already merged? ─ same account → no-op ("alreadyMerged": idempotent)
+                          └ other account → 409 GUEST_ALREADY_MERGED
+  for each guest record:  validateGuestRecord (shared)
+      level exists and is in the MVP; bestCoins ≤ level coins; bestTimeMs ≥ minPlausible;
+      claimed stars/score capped at what (bestCoins, bestTimeMs) could give. Unlock order is
+      NOT checked (guest unlocks used the same shared rules); impossible records are rejected
+  merge best-of per field (stars max, time min, coins max, score max; completions added)
+  bank max(0, guestBestCoins − accountBestCoins) per level → GUEST_MERGE ledger rows
+  insert merged_guests(guestId)
                     │
-Server returns merged cloud save ──► client replaces local state,
-                                     clears guest save (keeps a backup copy until confirmed)
+Client: archives the guest save (copied to space-mission:save:merged:<guestId>, kept as a
+        backup, never used again) and switches to ApiProgressRepository.
+Logout: back to guest mode with a FRESH local save (new guestId); the merged save is not reused.
 ```
 
-Rules:
-
-- **Best-of merge, never overwrite downwards.** A guest save can only improve an account.
-- Guest runs are **not** inserted into leaderboards (they were not validated as they happened); only their progress is kept. Leaderboards fill from future authenticated runs.
-- If the guest save fails validation for one level, that level is skipped; the rest still merge.
-- Logging into an account on a device with guest progress always offers the merge. If the user declines, the guest save stays local.
+- Idempotency comes from two sides. The `merged_guests` primary key makes a repeat a no-op, and even without it best-of merging plus improvement-only banking never double counts coins.
+- If the merge request fails because the server can't be reached, the guest save stays and the merge is retried on the next launch while signed in.
+- Merged records feed the leaderboards like runs do, since they passed the same time and coin checks. The `runs` table only holds individually submitted runs.
 
 ---
 
-## 9. Result validation (planned)
+## 9. Result validation
 
-The client is untrusted. Every `POST /api/runs` is checked against the level definition in `packages/shared`:
+The client is untrusted. Every `POST /api/runs` goes through these checks, in order. Rejections are HTTP 422 with a stable `code` (`ResultRejection` in shared) and are logged, not stored.
 
-| Check        | Rule                                                                                                           |
-| ------------ | -------------------------------------------------------------------------------------------------------------- |
-| Level exists | `levelId` is in the catalogue and is not a demo for leaderboard purposes                                       |
-| Unlocked     | The user had the level unlocked (derived from their progress)                                                  |
-| Coins        | `0 ≤ coins ≤ level.totalCoins`                                                                                 |
-| Time         | `timeMs ≥ level.minPlausibleTimeMs` (world length ÷ max ship speed, with a margin) and `≤` a sane maximum      |
-| Stars        | Recomputed **server-side** from coins/time/damage using the shared star rules. Client-sent stars are ignored.  |
-| Score        | Recomputed server-side with the shared score formula, or checked to be `≤` the level's max possible score      |
-| Damage       | `0 ≤ damage ≤ maxHealth` (combat levels)                                                                       |
-| Rate         | Per-user submission rate limit, and no more than one run per level per `minPlausibleTimeMs` of wall-clock time |
+| Check          | Rule                                                                                                                               | Code                   |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| Shape          | JSON Schema: `levelId` (slug), `timeMs` ≥ 0, `collectedCoinIds` (≤ 200 strings); unknown fields (e.g. client `stars`) are rejected | 400 `VALIDATION_ERROR` |
+| Level exists   | id is in the catalogue                                                                                                             | `UNKNOWN_LEVEL`        |
+| Level playable | in the MVP and has a level definition                                                                                              | `LEVEL_NOT_PLAYABLE`   |
+| Time           | finite, 0 ≤ timeMs ≤ 1 h                                                                                                           | `INVALID_TIME`         |
+| Plausible      | `timeMs ≥ level.minPlausibleTimeSeconds × 1000`                                                                                    | `TIME_TOO_FAST`        |
+| Coins          | no more ids than the level has coins                                                                                               | `TOO_MANY_COINS`       |
+| Coins          | every id exists in that level                                                                                                      | `INVALID_COIN_ID`      |
+| Coins          | no id repeated                                                                                                                     | `DUPLICATE_COIN_ID`    |
+| Unlocked       | `canPlay(progress, levelId)` on the player's stored progress                                                                       | `LEVEL_LOCKED`         |
+| Rate           | per-user limit                                                                                                                     | 429 `RATE_LIMITED`     |
 
-Hardening options for later:
+Then, inside one transaction holding a per-user row lock (`SELECT … FOR UPDATE` on `users`, so concurrent runs and merges can't race):
 
-- **Run tokens:** `POST /api/runs/start` returns a signed `runId` with a server timestamp. The finish submission must reference it, and the elapsed wall-clock time must be at least the claimed `timeMs`.
-- **Input replay:** record compact input logs and re-simulate the deterministic physics server-side for top-N leaderboard entries.
-- Flag statistically unlikely results for review instead of rejecting them outright.
+1. `applyRunResult` (shared) computes stars and score and merges the bests separately.
+2. The `level_progress` row is upserted.
+3. The run is inserted.
+4. If coins were banked, a `LEVEL_BEST` ledger row is inserted that references the run.
 
-The validation functions are pure and live in `packages/shared` (e.g. `validateRunResult(level, result)`), so they are unit-tested once and the client can pre-check results before sending them.
+The guest client runs the same `validateCompletedRun` before saving, so a guest can never store a result the server would refuse.
+
+Hardening options for later: signed run tokens with server timestamps (wall-clock ≥ claimed time), input replay of top entries on the deterministic physics, and flagging outliers for review.
+
+**Wallet rule:** coins are banked only when a level's best coin count improves, by `newBestCoins − previousBestCoins`. Replays can't farm, and the balance always equals the sum of best coin counts until the shop exists. Guests see the same number, computed locally as `walletFromProgress`.
+
+**Score rule:** `score = coins × 100 + round(max(0, par − time) × 50)` (par and time in seconds, computed in integer milliseconds). It is defined once as `calculateScore` in shared.
 
 ---
 
 ## 10. Environments and configuration
 
-| Variable            | Where       | Purpose                                                |
-| ------------------- | ----------- | ------------------------------------------------------ |
-| `HOST`, `PORT`      | server      | Listen address (default `127.0.0.1:3000`)              |
-| `DATABASE_URL`      | server      | PostgreSQL connection (Phase 3)                        |
-| `JWT_SECRET`        | server      | Access token signing (Phase 3)                         |
-| `VITE_API_BASE_URL` | client      | API base path (default `/api`; proxied by Vite in dev) |
-| `POSTGRES_*`        | root `.env` | docker-compose overrides                               |
+| Variable                                    | Where        | Purpose                                                                                                   |
+| ------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------- |
+| `HOST`, `PORT`                              | server       | Listen address (default `127.0.0.1:3000`)                                                                 |
+| `NODE_ENV`                                  | server       | `production` → Secure cookies, `DATABASE_URL` required                                                    |
+| `DATABASE_URL`                              | server       | PostgreSQL; `?schema=` selects the schema (default `public`)                                              |
+| `TEST_DATABASE_URL`                         | server tests | Optional database for API tests (defaults to `DATABASE_URL`); tests always use their own throwaway schema |
+| `CLIENT_ORIGIN`                             | server       | Allowed browser origin(s), comma-separated (CORS + CSRF check)                                            |
+| `SESSION_TTL_DAYS`                          | server       | Sliding session lifetime (30)                                                                             |
+| `COOKIE_SECURE`                             | server       | Force `Secure` cookies outside production                                                                 |
+| `TRUST_PROXY`                               | server       | Trust `X-Forwarded-*` (behind a reverse proxy)                                                            |
+| `AUTH_RATE_LIMIT_MAX`, `RUN_RATE_LIMIT_MAX` | server       | Per-minute limits (10 per IP per auth route, 30 runs per user)                                            |
+| `VITE_API_BASE_URL`                         | client       | API base path (default `/api`; proxied by Vite in dev)                                                    |
+| `POSTGRES_*`                                | root `.env`  | docker-compose overrides                                                                                  |
 
-`.env` files are gitignored; only `.env.example` templates are committed.
+`.env` files are gitignored; only `.env.example` templates are committed. There are no signing secrets: session tokens are random and stored hashed.
 
-**Local database:** `docker compose up -d` starts PostgreSQL 17 on host port **5433** (avoids clashing with a locally installed PostgreSQL on 5432).
+**Local database:** `npm run db:up` starts PostgreSQL 17 on host port **5433**. `npm run db:migrate -w @space-mission/server` applies migrations in development, and `db:deploy` (`prisma migrate deploy`) applies them on release.
 
-**Deployment (Phase 7, to be decided):** the client builds to static files (any static host/CDN, or served by Fastify via `@fastify/static` for a single origin). The server runs as a Node process/container with managed PostgreSQL. Run `prisma migrate deploy` on release.
+**Deployment (Phase 7, to be decided):** the client builds to static files (any static host or CDN, or served by Fastify for a single origin; either way, configure the SPA fallback and `CLIENT_ORIGIN`). The server runs as a Node process with managed PostgreSQL and `NODE_ENV=production`.
 
 ---
 
 ## 11. Testing strategy
 
-| Layer        | Tooling                 | Examples                                                              |
-| ------------ | ----------------------- | --------------------------------------------------------------------- |
-| Shared logic | Vitest                  | Catalogue integrity, star rules, score formula, validation            |
-| Server       | Vitest + `app.inject()` | Health; later auth, runs, merge, leaderboards against a test database |
-| Client logic | Vitest                  | Pure helpers, physics integration, progress store                     |
-| End-to-end   | (Phase 7) Playwright    | Guest plays a level → sign up → progress merged → leaderboard         |
+| Layer        | Tooling                                              | Examples                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shared logic | Vitest                                               | Catalogue, levels, star rules, score formula, run/guest validation, unlocks, merge, wallet, username rules                                                                                                                                                                                                                                                                                  |
+| Server API   | Vitest + `app.inject()` + real PostgreSQL            | Auth (register/login/logout/me, duplicates, bad names, wrong passwords, rate limits, session expiry and sliding, CSRF origin), run validation (every rejection code), server-computed stars, best merging, wallet (no double counting or farming, ledger = balance), merge (idempotency, re-validation, caps, other-account conflict), leaderboards (order, ties, limit, own rank, privacy) |
+| Client logic | Vitest (mocked `fetch`)                              | Flight physics, save format (migrations, corruption), local and API repositories, the pending run queue, the API client                                                                                                                                                                                                                                                                     |
+| End-to-end   | `scripts/smoke.mjs` (playwright-core + local Chrome) | Guest plays Mercury → creates an account (progress merges) → plays Venus → leaderboard → log out (fresh guest) → log in (progress back) → dev tools                                                                                                                                                                                                                                         |
+
+**API test database:** `apps/server/test/globalSetup.ts` connects to PostgreSQL, creates a uniquely named schema (`test_<time>_<random>`), runs `prisma migrate deploy` into it, hands its URL to the tests, and **drops it afterwards**. The Prisma client sets both the adapter schema and the connection `search_path`, so raw leaderboard SQL also stays inside it. The dev data in `public` is never touched. Test files run one at a time and truncate the tables between tests. The tests need the database container (`npm run db:up`) and fail with a clear message if it isn't running.

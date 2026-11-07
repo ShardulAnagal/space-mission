@@ -118,3 +118,29 @@ export function StarTotal({ stars, label = 'stars' }: { stars: number; label?: s
     </span>
   );
 }
+
+/** "● 123 coins" wallet badge. */
+export function WalletBadge({ coins }: { coins: number }) {
+  return (
+    <span className="wallet-badge" data-testid="wallet" title="Coins banked (the shop opens later)">
+      <span className="wallet-icon" aria-hidden="true">
+        ●
+      </span>{' '}
+      {coins} <span className="star-total-label">coins</span>
+    </span>
+  );
+}
+
+/** Subtle indicator for signed-in runs that haven't reached the server yet. */
+export function SyncBadge({ pending, offline }: { pending: number; offline: boolean }) {
+  if (pending === 0 && !offline) return null;
+  return (
+    <span
+      className="sync-badge"
+      data-testid="sync-badge"
+      title="Results are saved on this device and will be sent when the server is reachable."
+    >
+      {pending > 0 ? `Not synced yet (${pending})` : 'Offline'}
+    </span>
+  );
+}

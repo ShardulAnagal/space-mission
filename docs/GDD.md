@@ -251,23 +251,33 @@ Every scored (non-demo) level awards **0–3 stars**. The best rating is kept.
 
 ### 5.7 Economy: coins
 
-- Coins collected in a level are added to a persistent **wallet**. To stop endless farming of one level, the reward rule (e.g. full coins on first clear, reduced on replays) is decided in Phase 2.
-- The wallet is the currency for the future **Hangar / Shop** (post-MVP): ship upgrades for **shield, fuel, thrust, weapons**, each with tiers.
-- The data model includes the wallet, a coin transaction ledger and owned upgrades from day one, so the shop can be added without a migration of existing data.
+- Coins go into a persistent **wallet**, but only when you **beat your previous best coin count on a level**, and only by the difference: `banked = newBestCoins − previousBestCoins`. Example: 5 coins on your first Earth run banks 5. A later run with 9 banks 4 more. Replaying with 9 or fewer banks nothing. Replaying easy levels can't farm coins, and the wallet always equals the sum of your best coin counts (until the shop lets you spend).
+- Guests see the same wallet, computed locally with the same rule. Merging a guest save banks only coins the account didn't already have.
+- On the server every change is a ledger row (`wallet_transactions`, reason `LEVEL_BEST`, `GUEST_MERGE`, later shop purchases), and the balance is the sum of the ledger.
+- The wallet is the currency for the future **Hangar / Shop** (post-MVP): ship upgrades for **shield, fuel, thrust, weapons**, each with tiers. The results screen shows "+N coins banked"; the title screen and galaxy map show the balance.
 
 ---
 
 ## 6. Online features (player-facing)
 
 - **Guest-first.** Play immediately; progress is saved in the browser (local storage).
-- **Optional account.** Sign up with email, display name and password. On sign-up or login, **guest progress is merged** into the account (best result per level wins; see ARCHITECTURE §6).
-- **Cloud save.** Per-level stars, best time, best score, coins, unlocked systems (derived), later upgrades.
-- **Leaderboards.**
-  - Per level: **fastest time** and **highest score**.
-  - Global: **total stars**.
-- **Fair play.** The server validates every submitted result (e.g. coins cannot exceed the level's total; time cannot be below a minimum plausible time). Invalid results are rejected and never reach leaderboards.
+- **Optional account.** Sign up with just a **username and password** (no email: we don't need it, and holding it is a privacy cost). Usernames are 3–20 letters, numbers or underscores, unique regardless of case, and reserved or offensive names are refused. On sign-up or login, **guest progress is merged** into the account: best result per field wins, and only results that pass the server's checks are kept (ARCHITECTURE §8). After logging out, the browser starts a fresh guest save.
+- **Cloud save.** Per-level best stars, best time, best coins and best score, plus the coin wallet. Unlocks are derived from these. Upgrades come later.
+- **Leaderboards** (only usernames are public):
+  - Per level: **fastest time** and **best score** (each player's best, top 10 plus your own rank).
+  - Global: **total stars**, ties broken by the lower sum of best times.
+  - Guests can view them and are invited to create an account to appear on them.
+- **Fair play.** The server validates every submitted run: the level is real and unlocked, the coin ids exist in that level and aren't repeated, and the time isn't below the level's minimum plausible time. It computes stars and score itself. Invalid results are rejected and never reach leaderboards.
+- **Offline.** If the server can't be reached while signed in, finished runs are kept on the device ("Not synced yet") and sent later.
+- **No password reset in the MVP** (there's no email to send a reset link to). See the ROADMAP.
 
----
+### 6.1 Score (leaderboards)
+
+```
+score = coins × 100 + round(max(0, par − time) × 50)      (par and time in seconds)
+```
+
+Every coin is worth 100 points, and every second under par adds 50 (no bonus at or over par). Example: all 13 Earth coins in 16.5 s against a 20 s par gives 1300 + 175 = 1475. Defined once as `calculateScore` in the shared package. Combat levels may add enemies and damage terms in Phase 5.
 
 ## 7. Controls and accessibility (targets)
 

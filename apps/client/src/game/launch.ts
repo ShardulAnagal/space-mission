@@ -5,6 +5,8 @@ export interface RunReport {
   levelId: string;
   completed: boolean;
   coinsCollected: number;
+  /** Ids of the collected coins (the server validates them). */
+  collectedCoinIds: string[];
   coinsTotal: number;
   /** Time from "GO" to the finish (or the crash), ms. */
   timeMs: number;

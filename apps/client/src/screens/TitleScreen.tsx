@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router';
 import { allPlayablePlanets, totalStars } from '@space-mission/shared';
 import { PhaserGame } from '../components/PhaserGame';
 import { ServerStatus } from '../components/ServerStatus';
-import { StarTotal } from '../components/ui';
+import { StarTotal, SyncBadge, WalletBadge } from '../components/ui';
 import type { GameOptions } from '../game/createGame';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { paths } from '../paths';
@@ -12,7 +12,7 @@ const PREVIEW: GameOptions = { mode: 'preview' };
 
 export function TitleScreen() {
   const navigate = useNavigate();
-  const { snapshot } = useProgress();
+  const { snapshot, account, logout } = useProgress();
   const completed = Object.keys(snapshot.progress.levels).length;
   const levelCount = allPlayablePlanets().length;
   const stars = totalStars(snapshot.progress);
@@ -61,6 +61,7 @@ export function TitleScreen() {
           {completed > 0 ? (
             <>
               <StarTotal stars={stars} />
+              <WalletBadge coins={snapshot.wallet} />
               <span>
                 {completed} / {levelCount} levels completed
               </span>
@@ -68,13 +69,53 @@ export function TitleScreen() {
           ) : (
             <span>{levelCount} levels across 5 star systems</span>
           )}
+          <SyncBadge pending={snapshot.pendingRuns} offline={snapshot.offline} />
+        </div>
+
+        <div className="account-bar" data-testid="account-bar">
+          {account ? (
+            <>
+              <span>
+                Signed in as <strong data-testid="account-name">{account.username}</strong>
+              </span>
+              <button
+                type="button"
+                className="button button--ghost"
+                data-testid="logout"
+                onClick={() => void logout()}
+              >
+                Log out
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="button button--ghost"
+                data-testid="login-link"
+                onClick={() => void navigate(paths.login)}
+              >
+                Log in
+              </button>
+              <button
+                type="button"
+                className="button button--ghost"
+                data-testid="register-link"
+                onClick={() => void navigate(paths.register)}
+              >
+                Create account
+              </button>
+            </>
+          )}
         </div>
         <div className="title-footer">
           <ServerStatus />
           <span className="guest-note">
-            {snapshot.persistent
-              ? 'Guest mode · progress is saved in this browser'
-              : 'Guest mode · this browser is blocking storage, so progress lasts until you close the tab'}
+            {account
+              ? 'Progress is saved to your account'
+              : snapshot.persistent
+                ? 'Guest mode · progress is saved in this browser'
+                : 'Guest mode · this browser is blocking storage, so progress lasts until you close the tab'}
           </span>
         </div>
       </div>

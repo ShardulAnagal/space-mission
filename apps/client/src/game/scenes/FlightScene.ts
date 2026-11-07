@@ -657,6 +657,7 @@ export class FlightScene extends Phaser.Scene {
       levelId: this.level.id,
       completed: this.run.status === 'complete',
       coinsCollected: this.coinTracker.collected,
+      collectedCoinIds: this.coinTracker.collectedIdList(),
       coinsTotal: this.coinTracker.total,
       timeMs: this.run.elapsedMs,
       gravityOverridden: this.run.gravityOverridden,
@@ -718,6 +719,7 @@ export class FlightScene extends Phaser.Scene {
       vx: this.velocity.x,
       vy: this.velocity.y,
       coins: this.coinTracker.collected,
+      elapsedMs: this.run.elapsedMs,
       cameraScrollX: this.cameras.main.scrollX,
     });
     const teleport = (x: number, y: number) => {
@@ -727,6 +729,7 @@ export class FlightScene extends Phaser.Scene {
     const layout = () => ({
       coins: this.level.coins.map(({ id, x, y }) => ({ id, x, y })),
       finish: { ...this.level.finish },
+      minPlausibleTimeSeconds: this.level.minPlausibleTimeSeconds,
     });
     const hook = { ready: true, snapshot, layout, teleport };
     window.__SPACE_MISSION_DEBUG__ = hook;
