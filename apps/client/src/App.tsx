@@ -1,20 +1,35 @@
+import { useState } from 'react';
 import { MILKY_WAY } from '@space-mission/shared';
 import { PhaserGame } from './components/PhaserGame';
+import { PlayScreen } from './components/PlayScreen';
 import { ServerStatus } from './components/ServerStatus';
 import { formatGravity, planetTags } from './lib/format';
 
-/** Placeholder title screen: proves React, Phaser, the shared catalogue and the API all work. */
+type Screen = 'title' | 'play';
+
 export function App() {
+  const [screen, setScreen] = useState<Screen>('title');
+  if (screen === 'play') return <PlayScreen onExit={() => setScreen('title')} />;
+  return <TitleScreen onPlay={() => setScreen('play')} />;
+}
+
+/** Placeholder title screen: the shared catalogue, a Phaser preview, and the flight prototype. */
+function TitleScreen({ onPlay }: { onPlay: () => void }) {
   return (
     <main className="app">
       <header className="title">
         <h1>Space Mission</h1>
-        <p className="subtitle">Phase 0 skeleton · no gameplay yet</p>
+        <p className="subtitle">Phase 1 · core flight prototype</p>
         <ServerStatus />
+        <div className="title-actions">
+          <button type="button" className="button" data-testid="play-test-level" onClick={onPlay}>
+            ▶ Play test level
+          </button>
+        </div>
       </header>
 
       <section className="game-frame" aria-label="Game preview">
-        <PhaserGame />
+        <PhaserGame mode="preview" />
       </section>
 
       <section aria-labelledby="catalogue-heading">

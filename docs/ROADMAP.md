@@ -55,14 +55,16 @@ Each phase ends with: typecheck, lint, tests green; docs updated; a local git co
 - [x] Server: Fastify `GET /api/health` + test; Prisma schema with planned tables (no migrations)
 - [x] ESLint, Prettier, Vitest, EditorConfig, `.nvmrc`, `.env.example`, docker-compose for PostgreSQL
 
-### Phase 1: Core flight prototype (placeholder shapes)
+### Phase 1: Core flight prototype (placeholder shapes) ✅
 
-- [ ] One hard-coded test level wider than the screen; camera follow with bounds
-- [ ] Delta-time thrust/gravity/drag flight model; gravity multiplier from the catalogue
-- [ ] Coins (collect + counter), asteroids (static + moving), collisions
-- [ ] Finish gate, simple timer, restart
-- [ ] Physics/collision logic in pure TS modules with unit tests
-- [ ] Tuning pass: Earth feels gentle, Jupiter heavy, Mars light
+- [x] Upgrade to Phaser 4
+- [x] Data-driven test level (4.5 screens wide) with smooth dead-zone camera follow clamped to bounds, 3-layer parallax starfield
+- [x] Frame-rate independent thrust/gravity/drag flight model; gravity multiplier from the catalogue; one tuning config
+- [x] Coins (15, pop effect + counter), asteroids (8: static, patrolling, spinning; fair circular hitboxes), crash with explosion and shake
+- [x] Finish gate, timer, results overlay, pause, restart
+- [x] Pure logic modules with unit tests (flight model, camera, patrol, coin tracker, level validation)
+- [x] Dev tools: planet gravity selector, debug overlay, live tuning panel, browser smoke test
+- [ ] Hands-on tuning pass by the designer (Earth gentle, Jupiter heavy, Mars light). Defaults are a first pass
 
 ### Phase 2: Game structure
 

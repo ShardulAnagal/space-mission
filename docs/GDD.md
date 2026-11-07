@@ -180,10 +180,11 @@ Thrust-based flight against planet gravity. All physics is **delta-time based** 
 | Fire (combat systems; e.g. J / Enter / mouse) | Shoot (tuned in Phase 5)                       |
 | Esc / P                                       | Pause                                          |
 
-- Vertical: `vy += (gravity × planetMultiplier − thrust × thrustInput) × dt`, with a terminal velocity clamp.
-- Horizontal: acceleration while held, drag (exponential decay) when released, max speed clamp.
-- Collisions with the ground or ceiling bounds are handled per level (bump with damage, or crash in later systems; tuned in Phase 1).
-- Starting values are placeholders; tuning happens in Phase 1 with the prototype.
+- Vertical: `dv/dt = gravity − thrust − verticalDamping × v`, where `gravity = baseGravity × planetMultiplier ^ gravityExponent`, clamped to a max rise and max fall speed. Light gravity therefore means slow, floaty falls (Mars); heavy gravity means fast falls and slow climbs (Jupiter).
+- Horizontal: constant acceleration while held (boosted when steering against the motion), exponential drag when released (stronger on the ground), max speed clamp.
+- The equations are solved exactly each frame, so the ship flies identically at any frame rate.
+- Phase 1: the ceiling and side walls block the ship; the ground can be landed on safely. Ground and ceiling damage or crashes may come in later systems.
+- All values live in `apps/client/src/game/tuning.ts` (first-pass defaults; to be tuned by playing).
 
 ### 5.3 Solar System loop (no combat)
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getPlanetById } from '@space-mission/shared';
 import { GAME_HEIGHT, GAME_WIDTH } from '../game/constants';
-import { formatGravity, planetTags } from './format';
+import { formatGravity, formatRunTime, planetTags } from './format';
 
 describe('client helpers', () => {
   it('formats gravity multipliers', () => {
@@ -17,5 +17,13 @@ describe('client helpers', () => {
 
   it('uses a 1600x900 logical resolution', () => {
     expect([GAME_WIDTH, GAME_HEIGHT]).toEqual([1600, 900]);
+  });
+
+  it('formats run times without rounding up early', () => {
+    expect(formatRunTime(0)).toBe('0:00.0');
+    expect(formatRunTime(9_999)).toBe('0:09.9');
+    expect(formatRunTime(72_345)).toBe('1:12.3');
+    expect(formatRunTime(72_345, 2)).toBe('1:12.34');
+    expect(formatRunTime(-5)).toBe('0:00.0');
   });
 });

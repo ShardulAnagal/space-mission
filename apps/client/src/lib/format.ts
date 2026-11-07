@@ -13,3 +13,13 @@ export function planetTags(planet: Planet): string[] {
   if (planet.inMvp) tags.push('MVP');
   return tags;
 }
+
+/** Formats a run time, e.g. 72_345 ms -> "1:12.3" (1 decimal) or "1:12.35" (2 decimals). */
+export function formatRunTime(ms: number, decimals: 1 | 2 = 1): string {
+  const safe = Math.max(0, ms);
+  const factor = decimals === 1 ? 10 : 100;
+  const totalUnits = Math.floor((safe / 1000) * factor);
+  const minutes = Math.floor(totalUnits / (60 * factor));
+  const seconds = (totalUnits - minutes * 60 * factor) / factor;
+  return `${minutes}:${seconds.toFixed(decimals).padStart(decimals + 3, '0')}`;
+}

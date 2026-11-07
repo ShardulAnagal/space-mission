@@ -2,7 +2,7 @@
 
 A full-stack 2D space game. Fly a spaceship across the Milky Way, one planet at a time, using each planet's real gravity. Earn 1–3 stars per level, unlock the next planet, and gather enough stars to jump to the next star system. Our Solar System teaches you to fly; real exoplanet systems beyond it bring combat.
 
-> **Status:** Phase 0: design docs + project skeleton. No gameplay yet.
+> **Status:** Phase 1: core flight prototype (one test level with placeholder shapes).
 
 ## Documentation
 
@@ -36,6 +36,19 @@ npm run dev
 - API: <http://localhost:3000/api/health> (also reachable through the Vite proxy at <http://localhost:5173/api/health>)
 
 The skeleton runs without a database.
+
+## Playing the flight prototype
+
+Click **▶ Play test level** on the title screen.
+
+| Key                  | Action                                   |
+| -------------------- | ---------------------------------------- |
+| ↑ / W / Space (hold) | Thrust upwards                           |
+| ← → / A D            | Steer (acceleration, drag, capped speed) |
+| P / Esc              | Pause / resume                           |
+| R                    | Restart                                  |
+
+Development builds also have: **1–8** to switch planet gravity (Mercury … Neptune), **\`** (backtick) for the debug overlay, and a **Tuning (dev)** panel (top right) for live tuning. All tuning values live in [`apps/client/src/game/tuning.ts`](apps/client/src/game/tuning.ts).
 
 ## Scripts (from the repo root)
 

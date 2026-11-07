@@ -44,9 +44,14 @@ packages/shared ── imported by both client and server:
 │   │   ├── vite.config.ts      dev server (port 5173), /api proxy → :3000, Vitest config
 │   │   └── src/
 │   │       ├── main.tsx        React entry
-│   │       ├── App.tsx         placeholder title screen (lists the catalogue)
-│   │       ├── components/     PhaserGame (mounts Phaser), ServerStatus (pings /api/health)
-│   │       ├── game/           Phaser code: createGame(), constants, scenes/
+│   │       ├── App.tsx         title screen ⇄ play screen
+│   │       ├── components/     PhaserGame, PlayScreen, ServerStatus, dev/TuningPanel (dev only)
+│   │       ├── game/
+│   │       │   ├── tuning.ts   every gameplay tuning value (+ live copy for the dev panel)
+│   │       │   ├── logic/      pure, unit-tested logic: flightModel, camera, patrol, coinTracker
+│   │       │   ├── levels/     prototype level format, TEST_LEVEL data, validateLevel
+│   │       │   ├── scenes/     FlightScene, HudScene, devHud (dev only), StarfieldScene (title)
+│   │       │   └── textures.ts placeholder textures generated from Graphics (no image files)
 │   │       └── lib/            small pure helpers (+ tests)
 │   └── server/                 Fastify API
 │       ├── prisma/schema.prisma
@@ -105,7 +110,17 @@ packages/shared ── imported by both client and server:
 - **(planned)** Communication goes through a small typed event bridge:
   - React → Phaser: `startLevel(levelId, settings)`, `pause()`, `resume()`.
   - Phaser → React: `levelCompleted(RunResult)`, `levelFailed`, `requestPause`.
-- **(planned)** Game logic that can be tested without Phaser (physics integration, star calculation, scoring) lives in plain TypeScript modules, or in `shared`, with unit tests. Phaser scenes stay thin.
+- Game logic that can be tested without Phaser lives in plain TypeScript modules (`game/logic/`) with unit tests; Phaser scenes stay thin. Star calculation and scoring will follow the same rule (in `shared`) in Phase 2.
+
+### Flight prototype (Phase 1)
+
+- **Scenes:** `FlightScene` (world, ship, coins, asteroids, gate, camera) and `HudScene` (coins, timer, planet label, overlays) run in parallel. The HUD is a separate scene so camera shake and scrolling never move it. They share a plain `RunState` object through the game registry: `FlightScene` writes it, `HudScene` polls it each frame. This avoids event-listener cleanup across restarts.
+- **Frame loop:** read input → `stepFlight()` (pure) solves the motion exactly over `dt` and returns the end velocity and the exact displacement → the ship's Arcade body is given `displacement / dt` as this frame's velocity → `FlightScene` steps Arcade itself (`customUpdate: true`, `fixedStep: false`) with the same `dt` → velocity components blocked by world bounds are zeroed → camera (`followCameraX`, pure, exponential smoothing with a dead zone and look-ahead) and visuals. As a result, velocity _and_ position are the same at any frame rate (covered by the unit tests: 60 vs 144 fps vs uneven frame times).
+- **Arcade Physics usage:** circular bodies, world bounds (the ground is the bottom bound), overlap checks for coins, asteroids and the finish zone, and debug drawing. World gravity is 0; gravity comes from the flight model, i.e. `baseGravity × planet.gravityMultiplier ^ gravityExponent`.
+- **Asteroids:** bodies with `moves = false`. Their position comes from the level data each frame (`patrolPosition()`, constant speed along waypoints, ping-pong or loop), so moving hazards are deterministic.
+- **Input:** held keys (thrust, steer) are polled each frame. One-shot keys (pause, restart, debug, planet select) use `keydown-*` events, deduplicated per `KeyboardEvent`, because Phaser re-dispatches a frame's whole key queue on every DOM key event.
+- **Frame-time cap:** `tuning.maxFrameDeltaSeconds` (1/30 s) prevents tunnelling after a hitch.
+- **Dev-only tools** (`import.meta.env.DEV`; not in production bundles): the planet gravity selector (keys 1–8 or click), the debug overlay (backtick: hitboxes, camera dead zone, FPS, velocity, tuning values), the live tuning panel (React, lazy-loaded), and `window.__SPACE_MISSION_DEBUG__` (snapshot and teleport, used by `scripts/smoke.mjs`).
 
 ### State and persistence (planned)
 

@@ -1,0 +1,96 @@
+import type Phaser from 'phaser';
+import { GAME_WIDTH } from '../constants';
+import { effectiveGravity } from '../logic/flightModel';
+import { SOLAR_PLANETS, planetLabel } from '../planets';
+import { REGISTRY_KEYS, type RunState } from '../runState';
+import { SCENES } from '../sceneKeys';
+import { DEFAULT_TUNING, tuning } from '../tuning';
+import type { FlightScene } from './FlightScene';
+
+const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+const MONO = 'ui-monospace, Menlo, Consolas, monospace';
+
+/**
+ * Development-only HUD additions: the planet gravity selector list and the debug stats panel.
+ * Loaded with a dynamic import from HudScene only when `import.meta.env.DEV` is true.
+ */
+export class DevHud {
+  private readonly planetList: Phaser.GameObjects.Text[] = [];
+  private readonly debugText: Phaser.GameObjects.Text;
+  private lastDebugUpdate = 0;
+  private shownDebug = '';
+
+  constructor(private readonly scene: Phaser.Scene) {
+    scene.add.text(32, 88, 'DEV · planet gravity (keys 1–8, or click)', {
+      fontFamily: FONT,
+      fontSize: '18px',
+      color: '#7d8bab',
+    });
+    SOLAR_PLANETS.forEach((planet, i) => {
+      const text = scene.add
+        .text(32, 116 + i * 26, `${i + 1}  ${planetLabel(planet)}`, {
+          fontFamily: MONO,
+          fontSize: '18px',
+          color: '#9fb8d9',
+        })
+        .setInteractive({ useHandCursor: true });
+      text.on('pointerdown', () => {
+        (scene.scene.get(SCENES.flight) as FlightScene).selectPlanet(planet.id);
+      });
+      this.planetList.push(text);
+    });
+    scene.add.text(32, 116 + SOLAR_PLANETS.length * 26 + 8, '`  toggle debug overlay', {
+      fontFamily: MONO,
+      fontSize: '18px',
+      color: '#7d8bab',
+    });
+
+    this.debugText = scene.add
+      .text(GAME_WIDTH - 32, 80, '', {
+        fontFamily: MONO,
+        fontSize: '17px',
+        color: '#c8f7d4',
+        backgroundColor: '#000000b3',
+        padding: { x: 12, y: 10 },
+        lineSpacing: 3,
+      })
+      .setOrigin(1, 0)
+      .setVisible(false)
+      .setDepth(5);
+  }
+
+  update(run: RunState, gravityMultiplier: number, time: number): void {
+    this.planetList.forEach((text, i) => {
+      text.setColor(SOLAR_PLANETS[i]?.id === run.planetId ? '#ffd23f' : '#9fb8d9');
+    });
+
+    const debugOn = Boolean(this.scene.registry.get(REGISTRY_KEYS.debug));
+    this.debugText.setVisible(debugOn);
+    // Throttled to 10 Hz: Text objects re-render their canvas on every change.
+    if (debugOn && time - this.lastDebugUpdate > 100) {
+      this.lastDebugUpdate = time;
+      const lines = this.debugLines(run, gravityMultiplier);
+      if (lines !== this.shownDebug) {
+        this.shownDebug = lines;
+        this.debugText.setText(lines);
+      }
+    }
+  }
+
+  private debugLines(run: RunState, gravityMultiplier: number): string {
+    const s = run.ship;
+    const keys = Object.keys(tuning) as (keyof typeof tuning)[];
+    const changed = (key: keyof typeof tuning) => (tuning[key] !== DEFAULT_TUNING[key] ? ' *' : '');
+    return [
+      `FPS        ${this.scene.game.loop.actualFps.toFixed(0)}`,
+      `status     ${run.status}`,
+      `pos        ${s.x.toFixed(0)}, ${s.y.toFixed(0)}`,
+      `velocity   ${s.vx.toFixed(0)}, ${s.vy.toFixed(0)} px/s`,
+      `on ground  ${s.onGround ? 'yes' : 'no'}   thrust ${s.thrusting ? 'on' : 'off'}`,
+      `gravity    ${effectiveGravity(tuning, gravityMultiplier).toFixed(0)} px/s²`,
+      `camera x   ${run.cameraScrollX.toFixed(0)}`,
+      '── tuning (* = changed) ──',
+      ...keys.map((key) => `${key.padEnd(30)} ${Number(tuning[key].toFixed(3))}${changed(key)}`),
+    ].join('\n');
+  }
+}
