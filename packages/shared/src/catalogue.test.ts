@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import {
+  getAllPlanets,
+  getMvpPlanets,
+  getStarSystems,
+  GALAXIES,
+  maxStarsFor,
+  MILKY_WAY,
+} from './index.js';
+
+describe('content catalogue', () => {
+  it('has the Milky Way as the only in-scope galaxy', () => {
+    expect(GALAXIES.filter((g) => g.inScope).map((g) => g.id)).toEqual(['milky-way']);
+  });
+
+  it('has 5 star systems in the right order', () => {
+    const systems = getStarSystems();
+    expect(systems.map((s) => s.name)).toEqual([
+      'Our Solar System',
+      'HR 8799',
+      '55 Cancri',
+      'TRAPPIST-1',
+      'Kepler-90',
+    ]);
+    expect(systems.map((s) => s.order)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('lists every planet in play order', () => {
+    const shortNames = Object.fromEntries(
+      getStarSystems().map((s) => [s.id, s.planets.map((p) => p.shortName)]),
+    );
+    expect(shortNames).toEqual({
+      sol: ['Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'],
+      hr8799: ['e', 'd', 'c', 'b'],
+      '55cnc': ['e', 'b', 'c', 'f', 'd'],
+      trappist1: ['b', 'c', 'd', 'e', 'f', 'g', 'h'],
+      kepler90: ['b', 'c', 'i', 'd', 'e', 'f', 'g', 'h'],
+    });
+  });
+
+  it('puts the Mercury and Venus demos before Earth', () => {
+    const sol = getStarSystems()[0]!;
+    const ids = sol.planets.map((p) => p.id);
+    expect(ids.slice(0, 3)).toEqual(['sol-mercury-demo', 'sol-venus-demo', 'sol-earth']);
+    expect(sol.planets.filter((p) => p.isDemo).map((p) => p.id)).toEqual([
+      'sol-mercury-demo',
+      'sol-venus-demo',
+    ]);
+  });
+
+  it('has exactly 12 MVP stages: 2 demos, 6 Solar System levels, first planet of each exo system', () => {
+    const mvp = getMvpPlanets();
+    expect(mvp).toHaveLength(12);
+    expect(mvp.filter((p) => p.isDemo)).toHaveLength(2);
+    for (const system of getStarSystems().slice(1)) {
+      expect(system.planets.filter((p) => p.inMvp).map((p) => p.order)).toEqual([1]);
+    }
+  });
+
+  it('uses unique ids and sequential order within each system', () => {
+    const ids = getAllPlanets().map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const system of MILKY_WAY.systems) {
+      expect(system.planets.map((p) => p.order)).toEqual(system.planets.map((_, i) => i + 1));
+      expect(system.planets.every((p) => p.systemId === system.id)).toBe(true);
+    }
+  });
+
+  it('uses real relative surface gravity in the Solar System', () => {
+    const gravity = Object.fromEntries(
+      getStarSystems()[0]!.planets.map((p) => [p.name, p.gravityMultiplier]),
+    );
+    expect(gravity).toEqual({
+      Mercury: 0.38,
+      Venus: 0.91,
+      Earth: 1.0,
+      Mars: 0.38,
+      Jupiter: 2.53,
+      Saturn: 1.07,
+      Uranus: 0.89,
+      Neptune: 1.14,
+    });
+  });
+
+  it('enables combat only outside the Solar System', () => {
+    const [sol, ...others] = getStarSystems();
+    expect(sol!.planets.some((p) => p.combatEnabled)).toBe(false);
+    expect(others.every((s) => s.combatEnabled && s.planets.every((p) => p.combatEnabled))).toBe(
+      true,
+    );
+  });
+
+  it('has star thresholds that increase and are reachable with MVP content alone', () => {
+    const systems = getStarSystems();
+    expect(systems[0]!.starsRequiredToUnlock).toBe(0);
+    for (let i = 1; i < systems.length; i++) {
+      const previousMvpPlanets = systems
+        .slice(0, i)
+        .flatMap((s) => s.planets.filter((p) => p.inMvp));
+      const threshold = systems[i]!.starsRequiredToUnlock;
+      expect(threshold).toBeGreaterThan(systems[i - 1]!.starsRequiredToUnlock);
+      expect(threshold).toBeLessThanOrEqual(maxStarsFor(previousMvpPlanets));
+    }
+  });
+});

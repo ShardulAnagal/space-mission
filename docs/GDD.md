@@ -1,0 +1,307 @@
+# Space Mission: Game Design Document
+
+> **Status:** Living document. Single source of truth for _what_ the game is.
+> Implementation details live in [ARCHITECTURE.md](ARCHITECTURE.md); scope and sequencing in [ROADMAP.md](ROADMAP.md).
+> Content data (systems, planets, gravity, MVP flags) is defined in code at
+> [`packages/shared/src/catalogue.ts`](../packages/shared/src/catalogue.ts). If this document and the catalogue disagree, fix one of them so they match.
+
+---
+
+## 1. Overview
+
+|                    |                                                                                          |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| **Working title**  | Space Mission (easy to rename; the name appears only in UI strings and package metadata) |
+| **Genre**          | 2D side-scrolling flight game with level-based progression, in the style of Angry Birds  |
+| **Platform**       | Web browser (desktop first; touch controls in Phase 6)                                   |
+| **Session length** | 1–3 minutes per level                                                                    |
+| **Audience**       | Casual players and space enthusiasts; easy to pick up, with stars to chase for mastery   |
+
+**Pitch:** Fly a small spaceship across our galaxy, one planet at a time. Every planet is a short level with its own real-world gravity and a signature hazard. Earn 1–3 stars per level, unlock the next planet, and gather enough stars to jump to the next star system. Our Solar System teaches you to fly; beyond it, real exoplanet systems bring combat, aliens and bosses.
+
+### Design pillars
+
+1. **Feel the planet.** Gravity, hazards and colour palette make each planet feel different. Jupiter is heavy, Mars is light.
+2. **Short, replayable levels.** Easy to finish, harder to master. Stars reward collecting everything quickly and cleanly.
+3. **Real astronomy, lightly worn.** Real systems and planets with a short fact card each. Facts season the game; they never slow it down.
+4. **Play instantly.** No sign-up wall. Guests play right away; accounts are optional extras (cloud save, leaderboards).
+
+---
+
+## 2. Content hierarchy
+
+```
+Universe
+└── Galaxy            (Milky Way: the only one in scope)
+    └── Star System   (5 in the Milky Way, played in order)
+        └── Planet    (each planet = exactly one level or demo stage)
+```
+
+- **Galaxy.** Only the **Milky Way** is in scope. **Andromeda** and other galaxies are listed for future expansion only (see §11).
+- **Star system.** An ordered group of planets with a shared colour palette, enemy roster and theme. You need a star threshold to enter.
+- **Planet / level.** One playable stage. Planets are played in order within a system (demos first, then outwards from the star).
+
+---
+
+## 3. The Milky Way: star systems and planets
+
+Star systems are played in this order. After our own system, each one has more planets than the last.
+
+| #   | System           | Planets            | Combat            | Theme                                                    |
+| --- | ---------------- | ------------------ | ----------------- | -------------------------------------------------------- |
+| 1   | Our Solar System | 2 demos + 6 levels | No                | Learn to fly: coins, asteroids, planet hazards           |
+| 2   | HR 8799          | 4                  | Yes (starts here) | Young system, four huge glowing giants, two debris belts |
+| 3   | 55 Cancri        | 5                  | Yes               | Binary star system, orange/pink lava                     |
+| 4   | TRAPPIST-1       | 7                  | Yes               | Dim red dwarf, Earth-sized worlds close together         |
+| 5   | Kepler-90        | 8                  | Yes               | Sun-like star, "mirror of our Solar System", final boss  |
+
+### 3.1 Our Solar System (no combat)
+
+Goal: collect coins, dodge asteroids and planet hazards, reach the finish gate.
+
+**Demo / tutorial stages** (before Level 1; no stars, do not count towards star totals):
+
+| Stage          | Teaches           | Gravity |
+| -------------- | ----------------- | ------- |
+| Mercury (demo) | Collecting coins  | 0.38    |
+| Venus (demo)   | Dodging asteroids | 0.91    |
+
+**Levels**, from Earth outwards:
+
+| Level | Planet  | Gravity (× Earth) | Signature hazard                        |
+| ----- | ------- | ----------------- | --------------------------------------- |
+| 1     | Earth   | 1.00              | None special. The gentle first level.   |
+| 2     | Mars    | 0.38              | Dust storms (reduced visibility)        |
+| 3     | Jupiter | 2.53              | Storm bands that push the ship sideways |
+| 4     | Saturn  | 1.07              | Ring debris fields                      |
+| 5     | Uranus  | 0.89              | Tilted / icy hazard lanes               |
+| 6     | Neptune | 1.14              | Strong winds                            |
+
+**Gravity rule:** each planet uses its real surface gravity relative to Earth as a multiplier. The physics layer may apply one global scale factor for playability, but **relative values must be kept** (Jupiter must feel heavy, Mars light). See §5.2.
+
+### 3.2 HR 8799 (4 levels, combat begins)
+
+Planets from the star outwards: **e, d, c, b**. A young system with four huge, glowing giant planets and two debris belts.
+
+- New mechanics: **shooting**, **destructible asteroids** (asteroid-shooting tutorial in level e), **ship health**.
+- Enemies: **alien scouts** (first appearance).
+- Boss: at the end of the system (planet b).
+
+### 3.3 55 Cancri (5 levels)
+
+Binary star system. Planets from the star outwards:
+
+| Planet | Name      | Notes                    |
+| ------ | --------- | ------------------------ |
+| e      | Janssen   | Lava world (first level) |
+| b      | Galileo   |                          |
+| c      | Brahe     |                          |
+| f      | Harriot   |                          |
+| d      | Lipperhey | System boss              |
+
+- Theme: orange/pink lava palette.
+- Enemies: **shooter aliens** (new) + scouts.
+- Hazards: **lava eruptions**.
+
+### 3.4 TRAPPIST-1 (7 levels)
+
+Planets **b, c, d, e, f, g, h**. A dim red dwarf with Earth-sized rocky worlds packed closely together.
+
+- Hazards: **star flares** (periodic screen-wide danger moments).
+- Enemies: **alien swarms** (new) + previous types.
+
+### 3.5 Kepler-90 (8 levels)
+
+Planets from the star outwards: **b, c, i, d, e, f, g, h**. A Sun-like star, a "mirror of our Solar System".
+
+- Enemies: **all types**, including **kamikaze** aliens.
+- **Final boss of the Milky Way** on planet h.
+
+### 3.6 Presentation per system
+
+- Each star system has a **distinct colour palette** (background, primary, secondary, accent). Palettes are placeholders in the catalogue until art direction in Phase 4.
+- Each planet has a **short real-astronomy fact card**, shown when the planet unlocks (and on the level intro). Fact text in the catalogue is a first draft and must be **fact-checked in Phase 4**.
+
+### 3.7 Exoplanet gravity
+
+Surface gravity is not well known for most exoplanets. Each planet's `gravitySource` in the catalogue records where its value comes from:
+
+- `measured`: real values (Solar System).
+- `estimated`: rounded from published mass/radius estimates (e.g. TRAPPIST-1 planets, 55 Cancri e).
+- `gameplay`: chosen for feel where no reliable surface value exists (e.g. gas giants).
+
+---
+
+## 4. Game flow
+
+```
+Title
+ ├─ Play as guest ─────────────┐
+ └─ Log in / Sign up ──────────┤
+                               ▼
+                         Galaxy map (star systems; locked ones show their star threshold)
+                               ▼
+                         System map (planets; locked/unlocked; stars earned)
+                               ▼
+                         Level intro + fact card
+                               ▼
+                         Countdown (3-2-1)
+                               ▼
+                         Play  ⇄  Pause (resume / restart / settings / quit to map)
+                               ▼
+                         Results (stars, coins, time, score, leaderboard rank)
+                               ├─ Next level
+                               ├─ Retry
+                               └─ Back to map
+```
+
+- **Settings** (audio volumes, mute, control remapping later, reduced motion) are reachable from the title screen and from pause.
+- **Pause** is available at any time during play (Esc / P, and an on-screen button).
+- The leaderboard rank on Results is shown only when signed in and online; guests see a prompt to create an account.
+
+---
+
+## 5. Core gameplay
+
+### 5.1 Level structure
+
+- **Side-scrolling.** The world is wider than the screen. The camera follows the ship horizontally (with a small look-ahead), bounded to the world.
+- Each level has a **start zone**, a series of coin/hazard sections, and a **finish gate** at the far end.
+- Fixed logical resolution of **1600 × 900**, scaled to fit the browser (letterboxed).
+
+### 5.2 Flight model
+
+Thrust-based flight against planet gravity. All physics is **delta-time based** (frame-rate independent).
+
+| Input                                         | Action                                         |
+| --------------------------------------------- | ---------------------------------------------- |
+| Up / W / Space                                | Thrust upwards (against gravity)               |
+| Left / A, Right / D                           | Horizontal movement with acceleration and drag |
+| Fire (combat systems; e.g. J / Enter / mouse) | Shoot (tuned in Phase 5)                       |
+| Esc / P                                       | Pause                                          |
+
+- Vertical: `vy += (gravity × planetMultiplier − thrust × thrustInput) × dt`, with a terminal velocity clamp.
+- Horizontal: acceleration while held, drag (exponential decay) when released, max speed clamp.
+- Collisions with the ground or ceiling bounds are handled per level (bump with damage, or crash in later systems; tuned in Phase 1).
+- Starting values are placeholders; tuning happens in Phase 1 with the prototype.
+
+### 5.3 Solar System loop (no combat)
+
+Collect coins → avoid asteroids and the planet's signature hazard → reach the finish gate. Hitting an asteroid costs time or a life (tuned in Phase 1; Solar System levels should be forgiving).
+
+### 5.4 Combat loop (other systems)
+
+Everything above, plus:
+
+- **Shooting** with a cooldown.
+- **Destructible asteroids** (some drop coins).
+- **Ship health and shields.** Damage taken affects the 3-star rating.
+- **Power-ups:** e.g. shield recharge, rapid fire, magnet (pulls in coins), short invulnerability.
+- **Enemy types:**
+
+| Enemy    | Introduced                | Behaviour                                                          |
+| -------- | ------------------------- | ------------------------------------------------------------------ |
+| Scout    | HR 8799                   | Simple patrol/sine-wave paths; light damage                        |
+| Shooter  | 55 Cancri                 | Keeps distance and fires aimed shots                               |
+| Swarm    | TRAPPIST-1                | Groups of weak units with flocking motion                          |
+| Kamikaze | Kepler-90                 | Locks on and dives at the ship                                     |
+| Boss     | End of each combat system | Multi-phase pattern fight; Kepler-90 h is the Milky Way final boss |
+
+### 5.5 Stars and scoring
+
+Every scored (non-demo) level awards **0–3 stars**. The best rating is kept.
+
+| Stars | Rule (initial; to be tuned)                                                                                              |
+| ----- | ------------------------------------------------------------------------------------------------------------------------ |
+| ★     | Complete the level (reach the finish gate)                                                                               |
+| ★★    | Complete and collect **most** coins (initially ≥ 70%)                                                                    |
+| ★★★   | Collect **all** coins **under the par time**; in combat systems also take **low damage** (initially ≤ 25% of max health) |
+
+- Each level defines its `totalCoins`, `parTimeMs` and `minPlausibleTimeMs` in the level data (Phase 2), so the client and server can use the same rules.
+- **Score** (for leaderboards) combines coins, time bonus, enemies destroyed and damage avoided. The exact formula is defined in the shared package in Phase 2 so the client and server compute it the same way.
+- Demos award **no stars** but must be completed once to unlock Earth (they can be skipped after first completion).
+
+### 5.6 Progression and unlocking
+
+- Completing a level unlocks the **next level** in the same system.
+- Entering a **new star system** requires both:
+  1. completing the last _available_ level of the previous system, and
+  2. a **total star threshold** across all previous systems.
+- Initial thresholds (placeholders, chosen to be reachable with MVP content only; a unit test enforces this):
+
+| System           | Stars required      |
+| ---------------- | ------------------- |
+| Our Solar System | 0                   |
+| HR 8799          | 10 (of 18 possible) |
+| 55 Cancri        | 13 (of 21)          |
+| TRAPPIST-1       | 16 (of 24)          |
+| Kepler-90        | 19 (of 27)          |
+
+- Unlock state is **derived** from progress and the catalogue (never stored separately), so changing thresholds never corrupts saves.
+
+### 5.7 Economy: coins
+
+- Coins collected in a level are added to a persistent **wallet**. To stop endless farming of one level, the reward rule (e.g. full coins on first clear, reduced on replays) is decided in Phase 2.
+- The wallet is the currency for the future **Hangar / Shop** (post-MVP): ship upgrades for **shield, fuel, thrust, weapons**, each with tiers.
+- The data model includes the wallet, a coin transaction ledger and owned upgrades from day one, so the shop can be added without a migration of existing data.
+
+---
+
+## 6. Online features (player-facing)
+
+- **Guest-first.** Play immediately; progress is saved in the browser (local storage).
+- **Optional account.** Sign up with email, display name and password. On sign-up or login, **guest progress is merged** into the account (best result per level wins; see ARCHITECTURE §6).
+- **Cloud save.** Per-level stars, best time, best score, coins, unlocked systems (derived), later upgrades.
+- **Leaderboards.**
+  - Per level: **fastest time** and **highest score**.
+  - Global: **total stars**.
+- **Fair play.** The server validates every submitted result (e.g. coins cannot exceed the level's total; time cannot be below a minimum plausible time). Invalid results are rejected and never reach leaderboards.
+
+---
+
+## 7. Controls and accessibility (targets)
+
+- Keyboard first; gamepad optional (post-MVP); **touch controls** in Phase 6 (on-screen thrust and left/right zones).
+- Remappable keys (Phase 6).
+- Reduced-motion option (disables screen shake and heavy particles).
+- Colour-blind-safe hazard and enemy markers (shape + colour, never colour alone).
+- Readable UI at 1600 × 900 scaled down to small laptop screens.
+
+---
+
+## 8. Art and audio direction
+
+- **Phase 0–3:** no art or audio at all. Placeholder shapes only.
+- **Phase 4+:** original, CC0 / free-licensed or public-domain assets only (e.g. public-domain NASA imagery). **No copyrighted assets.** Every third-party asset is recorded with its source and licence in a credits file.
+- Visual style: clean 2D vector shapes, strong per-system palettes, parallax starfields, glowing coins.
+- Audio: light synth/ambient music per system; crisp feedback sounds for coins, thrust, hits and stars.
+
+---
+
+## 9. MVP content summary
+
+12 stages in total (see [ROADMAP.md](ROADMAP.md)):
+
+- Mercury and Venus demos + the 6 Solar System levels (8 stages).
+- The first planet of each exoplanet system: **HR 8799 e**, **55 Cancri e (Janssen)**, **TRAPPIST-1 b**, **Kepler-90 b** (4 stages). This makes the whole galaxy map work end to end, including basic combat.
+
+---
+
+## 10. Open questions (to resolve during development)
+
+- Exact star rules (coin %, par time, damage threshold) per level type.
+- Asteroid collision penalty in the Solar System (time penalty vs. lives).
+- Coin reward on replays (anti-farming rule).
+- Whether demos are replayable from the system map after completion.
+- Boss design for each system.
+- Score formula weighting.
+
+---
+
+## 11. Future expansion (post-MVP)
+
+- Remaining exoplanet levels (HR 8799 d/c/b, 55 Cancri b/c/f/d, TRAPPIST-1 c–h, Kepler-90 c–h).
+- **Hangar / Shop** with ship upgrades.
+- **Bonus Pluto level** (dwarf planet, unlocked by 3-starring the Solar System).
+- **Andromeda** and other galaxies.
+- Daily challenges, ghost replays of the best run, achievements.

@@ -1,0 +1,142 @@
+:root {
+  color-scheme: dark;
+  --bg: #05060f;
+  --panel: #0e1124;
+  --text: #e8ecf8;
+  --muted: #9fb8d9;
+  --accent: #ffd23f;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--text);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+}
+
+.app {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+}
+
+.title h1 {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  letter-spacing: 0.04em;
+}
+
+.subtitle {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.server-status {
+  display: inline-block;
+  margin: 12px 0 0;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  background: var(--panel);
+}
+
+.server-status--ok {
+  color: #7dffa8;
+}
+
+.server-status--offline {
+  color: #ff9b7d;
+}
+
+.game-frame {
+  margin: 24px 0;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  background: #000;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.phaser-container {
+  width: 100%;
+  height: 100%;
+}
+
+.systems {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+
+.system {
+  background: var(--panel);
+  border-left: 4px solid;
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+
+.system h3 {
+  margin: 0;
+}
+
+.system-order {
+  color: var(--muted);
+}
+
+.system-description,
+.system-meta {
+  margin: 4px 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.planets {
+  padding-left: 20px;
+  margin: 8px 0 0;
+}
+
+.planet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+  padding: 2px 0;
+}
+
+.planet-gravity {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag {
+  font-size: 0.7rem;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #222849;
+}
+
+.tag--mvp {
+  color: var(--accent);
+}
+
+.tag--combat {
+  color: #ff7d9b;
+}
+
+.tag--demo {
+  color: #7dd8ff;
+}

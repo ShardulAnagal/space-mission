@@ -1,0 +1,120 @@
+# Space Mission: Roadmap
+
+> **Status:** Living document. Update the checkboxes as work lands.
+> What the game is: [GDD.md](GDD.md). How it's built: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+---
+
+## MVP scope
+
+### In the MVP
+
+**Content: 12 stages** (flagged `inMvp: true` in [`catalogue.ts`](../packages/shared/src/catalogue.ts)):
+
+| System           | MVP stages                                                                                                  |
+| ---------------- | ----------------------------------------------------------------------------------------------------------- |
+| Our Solar System | Mercury demo, Venus demo, Earth, Mars, Jupiter, Saturn, Uranus, Neptune (all built, with signature hazards) |
+| HR 8799          | HR 8799 e (asteroid shooting tutorial, alien scouts)                                                        |
+| 55 Cancri        | 55 Cancri e (Janssen) (lava eruptions, shooter aliens)                                                      |
+| TRAPPIST-1       | TRAPPIST-1 b (star flares, swarms)                                                                          |
+| Kepler-90        | Kepler-90 b (mixed enemies incl. kamikaze)                                                                  |
+
+That way the **whole galaxy map works end to end**: every system can be unlocked and entered, and **basic combat** is playable.
+
+**Features:**
+
+- Thrust-based flight, side-scrolling camera, coins, asteroids, hazards, finish gate.
+- Basic combat: shooting, destructible asteroids, health/shields, scouts/shooters/swarms/kamikaze (simplified), 1–2 power-ups.
+- 1–3 star rating, level/system unlocking, results screen.
+- Galaxy map, system map, level intro + fact card, countdown, pause, settings.
+- **Guest play** with local save.
+- **Accounts** (secure hashing, httpOnly cookie sessions), **cloud save**, **guest → account merge**.
+- **Leaderboards:** per level (time, score) and global (total stars).
+- **Server-side result validation.**
+
+### Not in the MVP (post-MVP)
+
+- Remaining exoplanet levels (HR 8799 d/c/b, 55 Cancri b/c/f/d, TRAPPIST-1 c–h, Kepler-90 c–h), including the system **bosses** and the Milky Way final boss.
+- **Hangar / Shop** and ship upgrades (the data model is ready for them).
+- Bonus **Pluto** level.
+- **Andromeda** and other galaxies.
+- Gamepad support, achievements, daily challenges, ghost replays.
+
+---
+
+## Phases
+
+Each phase ends with: typecheck, lint, tests green; docs updated; a local git commit.
+
+### Phase 0: Design docs + skeleton ✅ (this phase)
+
+- [x] GDD, ARCHITECTURE, ROADMAP
+- [x] npm workspaces monorepo: `apps/client`, `apps/server`, `packages/shared`
+- [x] Shared content types + full Milky Way catalogue with MVP flags + tests
+- [x] Client: React placeholder title screen listing the catalogue; Phaser placeholder scene (1600×900, FIT + autoCenter)
+- [x] Server: Fastify `GET /api/health` + test; Prisma schema with planned tables (no migrations)
+- [x] ESLint, Prettier, Vitest, EditorConfig, `.nvmrc`, `.env.example`, docker-compose for PostgreSQL
+
+### Phase 1: Core flight prototype (placeholder shapes)
+
+- [ ] One hard-coded test level wider than the screen; camera follow with bounds
+- [ ] Delta-time thrust/gravity/drag flight model; gravity multiplier from the catalogue
+- [ ] Coins (collect + counter), asteroids (static + moving), collisions
+- [ ] Finish gate, simple timer, restart
+- [ ] Physics/collision logic in pure TS modules with unit tests
+- [ ] Tuning pass: Earth feels gentle, Jupiter heavy, Mars light
+
+### Phase 2: Game structure
+
+- [ ] Level data format in `shared` (world size, coins, asteroids, hazards, `totalCoins`, `parTimeMs`, `minPlausibleTimeMs`)
+- [ ] Level loader (data → Phaser scene)
+- [ ] Shared star rules + score formula (+ tests)
+- [ ] Unlock logic (levels + system star thresholds) in `shared` (+ tests)
+- [ ] Galaxy map + system map (React), level intro + fact card, countdown, pause, results
+- [ ] React ↔ Phaser event bridge
+- [ ] Local guest save (versioned localStorage `ProgressStore`)
+
+### Phase 3: Backend
+
+- [ ] PostgreSQL running locally (Docker); first Prisma migration
+- [ ] Auth: register/login/logout/refresh, Argon2id, httpOnly cookies, rate limiting
+- [ ] Cloud save (`GET /api/progress`), run submission (`POST /api/runs`)
+- [ ] Guest → account merge (idempotent, best-of)
+- [ ] Result validation using shared rules
+- [ ] Leaderboards: per level (time/score), global (stars)
+- [ ] API tests against a test database; client wired to the API
+
+### Phase 4: Solar System content
+
+- [ ] Mercury + Venus demo stages (tutorial prompts)
+- [ ] Earth, Mars, Jupiter, Saturn, Uranus, Neptune levels with signature hazards
+- [ ] Backgrounds/palettes; fact cards fact-checked
+- [ ] Audio (CC0/free or public-domain only; credits file with source + licence for every asset)
+
+### Phase 5: Combat + first exoplanet levels
+
+- [ ] Shooting, destructible asteroids, health/shields, damage in star rules
+- [ ] Enemy types: scout, shooter, swarm, kamikaze (MVP versions)
+- [ ] Power-ups
+- [ ] HR 8799 e, 55 Cancri e, TRAPPIST-1 b, Kepler-90 b
+- [ ] Per-system palettes and hazards (lava eruptions, star flares)
+
+### Phase 6: Polish
+
+- [ ] Particles, screen shake (respecting reduced motion), juice
+- [ ] Touch controls, key remapping
+- [ ] Settings (audio, controls, accessibility)
+- [ ] Performance pass (object pooling, texture atlases, bundle size)
+
+### Phase 7: Testing + release
+
+- [ ] End-to-end tests (Playwright)
+- [ ] Deployment (client static hosting, server + managed PostgreSQL)
+- [ ] README polish, screenshots, demo video
+
+### Phase 8: Post-MVP
+
+- [ ] Remaining exoplanet levels + bosses
+- [ ] Hangar / Shop and upgrades
+- [ ] Bonus Pluto level
+- [ ] More galaxies (Andromeda, ...)
