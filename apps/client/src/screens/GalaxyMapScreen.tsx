@@ -1,14 +1,8 @@
 import { useMemo, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router';
 import { getStarSystems, getSystemStatus, MILKY_WAY, totalStars } from '@space-mission/shared';
-import {
-  LockIcon,
-  PlanetOrb,
-  ScreenHeader,
-  StarTotal,
-  SyncBadge,
-  WalletBadge,
-} from '../components/ui';
+import { StarIcon } from '../components/PlanetIcon';
+import { LockIcon, ScreenHeader, StarTotal, SyncBadge, WalletBadge } from '../components/ui';
 import { seededRandom } from '../game/logic/random';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { formatDistance } from '../lib/format';
@@ -136,7 +130,7 @@ export function GalaxyMapScreen() {
                   autoFocus={system.id === current}
                   onClick={() => void navigate(paths.system(system.id))}
                 >
-                  <PlanetOrb palette={system.palette} size={i === 0 ? 76 : 64} dimmed={locked} />
+                  <StarIcon systemId={system.id} size={i === 0 ? 110 : 92} dimmed={locked} />
                   <span className="map-card">
                     <span className="map-card-title">
                       <span className="map-card-order">{system.order}</span> {system.name}

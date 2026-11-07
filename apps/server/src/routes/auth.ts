@@ -7,11 +7,12 @@ import {
   validateUsername,
   type AuthResponse,
   type CredentialsRequest,
+  type DeleteAccountRequest,
   type MeResponse,
 } from '@space-mission/shared';
 import type { AppDeps } from '../app.js';
 import { hashPassword, verifyAgainstDummy, verifyPassword } from '../auth/password.js';
-import { clearSessionCookie, setSessionCookie } from '../auth/plugin.js';
+import { clearSessionCookie, currentUser, requireUser, setSessionCookie } from '../auth/plugin.js';
 import { createSession, revokeSession } from '../auth/sessions.js';
 import { HttpError } from '../errors.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -105,6 +106,37 @@ export const authRoutes =
       clearSessionCookie(reply, config);
       return reply.status(204).send();
     });
+
+    // Deletes the account and everything that belongs to it (sessions, progress, runs, coin
+    // ledger, merged guest records: all cascade from users). Needs the current password.
+    app.delete<{ Body: DeleteAccountRequest }>(
+      '/account',
+      {
+        schema: {
+          body: {
+            type: 'object',
+            required: ['password'],
+            additionalProperties: false,
+            properties: {
+              password: { type: 'string', minLength: 1, maxLength: PASSWORD_RULES.maxLength },
+            },
+          },
+        },
+        preHandler: requireUser,
+        config: authLimit,
+      },
+      async (request, reply) => {
+        const sessionUser = currentUser(request);
+        const user = await db.user.findUnique({ where: { id: sessionUser.id } });
+        if (!user || !(await verifyPassword(user.passwordHash, request.body.password))) {
+          throw new HttpError(401, 'INVALID_CREDENTIALS', 'Incorrect password.');
+        }
+        await db.user.delete({ where: { id: user.id } });
+        request.log.info({ userId: user.id }, 'account deleted');
+        clearSessionCookie(reply, config);
+        return reply.status(204).send();
+      },
+    );
 
     app.get<{ Reply: MeResponse }>('/me', async (request) => ({
       user: request.user ? { username: request.user.username } : null,

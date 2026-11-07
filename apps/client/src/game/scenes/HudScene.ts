@@ -38,6 +38,9 @@ export class HudScene extends Phaser.Scene {
   private hintText!: Phaser.GameObjects.Text;
   private promptText!: Phaser.GameObjects.Text;
   private countdownText!: Phaser.GameObjects.Text;
+  private niceText!: Phaser.GameObjects.Text;
+  private messageText!: Phaser.GameObjects.Text;
+  private warningText!: Phaser.GameObjects.Text;
   private pauseOverlay!: Phaser.GameObjects.Container;
   private shownCountdown: number | null = null;
   /** Dev planet list + debug panel; loaded only in development builds. */
@@ -81,6 +84,26 @@ export class HudScene extends Phaser.Scene {
       })
       .setOrigin(0.5, 0)
       .setVisible(false);
+    this.niceText = this.add
+      .text(GAME_WIDTH / 2, 120, '✓ Nice!', textStyle(30, '#7dffa8'))
+      .setOrigin(0.5, 0)
+      .setVisible(false);
+    this.messageText = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 160, '', {
+        ...textStyle(40, '#7dffa8'),
+        backgroundColor: '#0e1124cc',
+        padding: { x: 22, y: 10 },
+      })
+      .setOrigin(0.5)
+      .setVisible(false);
+    this.warningText = this.add
+      .text(GAME_WIDTH - 32, 70, '', {
+        ...textStyle(24, '#ffcf7d'),
+        backgroundColor: '#3a2414cc',
+        padding: { x: 12, y: 6 },
+      })
+      .setOrigin(1, 0)
+      .setVisible(false);
     this.countdownText = this.add
       .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 40, '', {
         ...textStyle(180, '#ffffff'),
@@ -91,7 +114,9 @@ export class HudScene extends Phaser.Scene {
       .setVisible(false);
 
     this.createPauseOverlay();
-    if (import.meta.env.DEV) {
+    // `?clean` hides the dev HUD (for screenshots); production builds never include it.
+    const clean = new URLSearchParams(window.location.search).has('clean');
+    if (import.meta.env.DEV && !clean) {
       // Dynamic import behind a compile-time flag: production builds drop the dev HUD entirely.
       void import('./devHud').then(({ DevHud }) => {
         if (this.sys.isActive()) this.devHud = new DevHud(this);
@@ -114,7 +139,14 @@ export class HudScene extends Phaser.Scene {
     }
     this.hintText.setVisible(run.status === 'countdown' && !run.prompt);
 
-    const showPrompt = run.prompt !== null && run.status !== 'crashed' && run.status !== 'complete';
+    const live = run.status !== 'crashed' && run.status !== 'complete';
+    this.niceText.setVisible(live && run.elapsedMs < run.promptDoneUntilMs);
+    this.messageText.setVisible(live && run.message !== null);
+    if (run.message) this.setText(this.messageText, run.message);
+    this.warningText.setVisible(live && run.warning !== null);
+    if (run.warning) this.setText(this.warningText, `⚠ ${run.warning}`);
+    this.warningText.setAlpha(0.7 + 0.3 * Math.sin(time / 120));
+    const showPrompt = run.prompt !== null && live;
     this.promptText.setVisible(showPrompt);
     if (run.prompt) this.setText(this.promptText, run.prompt);
 

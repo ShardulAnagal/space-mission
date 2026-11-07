@@ -119,8 +119,8 @@ Planets from the star outwards: **b, c, i, d, e, f, g, h**. A Sun-like star, a "
 
 ### 3.6 Presentation per system
 
-- Each star system has a **distinct colour palette** (background, primary, secondary, accent). Palettes are placeholders in the catalogue until art direction in Phase 4.
-- Each planet has a **short real-astronomy fact card**, shown when the planet unlocks (and on the level intro). Fact text in the catalogue is a first draft and must be **fact-checked in Phase 4**.
+- Each star system has a **distinct colour palette** (background, primary, secondary, accent), and each Solar System planet its own colours and procedurally painted look (§8.1).
+- Each planet has a **short real-astronomy fact card** on the level intro. The 8 Solar System cards have 2–3 facts each, **checked against NASA sources** in Phase 4 (see [FACTS.md](FACTS.md), which also lists the corrections made). Exoplanet cards are checked when their levels get content in Phase 5.
 
 ### 3.7 Exoplanet gravity
 
@@ -190,7 +190,7 @@ Thrust-based flight against planet gravity. All physics is **delta-time based** 
 
 ### 5.3 Solar System loop (no combat)
 
-Collect coins → avoid asteroids and the planet's signature hazard → reach the finish gate. Hitting an asteroid ends the run (explosion, then the crash screen with an instant Retry). Retrying is fast, so levels stay short; the Solar System is forgiving through wide gaps and slow hazards rather than extra lives. Planet signature hazards (dust storms, storm bands, wind, …) are not built yet (Phase 4); for now each level's layout reflects its planet (see 9.1).
+Collect coins → avoid asteroids and the planet's signature hazard → reach the finish gate. Hitting an asteroid ends the run (explosion, then the crash screen with an instant Retry). Retrying is fast, so levels stay short; the Solar System is forgiving through wide gaps and slow hazards rather than extra lives. Each planet adds its signature hazard (§5.8, §9.1); the training levels respawn at checkpoints instead of ending the run (§5.9).
 
 ### 5.4 Combat loop (other systems)
 
@@ -256,6 +256,29 @@ Every scored (non-demo) level awards **0–3 stars**. The best rating is kept.
 - On the server every change is a ledger row (`wallet_transactions`, reason `LEVEL_BEST`, `GUEST_MERGE`, later shop purchases), and the balance is the sum of the ledger.
 - The wallet is the currency for the future **Hangar / Shop** (post-MVP): ship upgrades for **shield, fuel, thrust, weapons**, each with tiers. The results screen shows "+N coins banked"; the title screen and galaxy map show the balance.
 
+### 5.8 Planet hazards (Phase 4)
+
+Hazards are data in the level files (ARCHITECTURE "Level format"), so later levels can reuse them.
+
+- **Wind zones** push the ship with a set force inside a region (optionally only a horizontal band of the sky). Their strength can change smoothly over time ("gusts": a slow sine wave between a minimum and full strength; a negative minimum briefly reverses the wind).
+  - The push adds a separate **drift** to the ship's own motion: it settles at force ÷ 2 px/s, so a 600 px/s² wind drifts the ship at up to 300 px/s, which steering can always beat.
+  - Limits keep winds fair: sideways at most 900, vertical at most 350 px/s².
+- **Dust storms** reduce visibility (the dust closes in around the ship, which stays visible) and may push in gusts.
+- **Readability rules** (enforced by the level validator where possible):
+  - every zone starts at least 700 px into the level, so it scrolls into view before it acts;
+  - strength ramps up over 160 px at each edge;
+  - gusts change no faster than every 2 s;
+  - wind zones always show streaks moving with the wind (speed and opacity follow the gusts) and pulsing chevrons at the entry edge;
+  - dust storms show a visible wall of dust ahead;
+  - the HUD warns "Wind ahead →", "Gusty wind ahead" or "Dust storm ahead" up to 1,100 px before a zone.
+- **Obstacle kinds** (rock, ice, satellite, debris) are visual only: every obstacle has the same fair circular hitbox.
+
+### 5.9 Training levels (tutorial design)
+
+- **Prompts appear at the right moment, one at a time.** A prompt can wait for an action (thrust, steer, collect a coin). Until the player does it, later prompts don't appear, and a short "✓ Nice!" confirms each step. Prompts can also be tied to a stretch of the level ("Fly over this one").
+- **Impossible to fail badly:** in the training levels a crash never ends the run. After the explosion the ship respawns at the last checkpoint passed (beacons light up green, with a chime), blinking and safe for 1.5 s. Coins and the timer carry on.
+- Training levels award no stars; finishing Mercury unlocks Venus, and Venus unlocks Earth.
+
 ---
 
 ## 6. Online features (player-facing)
@@ -291,12 +314,24 @@ Every coin is worth 100 points, and every second under par adds 50 (no bonus at 
 
 ## 8. Art and audio direction
 
-- **Phase 0–3:** no art or audio at all. Placeholder shapes only.
-- **Phase 4+:** original, CC0 / free-licensed or public-domain assets only (e.g. public-domain NASA imagery). **No copyrighted assets.** Every third-party asset is recorded with its source and licence in a credits file.
-- Visual style: clean 2D vector shapes, strong per-system palettes, parallax starfields, glowing coins.
-- Audio: light synth/ambient music per system; crisp feedback sounds for coins, thrust, hits and stars.
+### 8.1 Art direction (Phase 4)
 
----
+- **One style everywhere: clean, stylised sci-fi with soft glow.** Smooth gradients lit from the upper left, rounded shapes, gentle procedural texture, and a soft coloured glow on anything important (ship cockpit, coins, warp gate, stars). No photographs and no pixel art: mixing styles is avoided on purpose.
+- **Everything is drawn in code** (procedural Canvas 2D painting; see ARCHITECTURE "Asset pipeline"). Art "created in code" is one of the three allowed sources, and it keeps the style consistent and the download tiny. No image files are shipped; [CREDITS.md](../CREDITS.md) lists every generator.
+- **Sprites:** the ship (with a 6-frame flickering thrust flame and a rear booster), a 12-frame spinning coin with a sparkle on pickup, five rock shapes, three ice fragments, a satellite and two kinds of debris (all rotating; hitboxes stay the fair circles from Phase 1), a glowing warp gate (pylons, an energy curtain and rising sparks) and checkpoint beacons.
+- **Planet backgrounds** have layers, back to front: deep starfield (3 parallax layers), the Sun (its size shows the distance, from huge at Mercury to a bright point at Neptune), moons where they belong (Earth's Moon, Phobos at Mars), the planet itself large in the background, haze, and a near layer (heat shimmer on Mercury, thick clouds on Venus, dust on Mars, ring particles at Saturn, ice crystals and a cold blue-green tint at Uranus).
+  - Most planets rise from the bottom of the screen, viewed at a tilt so their bands and continents show.
+  - Saturn and Uranus hang in the sky whole, so Saturn's rings dominate and Uranus's sideways rings show its tilt.
+  - Jupiter's Great Red Spot and Neptune's dark spot are visible.
+- **Maps** use the same painters: planet icons on the system map, with the Sun at the left as the centre of the system and faint orbit arcs behind the planets; each system's own star on the galaxy map (white for HR 8799, orange for 55 Cancri, red for TRAPPIST-1).
+- The 4 exoplanet levels keep their simple Phase 2 backgrounds (their own content arrives in Phase 5) but use the new ship, coin, rock and gate art.
+
+### 8.2 Audio (Phase 4)
+
+- **All music and sound effects are synthesised live** with the Web Audio API: no audio files.
+- **Music:** a calm menu track (A minor 9 → F maj 7 → C maj 7 → G 6, slow pads and soft plucks, 72 bpm) and a gameplay track (D minor → B♭ → F → C, eighth-note bass, arpeggio, light drums, 112 bpm). Each is an endless 4-bar loop scheduled bar by bar, so it never has a loop seam.
+- **Sound effects:** thrust (a looping engine rumble while thrust is held), coin pickup, crash, level complete, one rising bell per star on the results screen, button clicks, countdown beeps and the "GO" tone, the new-system unlock fanfare, a checkpoint chime and a tutorial "step done" chime.
+- **Behaviour:** separate music and sound volumes plus mute, saved on the device. Sound starts on the first click or key press (the browser autoplay rule). Only one track plays at a time: menus share the menu track without restarting it, and entering a level crossfades to the gameplay track. Music continues across React screens and Phaser levels. There is a quick mute button and the M key during play, and full controls in Settings.
 
 ## 9. MVP content summary
 
@@ -307,26 +342,26 @@ Every coin is worth 100 points, and every second under par adds 50 (no bonus at 
 
 ---
 
-### 9.1 MVP level layouts (Phase 2 placeholders)
+### 9.1 MVP level layouts
 
-All levels are one screen tall and 3,200–8,200 px wide. Difficulty rises through width, hazard count, gap size and patrol speed.
+All levels are one screen tall and 3,400–8,200 px wide. The Solar System levels (Phase 4) are each built around one signature mechanic, introduced gently and always visible before it acts (§5.8). Difficulty rises from Earth to Neptune.
 
-| Level              | Gravity | Idea                                                                                             |
-| ------------------ | ------- | ------------------------------------------------------------------------------------------------ |
-| Mercury (training) | 0.38 g  | No hazards; a coin arc with prompts: thrust, collect coins, finish gate                          |
-| Venus (training)   | 0.91 g  | Two big static rocks and two slow patrols, with prompts about dodging                            |
-| Earth              | 1.00 g  | Easy: rocks alternate high/low with wide gaps, two slow patrols                                  |
-| Mars               | 0.38 g  | Canyon of hanging and rising rocks; coins zig-zag high/low, so slow descents need planning       |
-| Jupiter            | 2.53 g  | Low route: hops over ground rocks, rock ceilings, slow patrols, one high reward coin             |
-| Saturn             | 1.07 g  | Ring debris: a flat belt splits upper/lower lanes, a tilted belt, two drifting patrols           |
-| Uranus             | 0.89 g  | Tilted lanes: diagonal patrols, a crossing X, a looping triangle                                 |
-| Neptune            | 1.14 g  | Hardest Solar level: tight gates, fast elevators, square loop, fast sweeper                      |
-| HR 8799 e          | 1.6 g   | Dense debris field, elevators, a narrowing three-gate corridor, triangle loop                    |
-| 55 Cancri e        | 2.2 g   | "Lava geysers": fast vertical patrols rising from the ground, a low lava-flow patrol             |
-| TRAPPIST-1 b       | 1.1 g   | "Star flares": fast sideways sweepers on fixed lanes with safe gaps, then fast vertical sweepers |
-| Kepler-90 b        | 1.3 g   | Everything mixed; longest and busiest                                                            |
+| Level              | Gravity | Mechanic and layout                                                                                                                                                                            |
+| ------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mercury (training) | 0.38 g  | Step-by-step tutorial under a huge Sun: thrust → steer → collect a coin → warp gate, each prompt waiting for the player                                                                        |
+| Venus (training)   | 0.91 g  | Dodging in three steps under thick yellow clouds: one static rock, then two slow movers, then a gap guarded by a moving rock to time. Checkpoints                                              |
+| Earth              | 1.00 g  | Low Earth orbit: satellites cruising along their orbits and tumbling space debris, wide gaps. Earth and the Moon behind                                                                        |
+| Mars               | 0.38 g  | **Dust storms:** two storms over a canyon of rocks. Visibility closes in and gusts push back (the second is thicker, gustier, and also pushes down). Phobos in the sky                         |
+| Jupiter            | 2.36 g  | **Storm gusts:** a gusty tailwind, a headwind, then a fierce jet stream only in the upper sky (stay low), plus the heaviest gravity. Great Red Spot behind                                     |
+| Saturn             | 0.92 g  | **Ring debris:** bands of icy fragments with clear lanes: a still band with a gap, two slowly drifting bands around a safe middle lane, a tilted band, two fast chunks. The rings fill the sky |
+| Uranus             | 0.89 g  | **Tilted world:** icy chunks moving on diagonal paths (a sweeper, a crossing X, a looping triangle, a crossing pair) in a cold blue-green haze                                                 |
+| Neptune            | 1.12 g  | **Supersonic winds:** a gusty tailwind through fast elevators, a headwind that briefly reverses around a square loop, a lifting crosswind through the final narrow gate. Hardest Solar level   |
+| HR 8799 e          | 1.6 g   | Dense debris field, elevators, a narrowing three-gate corridor, triangle loop                                                                                                                  |
+| 55 Cancri e        | 2.27 g  | "Lava geysers": fast vertical patrols rising from the ground, a low lava-flow patrol                                                                                                           |
+| TRAPPIST-1 b       | 1.1 g   | "Star flares": fast sideways sweepers on fixed lanes with safe gaps, then fast vertical sweepers                                                                                               |
+| Kepler-90 b        | 1.3 g   | Everything mixed; longest and busiest                                                                                                                                                          |
 
-Par times come from an asteroid-free route estimate (start → every coin → gate, using the real flight model) × 1.6, plus time per hazard. A test enforces par ≥ 1.25 × that estimate. They need a playtesting pass.
+Par times come from an asteroid-free route estimate (start → every coin → gate, using the real flight model): estimate × 1.6, + 0.8 s per moving obstacle, + 0.2 s per static one, + 1.5 s per hazard zone, + 2 s. A test enforces par ≥ 1.25 × the estimate. The minimum plausible time is 90% of the fastest physically possible run, **including the extra speed a tailwind can give**. They still need a playtesting pass.
 
 ## 10. Open questions (to resolve during development)
 

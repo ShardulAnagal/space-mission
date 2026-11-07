@@ -16,6 +16,8 @@ export interface ProgressContextValue {
   register: (username: string, password: string) => Promise<void>;
   /** Signs out and returns to guest mode with a fresh local save. */
   logout: () => Promise<void>;
+  /** Permanently deletes the signed-in account (needs the password), then acts like logout. */
+  deleteAccount: (password: string) => Promise<void>;
   /** Development only. */
   setUnlockAll: (value: boolean) => void;
   /** One-off messages (save recovered, guest progress merged, …). */

@@ -52,15 +52,18 @@ packages/shared ── imported by both client and server:
 │   │       ├── components/     PhaserGame, ServerStatus, ui (stars, orbs, header), dev/TuningPanel
 │   │       ├── progress/       ProgressRepository, LocalStorage- and ApiProgressRepository,
 │   │       │                   PendingRunQueue, saveFormat, ProgressProvider/useProgress, devSettings
-│   │       ├── hooks/          useHotkeys (Enter / Esc / R on menus)
+│   │       ├── hooks/          useHotkeys, useLeaderboard, useAudioSettings
+│   │       ├── art/            procedural painters (planets, stars, sprites), backdrops data, atlas
+│   │       ├── audio/          AudioManager (Web Audio), music patterns, settings
 │   │       ├── game/
 │   │       │   ├── createGame.ts  game factory (preview | flight + FlightLaunch), restartFlight
 │   │       │   ├── launch.ts   FlightLaunch / RunReport: the React ↔ Phaser contract
 │   │       │   ├── tuning.ts   every gameplay tuning value (+ live copy for the dev panel)
-│   │       │   ├── logic/      pure, unit-tested logic: flightModel, camera, coinTracker, routeEstimate
+│   │       │   ├── logic/      pure, unit-tested logic: flightModel, camera, coinTracker, routeEstimate,
+│   │       │   │               tutorial (prompt steps), checkpoints
 │   │       │   ├── levels/     TEST_LEVEL (dev only), level pacing test
-│   │       │   ├── scenes/     FlightScene, HudScene, devHud (dev only), StarfieldScene (title)
-│   │       │   └── textures.ts placeholder textures generated from Graphics (no image files)
+│   │       │   ├── scenes/     FlightScene, HudScene, backdrop, hazardLayer, devHud (dev only), StarfieldScene
+│   │       │   └── textures.ts builds the runtime sprite atlas + animations from src/art
 │   │       └── lib/            small pure helpers: format, mapLayout (+ tests)
 │   └── server/                 Fastify API
 │       ├── prisma/             schema.prisma + migrations/
@@ -82,7 +85,7 @@ packages/shared ── imported by both client and server:
 │           ├── types.ts        Galaxy, StarSystem, Planet, Palette, ...
 │           ├── catalogue.ts    the full Milky Way content
 │           ├── catalogueQueries.ts helpers (getMvpPlanets, getPlanetById, getPlanetPalette, ...)
-│           ├── levels/         LevelDefinition, validateLevel, patrolPosition, builders,
+│           ├── levels/         LevelDefinition, validateLevel, patrolPosition, hazards (wind/dust maths), builders,
 │           │   ├── registry.ts planet id → level
 │           │   └── data/       one file per MVP level
 │           ├── progression/    stars.ts (stars, score), progress.ts (bests, unlocks, wallet, merge),
@@ -158,6 +161,22 @@ Launch pushes `/play/:id` (so back returns to the intro). Next level and Back to
 
   Every registered level is validated in tests, and in development whenever it loads.
 
+- **Phase 4 additions** (all optional, all validated):
+  - `hazards[]`:
+    - `{ type: 'wind', id, fromX, toX, top?, bottom?, force: {x, y}, gust? }`
+    - `{ type: 'dust', id, fromX, toX, density, push?, gust? }`
+    - `gust = { periodSeconds, minFactor, phase? }` (strength = sine wave between `minFactor` and 1).
+  - `checkpoints[]`: `{ id, x, y }`, left to right, each clear of every obstacle's whole path by its radius + 150 px.
+  - `tutorialPrompts[].completeOn`: `'thrust' | 'steer' | 'coin'`.
+  - `asteroids[].kind`: `'rock' | 'ice' | 'satellite' | 'debris'` (visual only).
+  - Validation also checks:
+    - hazard zones start ≥ 700 px into the level, end before the gate, and stay within `HAZARD_LIMITS` (|wind x| ≤ 900, |wind y| ≤ 350 px/s²);
+    - gust periods are ≥ 2 s, dust density is ≤ 0.85, and wind bands lie inside the sky.
+- **Hazard maths** (`packages/shared/src/levels/hazards.ts`, pure, unit-tested; shared so a future server-side replay can use it):
+  - `windAt(hazards, x, y, t)` sums the zones, each ramped over 160 px at its edges and scaled by its gust;
+  - `dustDensityAt(hazards, x)` gives the dust strength at a position;
+  - `stepDrift(drift, push, k, dt)` gives the exact drift: `d(drift)/dt = push − k·drift` (k = `tuning.windDriftDamping` = 2/s; frame-rate independent like the flight model);
+  - `fastestPossibleSeconds(level)` gives the fastest possible run including tailwind drift, so `minPlausibleTimeSeconds` can't reject honest runs. The client test asserts `windDriftDamping ≥ HAZARD_LIMITS.referenceDriftDamping`.
 - `registry.ts` maps planet id → level. A test checks that every MVP planet has a level and every level belongs to an MVP planet. The client-only `TEST_LEVEL` uses the same format.
 - Colours: `getPlanetPalette(planet)` = the planet's own palette (Solar System planets) or its system's. `background` → camera background, `primary` → horizon glow and map orb, `secondary` → surface line (darkened for the ground).
 
@@ -171,6 +190,28 @@ Launch pushes `/play/:id` (so back returns to the intro). Next level and Back to
 - **Frame-time cap:** `tuning.maxFrameDeltaSeconds` (1/30 s) prevents tunnelling after a hitch.
 - **Countdown and timing (Phase 2):** each run starts in `countdown` (3-2-1, `tuning.countdownStepMs`), with no control and patrols frozen, so every attempt starts from the same layout. Then `playing` begins at "GO" (the timer starts here), and the run ends in `crashed` or `complete`.
 - **Dev-only tools** (`import.meta.env.DEV`; not in production bundles): the gravity override (keys 1–8 or click; 0 = the level's own; results then aren't saved), the debug overlay (backtick: hitboxes, camera dead zone, FPS, velocity, tuning values), the live tuning panel (React, lazy-loaded), the dev menu at `/dev` (unlock everything, reset, level jump), and `window.__SPACE_MISSION_DEBUG__` (snapshot, layout and teleport, used by `scripts/smoke.mjs`).
+
+### Asset pipeline (Phase 4)
+
+- **All art is generated in code** (allowed source (c) in the brief). The look is consistent and no image files are downloaded or shipped:
+  - `src/art/planets.ts` paints planets, moons and stars with Canvas 2D (seeded fBm noise, bands, storms, craters, rings, a lit limb, atmosphere glow). Its `viewTilt` option shows mid-latitudes on horizon views. The disc is cut out with an anti-aliased `destination-in` fill.
+  - `src/art/sprites.ts` paints the ship, flame frames, coin frames, rocks, ice, satellite, debris, gate pylon, beacon, streaks and fog.
+  - `src/art/backdrops.ts` describes each Solar System level's layers (data); `game/scenes/backdrop.ts` builds them (parallax factors, animated near layer).
+- **Texture atlas:** every small sprite (about 40 frames) is painted once into one 1024-px canvas by `art/atlas.ts` (shelf packing) and registered as a single Phaser texture with named frames (`game/textures.ts`), plus the `flame`, `booster` and `coin-spin` animations. Large backgrounds (planets, the Sun, sky gradients, dust walls) are separate canvas textures, painted at a fixed resolution (planet radius 400 px) and scaled. Textures are cached in the game's texture manager, so retries don't repaint.
+- The same painters draw the React map icons (`components/PlanetIcon.tsx`, cached as data URLs), so maps and levels match.
+- **Size:** 0 bytes of image or audio files. The art and audio code adds about 20 KB gzipped to the main bundle. Generating a level's textures takes well under the 2-second countdown.
+- **Credits:** [CREDITS.md](../CREDITS.md) lists every asset. `npm run check:credits` (in `npm run check`, also run by a client test) fails if a file under `apps/client/public/assets/` has no row in its "Asset files" table, or a row points at a missing file. To add a downloaded CC0 or NASA asset later: put the file in `apps/client/public/assets/`, add its row (path, source URL, author, licence, changes), and load it with Phaser's loader.
+
+### Audio (Phase 4)
+
+- **`src/audio/audioManager.ts`** is a single `AudioManager` (Web Audio API) shared by React and Phaser; Phaser's own sound system is disabled (`audio: { noAudio: true }`).
+  - The `AudioContext` is created on the first pointer or key event (the autoplay rule), so nothing is logged before then; a track requested earlier starts on unlock.
+  - Buses: master (mute) → music and effects gains (volume sliders squared for perceived loudness).
+  - Settings `{ musicVolume, sfxVolume, muted }` are saved in localStorage (`space-mission:audio`), parsed defensively, and exposed to React through `useSyncExternalStore`.
+- **Music** (`src/audio/music.ts`, pure and tested): tracks are data (bpm, a 4-bar chord loop, parts), and `barEvents(track, bar)` turns a bar into note events. The manager schedules whole bars about 0.35 s ahead with a 60 ms timer (sample-accurate, so there's no loop seam).
+  - `setMusic(name)` does nothing if that track is already playing, which keeps music continuous across screens; switching tracks crossfades over 1.2 s.
+  - `AudioDirector` in `App.tsx` picks the track from the route: `/play/*` → gameplay, everything else → menu.
+- **Effects** are short synthesised tones and filtered-noise bursts. The thrust rumble is a looping band-passed noise source with fade in/out, driven by FlightScene (and stopped on pause or scene shutdown). Results stars play `playStar(i)` in time with the pop-in animation.
 
 ### Accounts on the client (Phase 3)
 
@@ -272,18 +313,19 @@ Notes:
 
 All routes are under `/api`, JSON in and out. 🔒 = needs a session (401 `UNAUTHENTICATED` otherwise). Types are in `packages/shared/src/api.ts`.
 
-| Method | Path                                                        | Purpose                                                                                                                                                                                       |
-| ------ | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/api/health`                                               | Liveness: `{ status, timestamp, uptimeSeconds }`                                                                                                                                              |
-| POST   | `/api/auth/register`                                        | `{ username, password }` → 201 `{ user }`, sets the session cookie. 400 `INVALID_USERNAME` / `INVALID_PASSWORD`, 409 `USERNAME_TAKEN`                                                         |
-| POST   | `/api/auth/login`                                           | `{ username, password }` (any casing) → `{ user }`, sets the cookie. 401 `INVALID_CREDENTIALS`                                                                                                |
-| POST   | `/api/auth/logout`                                          | Revokes the current session and clears the cookie → 204 (also fine without a session)                                                                                                         |
-| GET    | `/api/auth/me`                                              | `{ user: { username } \| null }`                                                                                                                                                              |
-| GET    | `/api/progress` 🔒                                          | `{ levels, totalStars, wallet, unlocks: { levels, systems } }`; unlocks are computed with the shared rules                                                                                    |
-| POST   | `/api/runs` 🔒                                              | `{ levelId, timeMs, collectedCoinIds }` → `{ result: { stars, score, coinsBanked, firstClear, newBest, unlockedLevelIds, unlockedSystemIds }, progress }`. 422 with a rejection code (see §9) |
-| POST   | `/api/progress/merge` 🔒                                    | `{ guestId, levels }` → `{ progress, merge: { alreadyMerged, levelsMerged, coinsBanked, rejected[] } }`. 409 `GUEST_ALREADY_MERGED` if another account merged that guest id                   |
-| GET    | `/api/leaderboards/levels/:levelId?type=time\|score&limit=` | Top entries `{ rank, username, value }[]` + `me: { rank, value } \| null`. `limit` is 1–50 (default 10); 404 for non-playable levels                                                          |
-| GET    | `/api/leaderboards/global?limit=`                           | Total stars, ties broken by the lower sum of best times; same shape                                                                                                                           |
+| Method | Path                                                        | Purpose                                                                                                                                                                                                                                                  |
+| ------ | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/health`                                               | Liveness: `{ status, timestamp, uptimeSeconds }`                                                                                                                                                                                                         |
+| POST   | `/api/auth/register`                                        | `{ username, password }` → 201 `{ user }`, sets the session cookie. 400 `INVALID_USERNAME` / `INVALID_PASSWORD`, 409 `USERNAME_TAKEN`                                                                                                                    |
+| POST   | `/api/auth/login`                                           | `{ username, password }` (any casing) → `{ user }`, sets the cookie. 401 `INVALID_CREDENTIALS`                                                                                                                                                           |
+| POST   | `/api/auth/logout`                                          | Revokes the current session and clears the cookie → 204 (also fine without a session)                                                                                                                                                                    |
+| GET    | `/api/auth/me`                                              | `{ user: { username } \| null }`                                                                                                                                                                                                                         |
+| DELETE | `/api/auth/account` 🔒                                      | `{ password }` → 204; deletes the user and **everything** that cascades from it (sessions, level progress, runs, coin ledger, merged guest records, upgrades), clears the cookie. 401 `INVALID_CREDENTIALS` on a wrong password; rate-limited like login |
+| GET    | `/api/progress` 🔒                                          | `{ levels, totalStars, wallet, unlocks: { levels, systems } }`; unlocks are computed with the shared rules                                                                                                                                               |
+| POST   | `/api/runs` 🔒                                              | `{ levelId, timeMs, collectedCoinIds }` → `{ result: { stars, score, coinsBanked, firstClear, newBest, unlockedLevelIds, unlockedSystemIds }, progress }`. 422 with a rejection code (see §9)                                                            |
+| POST   | `/api/progress/merge` 🔒                                    | `{ guestId, levels }` → `{ progress, merge: { alreadyMerged, levelsMerged, coinsBanked, rejected[] } }`. 409 `GUEST_ALREADY_MERGED` if another account merged that guest id                                                                              |
+| GET    | `/api/leaderboards/levels/:levelId?type=time\|score&limit=` | Top entries `{ rank, username, value }[]` + `me: { rank, value } \| null`. `limit` is 1–50 (default 10); 404 for non-playable levels                                                                                                                     |
+| GET    | `/api/leaderboards/global?limit=`                           | Total stars, ties broken by the lower sum of best times; same shape                                                                                                                                                                                      |
 
 Leaderboards are public (guests get `me: null`). **Only usernames leave the server**: no ids, no timestamps.
 
@@ -382,9 +424,9 @@ Hardening options for later: signed run tokens with server timestamps (wall-cloc
 
 | Layer        | Tooling                                              | Examples                                                                                                                                                                                                                                                                                                                                                                                    |
 | ------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shared logic | Vitest                                               | Catalogue, levels, star rules, score formula, run/guest validation, unlocks, merge, wallet, username rules                                                                                                                                                                                                                                                                                  |
+| Shared logic | Vitest                                               | Catalogue (incl. NASA gravity), levels and hazard/checkpoint validation, hazard maths (wind, gusts, dust, drift, fastest-possible time), star rules, score formula, run/guest validation, unlocks, merge, wallet, username rules                                                                                                                                                            |
 | Server API   | Vitest + `app.inject()` + real PostgreSQL            | Auth (register/login/logout/me, duplicates, bad names, wrong passwords, rate limits, session expiry and sliding, CSRF origin), run validation (every rejection code), server-computed stars, best merging, wallet (no double counting or farming, ledger = balance), merge (idempotency, re-validation, caps, other-account conflict), leaderboards (order, ties, limit, own rank, privacy) |
-| Client logic | Vitest (mocked `fetch`)                              | Flight physics, save format (migrations, corruption), local and API repositories, the pending run queue, the API client                                                                                                                                                                                                                                                                     |
-| End-to-end   | `scripts/smoke.mjs` (playwright-core + local Chrome) | Guest plays Mercury → creates an account (progress merges) → plays Venus → leaderboard → log out (fresh guest) → log in (progress back) → dev tools                                                                                                                                                                                                                                         |
+| Client logic | Vitest (mocked `fetch`)                              | Flight physics, tutorial steps, checkpoints, atlas packing, music patterns and audio settings, colours, save format (migrations, corruption), local and API repositories, the pending run queue, the API client, level pacing (par vs route estimate; tuning within validated limits), the asset credits check                                                                              |
+| End-to-end   | `scripts/smoke.mjs` (playwright-core + local Chrome) | Guest plays the Mercury tutorial step by step → creates an account (progress merges) → plays Venus → leaderboard → log out / in → every Solar System level renders → dev tools                                                                                                                                                                                                              |
 
 **API test database:** `apps/server/test/globalSetup.ts` connects to PostgreSQL, creates a uniquely named schema (`test_<time>_<random>`), runs `prisma migrate deploy` into it, hands its URL to the tests, and **drops it afterwards**. The Prisma client sets both the adapter schema and the connection `search_path`, so raw leaderboard SQL also stays inside it. The dev data in `public` is never touched. Test files run one at a time and truncate the tables between tests. The tests need the database container (`npm run db:up`) and fail with a clear message if it isn't running.

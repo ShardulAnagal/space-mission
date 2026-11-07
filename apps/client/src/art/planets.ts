@@ -1,0 +1,385 @@
+/**
+ * Procedural planets, Sun and moons in one stylised look: soft gradients, gentle noise detail,
+ * a lit limb and a glowing atmosphere rim. Plain Canvas 2D, so both Phaser (level backgrounds)
+ * and React (map icons) use exactly the same art.
+ */
+import { getPlanetPalette, type Planet } from '@space-mission/shared';
+import { seedFromString } from '../game/logic/random';
+import { css, hexToRgb, mix, ramp, type Rgb } from './colour';
+import { fbm, valueNoise } from './noise';
+
+export interface PlanetArt {
+  /** Surface colour gradient sampled by the noise/band value (dark → light). */
+  stops: readonly string[];
+  /** "bands": gas giant stripes; "patches": rocky/continental noise; "clouds": soft swirls. */
+  pattern: 'bands' | 'patches' | 'clouds';
+  /** Noise scale (bigger = finer detail). */
+  detail: number;
+  /** Band count for "bands". */
+  bands?: number;
+  /** Atmosphere rim colour (and strength 0–1). */
+  atmosphere?: { colour: string; strength: number };
+  /** Ocean threshold for "patches": values below are drawn with `ocean`. */
+  ocean?: { level: number; colour: string };
+  /** Polar caps / cloud cover tint for Earth and Mars. */
+  caps?: string;
+  /** Large storms: [x, y] relative to the disc (−1…1), radius relative to r, colour. */
+  storms?: readonly { x: number; y: number; r: number; colour: string; squash?: number }[];
+  /** Rings: inner and outer radius relative to r, tilt (radians), colour. */
+  rings?: { inner: number; outer: number; tilt: number; colour: string; opacity: number };
+  /** Number of craters (rocky airless worlds). */
+  craters?: number;
+  seed: number;
+}
+
+export const PLANET_ART: Readonly<Record<string, PlanetArt>> = {
+  mercury: {
+    stops: ['#4a4644', '#7d7672', '#a49c97', '#c9c1bb'],
+    pattern: 'patches',
+    detail: 3,
+    craters: 26,
+    seed: 11,
+  },
+  venus: {
+    stops: ['#b07a2e', '#d9a650', '#ecc77a', '#f6e2a8'],
+    pattern: 'clouds',
+    detail: 2.2,
+    atmosphere: { colour: '#ffe6a3', strength: 0.55 },
+    seed: 22,
+  },
+  earth: {
+    stops: ['#3d6b35', '#5d8f45', '#a39a62', '#d8cfa0'],
+    pattern: 'patches',
+    detail: 2.4,
+    ocean: { level: 0.53, colour: '#1f5fae' },
+    caps: '#f4f8ff',
+    atmosphere: { colour: '#7fbfff', strength: 0.7 },
+    seed: 33,
+  },
+  moon: {
+    stops: ['#5d5b59', '#8d8a86', '#b5b1ac', '#d8d4cf'],
+    pattern: 'patches',
+    detail: 2.6,
+    craters: 14,
+    seed: 34,
+  },
+  mars: {
+    stops: ['#6e2a14', '#a3441f', '#c96a3b', '#e39a6a'],
+    pattern: 'patches',
+    detail: 2.6,
+    caps: '#f6ece2',
+    craters: 8,
+    atmosphere: { colour: '#ffb38a', strength: 0.3 },
+    seed: 44,
+  },
+  phobos: {
+    stops: ['#4c403a', '#6e5d54', '#8c7a6e', '#a8978a'],
+    pattern: 'patches',
+    detail: 3.5,
+    craters: 9,
+    seed: 45,
+  },
+  jupiter: {
+    stops: ['#8a5a3c', '#c49a74', '#e8d3b3', '#f5ebdb'],
+    pattern: 'bands',
+    bands: 13,
+    detail: 1.6,
+    storms: [{ x: 0.18, y: -0.8, r: 0.15, colour: '#c4553a', squash: 0.55 }],
+    atmosphere: { colour: '#ffe2c2', strength: 0.35 },
+    seed: 55,
+  },
+  saturn: {
+    stops: ['#9c7a45', '#c9a96c', '#e5cf98', '#f3e6c2'],
+    pattern: 'bands',
+    bands: 9,
+    detail: 1.2,
+    rings: { inner: 1.25, outer: 2.25, tilt: -0.32, colour: '#e8d8b0', opacity: 0.85 },
+    atmosphere: { colour: '#fff1cc', strength: 0.3 },
+    seed: 66,
+  },
+  uranus: {
+    stops: ['#5fb7bd', '#7fd0d4', '#a3e3e5', '#c8f1f2'],
+    pattern: 'bands',
+    bands: 5,
+    detail: 0.8,
+    rings: { inner: 1.45, outer: 1.62, tilt: 1.35, colour: '#cfeff2', opacity: 0.45 },
+    atmosphere: { colour: '#bff7ff', strength: 0.55 },
+    seed: 77,
+  },
+  neptune: {
+    stops: ['#1c2f86', '#2e4fc0', '#4a72dd', '#86a6f0'],
+    pattern: 'bands',
+    bands: 7,
+    detail: 1.4,
+    storms: [{ x: -0.15, y: -0.8, r: 0.11, colour: '#142266', squash: 0.6 }],
+    atmosphere: { colour: '#8fb4ff', strength: 0.55 },
+    seed: 88,
+  },
+};
+
+/** Which art a catalogue planet uses. */
+export const PLANET_ART_BY_ID: Readonly<Record<string, keyof typeof PLANET_ART>> = {
+  'sol-mercury-demo': 'mercury',
+  'sol-venus-demo': 'venus',
+  'sol-earth': 'earth',
+  'sol-mars': 'mars',
+  'sol-jupiter': 'jupiter',
+  'sol-saturn': 'saturn',
+  'sol-uranus': 'uranus',
+  'sol-neptune': 'neptune',
+};
+
+/** Generic art for planets without a hand-made look (exoplanets), from their palette colours. */
+export function artFromPalette(primary: string, secondary: string, seed: number): PlanetArt {
+  const a = hexToRgb(primary);
+  const b = hexToRgb(secondary);
+  const shade = (c: Rgb, k: number) => `rgb(${c.map((v) => Math.round(v * k)).join(',')})`;
+  return {
+    stops: [shade(b, 0.45), shade(b, 0.8), shade(a, 0.9), shade(mix(a, [255, 255, 255], 0.4), 1)],
+    pattern: seed % 2 === 0 ? 'bands' : 'patches',
+    bands: 8,
+    detail: 2,
+    atmosphere: { colour: primary, strength: 0.45 },
+    seed,
+  };
+}
+
+/** The art for any catalogue planet (hand-made for the Solar System, palette-based otherwise). */
+export function planetArtFor(planet: Planet): PlanetArt {
+  const key = PLANET_ART_BY_ID[planet.id];
+  const art = key ? PLANET_ART[key] : undefined;
+  if (art) return art;
+  const palette = getPlanetPalette(planet);
+  return artFromPalette(palette.primary, palette.secondary, seedFromString(planet.id));
+}
+
+type Ctx = CanvasRenderingContext2D;
+
+function drawRingHalf(ctx: Ctx, art: PlanetArt, cx: number, cy: number, r: number, front: boolean) {
+  const rings = art.rings;
+  if (!rings) return;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(rings.tilt);
+  ctx.beginPath();
+  // Front half = the lower half of the ellipse (in the rotated frame).
+  ctx.rect(-r * 3, front ? 0 : -r * 3, r * 6, r * 3);
+  ctx.clip();
+  const colour = hexToRgb(rings.colour);
+  const bandsCount = 7;
+  for (let i = 0; i < bandsCount; i++) {
+    const t0 = i / bandsCount;
+    const radius = r * (rings.inner + (rings.outer - rings.inner) * (t0 + 0.5 / bandsCount));
+    const width = (r * (rings.outer - rings.inner)) / bandsCount;
+    const alpha = rings.opacity * (0.45 + 0.55 * Math.abs(Math.sin(i * 1.9 + art.seed)));
+    ctx.strokeStyle = css(mix(colour, [90, 80, 60], (i % 3) * 0.12), alpha);
+    ctx.lineWidth = width * (i === 4 ? 0.35 : 0.9); // a visible gap (a "Cassini division")
+    ctx.beginPath();
+    ctx.ellipse(0, 0, radius, radius * 0.22, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * Paints a planet centred at (cx, cy) with radius r. `light` is the direction the light comes
+ * from (radians; default upper-left). Pixel detail is rendered at up to `maxDetailPx` and scaled,
+ * which keeps big backgrounds fast and gives the soft look.
+ */
+export function drawPlanet(
+  ctx: Ctx,
+  art: PlanetArt,
+  cx: number,
+  cy: number,
+  r: number,
+  options: { light?: number; maxDetailPx?: number; viewTilt?: number } = {},
+): void {
+  const light = options.light ?? -Math.PI * 0.75;
+  // Tilting the view towards the viewer brings mid-latitudes onto the upper part of the disc,
+  // which is the part a level's horizon shows.
+  const tiltCos = Math.cos(options.viewTilt ?? 0);
+  const tiltSin = Math.sin(options.viewTilt ?? 0);
+  drawRingHalf(ctx, art, cx, cy, r, false);
+
+  // Surface pixels on a small offscreen canvas.
+  const size = Math.max(16, Math.min(options.maxDetailPx ?? 384, Math.ceil(r * 2)));
+  const surface = document.createElement('canvas');
+  surface.width = size;
+  surface.height = size;
+  const sctx = surface.getContext('2d');
+  if (!sctx) return;
+  const image = sctx.createImageData(size, size);
+  const stops = art.stops.map(hexToRgb);
+  const noise = fbm(valueNoise(art.seed), 5);
+  const ocean = art.ocean ? hexToRgb(art.ocean.colour) : undefined;
+  const caps = art.caps ? hexToRgb(art.caps) : undefined;
+  const half = size / 2;
+  for (let py = 0; py < size; py++) {
+    for (let px = 0; px < size; px++) {
+      const nx = (px - half) / half;
+      const ny0 = (py - half) / half;
+      // Fill the whole square (the clip path draws a smooth edge later).
+      const d2 = Math.min(1, nx * nx + ny0 * ny0);
+      // Sphere-ish mapping so features bunch up towards the limb.
+      const z0 = Math.sqrt(1 - d2);
+      // Rotate the sphere so its equator rises towards the top of the disc.
+      const ny = ny0 * tiltCos + z0 * tiltSin;
+      const z = Math.max(0, z0 * tiltCos - ny0 * tiltSin);
+      const u = nx / (z + 0.6);
+      const v = ny;
+      let colour: Rgb;
+      if (art.pattern === 'bands') {
+        const turbulence = noise(u * art.detail * 3 + 5, v * art.detail * 6) - 0.5;
+        const band = Math.sin((v + turbulence * 0.12) * (art.bands ?? 8) * Math.PI) * 0.5 + 0.5;
+        colour = ramp(stops, band * 0.75 + noise(u * 2, v * 9) * 0.25);
+      } else if (art.pattern === 'clouds') {
+        const swirl = noise(u * art.detail + noise(v * 3, u * 3) * 1.5, v * art.detail * 1.8);
+        colour = ramp(stops, swirl);
+      } else {
+        const n = noise(u * art.detail + 3, v * art.detail + 7);
+        const seaLevel = art.ocean?.level ?? 0.25;
+        const land = ramp(stops, (n - seaLevel) * 1.6 + 0.1);
+        if (ocean) {
+          // Blend across the coastline instead of a hard threshold (stays smooth when scaled).
+          const sea = mix(ocean, [10, 30, 70], Math.max(0, seaLevel - n) * 2);
+          colour = mix(sea, land, Math.max(0, Math.min(1, (n - seaLevel) / 0.025 + 0.5)));
+        } else {
+          colour = land;
+        }
+        if (caps) {
+          // Soft-edged polar caps (a hard threshold looks stepped when scaled up).
+          const edge = Math.abs(ny) + noise(u * 4, 1) * 0.08 - 0.8;
+          if (edge > -0.03) colour = mix(colour, caps, Math.min(1, (edge + 0.03) / 0.06));
+        }
+        if (ocean && caps) {
+          // Earth's clouds, with soft edges.
+          const cloud = noise(u * 4 + 40, v * 5) - 0.6;
+          if (cloud > 0) colour = mix(colour, caps, Math.min(0.8, cloud / 0.06));
+        }
+      }
+      const i = (py * size + px) * 4;
+      image.data[i] = colour[0];
+      image.data[i + 1] = colour[1];
+      image.data[i + 2] = colour[2];
+      image.data[i + 3] = 255;
+    }
+  }
+  sctx.putImageData(image, 0, 0);
+
+  // Craters and storms on the small canvas (cheap, soft when scaled).
+  const rand = valueNoise(art.seed + 1, 64);
+  for (let i = 0; i < (art.craters ?? 0); i++) {
+    const a = rand(i * 3.1, 1.7) * Math.PI * 2;
+    const dist = Math.sqrt(rand(i * 5.3, 9.1)) * half * 0.85;
+    const cr = half * (0.03 + rand(i * 7.7, 3.3) * 0.09);
+    const x = half + Math.cos(a) * dist;
+    const y = half + Math.sin(a) * dist;
+    const g = sctx.createRadialGradient(x - cr * 0.3, y - cr * 0.3, cr * 0.1, x, y, cr);
+    g.addColorStop(0, 'rgba(0,0,0,0.28)');
+    g.addColorStop(0.75, 'rgba(0,0,0,0.12)');
+    g.addColorStop(1, 'rgba(255,255,255,0.12)');
+    sctx.fillStyle = g;
+    sctx.beginPath();
+    sctx.arc(x, y, cr, 0, Math.PI * 2);
+    sctx.fill();
+  }
+  for (const storm of art.storms ?? []) {
+    const x = half + storm.x * half;
+    const y = half + storm.y * half;
+    const sr = storm.r * half;
+    const g = sctx.createRadialGradient(x, y, 0, x, y, sr);
+    g.addColorStop(0, css(hexToRgb(storm.colour), 0.95));
+    g.addColorStop(0.7, css(hexToRgb(storm.colour), 0.7));
+    g.addColorStop(1, css(hexToRgb(storm.colour), 0));
+    sctx.save();
+    sctx.translate(x, y);
+    sctx.scale(1, storm.squash ?? 1);
+    sctx.translate(-x, -y);
+    sctx.fillStyle = g;
+    sctx.beginPath();
+    sctx.arc(x, y, sr, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.restore();
+  }
+
+  // Compose the lit disc on its own canvas, then cut it to a circle with an anti-aliased fill
+  // ("destination-in"): smoother than clip(), which can leave a stepped rim when scaled up.
+  const discSize = Math.ceil(r * 2) + 2;
+  const disc = document.createElement('canvas');
+  disc.width = discSize;
+  disc.height = discSize;
+  const dctx = disc.getContext('2d');
+  if (!dctx) return;
+  const dc = discSize / 2;
+  dctx.imageSmoothingEnabled = true;
+  dctx.imageSmoothingQuality = 'high';
+  dctx.drawImage(surface, dc - r, dc - r, r * 2, r * 2);
+  // Day/night shading: lit from `light`, soft terminator.
+  const lx = dc + Math.cos(light) * r * 0.55;
+  const ly = dc + Math.sin(light) * r * 0.55;
+  const shade = dctx.createRadialGradient(lx, ly, r * 0.1, lx, ly, r * 1.9);
+  shade.addColorStop(0, 'rgba(255,255,255,0.18)');
+  shade.addColorStop(0.45, 'rgba(0,0,0,0)');
+  shade.addColorStop(0.8, 'rgba(0,0,10,0.55)');
+  shade.addColorStop(1, 'rgba(0,0,10,0.85)');
+  dctx.fillStyle = shade;
+  dctx.fillRect(0, 0, discSize, discSize);
+  dctx.globalCompositeOperation = 'destination-in';
+  dctx.fillStyle = '#000'; // opaque mask (only its alpha matters)
+  dctx.beginPath();
+  dctx.arc(dc, dc, r, 0, Math.PI * 2);
+  dctx.fill();
+  ctx.drawImage(disc, cx - dc, cy - dc);
+
+  if (art.atmosphere) {
+    const glow = ctx.createRadialGradient(cx, cy, r * 0.9, cx, cy, r * 1.12);
+    const c = hexToRgb(art.atmosphere.colour);
+    glow.addColorStop(0, css(c, 0));
+    glow.addColorStop(0.45, css(c, 0.55 * art.atmosphere.strength));
+    glow.addColorStop(1, css(c, 0));
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 1.12, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  drawRingHalf(ctx, art, cx, cy, r, true);
+}
+
+/** A glowing star (the Sun by default): bright core, warm corona, wide soft glow. */
+export function drawStar(
+  ctx: Ctx,
+  cx: number,
+  cy: number,
+  r: number,
+  colours: { core: string; mid: string; glow: string } = {
+    core: '#fffbe8',
+    mid: '#ffd36b',
+    glow: '#ff9a3c',
+  },
+): void {
+  const glow = ctx.createRadialGradient(cx, cy, r * 0.5, cx, cy, r * 3.2);
+  glow.addColorStop(0, css(hexToRgb(colours.glow), 0.55));
+  glow.addColorStop(0.35, css(hexToRgb(colours.glow), 0.18));
+  glow.addColorStop(1, css(hexToRgb(colours.glow), 0));
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 3.2, 0, Math.PI * 2);
+  ctx.fill();
+  const body = ctx.createRadialGradient(cx - r * 0.2, cy - r * 0.2, r * 0.05, cx, cy, r);
+  body.addColorStop(0, colours.core);
+  body.addColorStop(0.6, colours.mid);
+  body.addColorStop(1, css(hexToRgb(colours.glow), 0.95));
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Star colours for each system's sun (map icons and level backdrops). */
+export const STAR_COLOURS: Readonly<Record<string, { core: string; mid: string; glow: string }>> = {
+  sol: { core: '#fffbe8', mid: '#ffd36b', glow: '#ff9a3c' },
+  hr8799: { core: '#ffffff', mid: '#e9f1ff', glow: '#a9c4ff' }, // F-type: white
+  '55cnc': { core: '#fff3df', mid: '#ffc27a', glow: '#ff7a3c' }, // K-type: orange
+  trappist1: { core: '#ffd9c4', mid: '#ff7a52', glow: '#c0392b' }, // ultra-cool red dwarf
+  kepler90: { core: '#fffbe8', mid: '#ffe08a', glow: '#ffb347' }, // Sun-like
+};

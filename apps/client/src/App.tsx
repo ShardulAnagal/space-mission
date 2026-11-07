@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router';
+import { audio } from './audio/audioManager';
 import { paths } from './paths';
 import { ProgressProvider } from './progress/ProgressProvider';
 import { useProgress } from './progress/progressContext';
@@ -37,9 +38,31 @@ function SaveNotice() {
   );
 }
 
+/**
+ * Music follows the route: the gameplay track on /play, the menu track everywhere else. Asking
+ * for the track that is already playing is a no-op, so moving between menus never restarts it.
+ * Also plays a click for every button press.
+ */
+function AudioDirector() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    audio.install();
+    const onClick = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest('button, a')) audio.play('click');
+    };
+    document.addEventListener('click', onClick);
+    return () => document.removeEventListener('click', onClick);
+  }, []);
+  useEffect(() => {
+    audio.setMusic(pathname.startsWith('/play/') ? 'gameplay' : 'menu');
+  }, [pathname]);
+  return null;
+}
+
 export function App() {
   return (
     <BrowserRouter>
+      <AudioDirector />
       <ProgressProvider>
         <SaveNotice />
         <Routes>

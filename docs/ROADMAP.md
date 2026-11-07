@@ -96,12 +96,18 @@ Each phase ends with: typecheck, lint, tests green; docs updated; a local git co
 - [ ] **Password reset** (out of scope for the MVP: there's no email). Options for later: optional recovery email, or one-time recovery codes shown at sign-up
 - [ ] Shared rate-limit store (e.g. Redis) if the server runs as more than one instance (Phase 7)
 
-### Phase 4: Solar System content
+### Phase 4: Solar System content ✅
 
-- [ ] Mercury + Venus demo stages (tutorial prompts)
-- [ ] Earth, Mars, Jupiter, Saturn, Uranus, Neptune levels with signature hazards
-- [ ] Backgrounds/palettes; fact cards fact-checked
-- [ ] Audio (CC0/free or public-domain only; credits file with source + licence for every asset)
+- [x] One art style, all drawn in code (procedural Canvas 2D): ship + flame animation, spinning coin + sparkle, varied rocks/ice/satellites/debris, warp gate, checkpoint beacons; small sprites in one runtime texture atlas
+- [x] Layered planet backgrounds (stars, Sun, moons, planet, haze, near layer) for the 8 Solar System stages; matching map art (planet icons, Sun and orbits on the system map, stars on the galaxy map)
+- [x] Mercury + Venus training: step-by-step prompts triggered by actions; checkpoint respawns
+- [x] Data-driven hazards (wind zones, dust storms, obstacle kinds) with validation and pure, tested maths; Earth–Neptune rebuilt around their hazards; par and minimum times re-checked (the fastest-possible time now includes tailwinds)
+- [x] Fact cards rewritten and checked against NASA; gravity and distances verified and corrected ([FACTS.md](FACTS.md))
+- [x] Audio: synthesised music (menu, gameplay) and effects; audio manager (volumes, mute, autoplay unlock, music continuous across screens); Settings controls + quick mute
+- [x] Account deletion (`DELETE /api/auth/account`, password-confirmed) + Settings UI
+- [x] CREDITS.md + `check:credits` (fails on uncredited asset files)
+- [ ] Playtesting pass on hazard strengths, layouts and par times (designer)
+- [ ] Optional: swap in public-domain NASA planet imagery if a photographic look is wanted later (would need a style decision)
 
 ### Phase 5: Combat + first exoplanet levels
 

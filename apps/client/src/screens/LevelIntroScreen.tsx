@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import { coinsForTwoStars, getPlanetPalette, nextPlayableAfter } from '@space-mission/shared';
+import { coinsForTwoStars, nextPlayableAfter } from '@space-mission/shared';
 import { LevelLeaderboard } from '../components/LeaderboardPanel';
-import { PlanetOrb, ScreenHeader, StarRow } from '../components/ui';
+import { PlanetIcon } from '../components/PlanetIcon';
+import { ScreenHeader, StarRow } from '../components/ui';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { describeGravity, formatGravity, formatRunTime } from '../lib/format';
 import { paths } from '../paths';
@@ -37,11 +38,7 @@ export function LevelIntroScreen() {
 
       <section className="intro">
         <div className="intro-visual">
-          <PlanetOrb
-            palette={getPlanetPalette(planet)}
-            size={220}
-            ringed={planet.id === 'sol-saturn'}
-          />
+          <PlanetIcon planet={planet} size={240} />
         </div>
         <div className="intro-body">
           <p className="intro-eyebrow">

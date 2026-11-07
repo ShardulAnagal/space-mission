@@ -181,6 +181,18 @@ export function ProgressProvider({ children, api: apiProp }: ProgressProviderPro
     setState(await guestState());
   }, [api, guestState]);
 
+  const deleteAccount = useCallback(
+    async (password: string) => {
+      await api.delete('/auth/account', { password });
+      if (state?.repo instanceof ApiProgressRepository) state.repo.forgetLocalData();
+      rememberAccount(null);
+      new LocalStorageProgressRepository({ storage: browserStorage() }).archive();
+      setNotice('Your account and all its data were deleted.');
+      setState(await guestState());
+    },
+    [api, guestState, state],
+  );
+
   const setUnlockAll = useCallback((value: boolean) => {
     writeDevUnlockAll(value);
     setUnlockAllState(value);
@@ -198,6 +210,7 @@ export function ProgressProvider({ children, api: apiProp }: ProgressProviderPro
         login,
         register,
         logout,
+        deleteAccount,
         setUnlockAll,
         notice,
         dismissNotice,
@@ -210,6 +223,7 @@ export function ProgressProvider({ children, api: apiProp }: ProgressProviderPro
       login,
       register,
       logout,
+      deleteAccount,
       setUnlockAll,
       notice,
       dismissNotice,

@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
+import { ApiError, NetworkError } from '../lib/api';
+import { audio } from '../audio/audioManager';
 import { ScreenHeader } from '../components/ui';
+import { useAudioSettings } from '../hooks/useAudioSettings';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { paths } from '../paths';
 import { useProgress } from '../progress/progressContext';
@@ -82,12 +85,9 @@ export function SettingsScreen() {
         )}
       </section>
 
-      <section className="settings-section" aria-labelledby="settings-audio">
-        <h2 id="settings-audio">Audio</h2>
-        <p className="settings-muted">
-          Music and sound effect volumes will appear here once the game has audio.
-        </p>
-      </section>
+      {account && <DeleteAccountSection />}
+
+      <AudioSettingsSection />
 
       <section className="settings-section" aria-labelledby="settings-about">
         <h2 id="settings-about">About this save</h2>
@@ -106,5 +106,132 @@ export function SettingsScreen() {
         </p>
       </section>
     </main>
+  );
+}
+
+function AudioSettingsSection() {
+  const settings = useAudioSettings();
+  const slider = (key: 'musicVolume' | 'sfxVolume', label: string) => (
+    <label className="volume-row">
+      <span>{label}</span>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={1}
+        data-testid={`volume-${key}`}
+        value={Math.round(settings[key] * 100)}
+        onChange={(e) => audio.updateSettings({ [key]: Number(e.target.value) / 100 })}
+      />
+      <output>{Math.round(settings[key] * 100)}%</output>
+    </label>
+  );
+  return (
+    <section className="settings-section" aria-labelledby="settings-audio">
+      <h2 id="settings-audio">Audio</h2>
+      {slider('musicVolume', 'Music')}
+      {slider('sfxVolume', 'Sound effects')}
+      <label className="dev-toggle">
+        <input
+          type="checkbox"
+          data-testid="mute-all"
+          checked={settings.muted}
+          onChange={(e) => audio.updateSettings({ muted: e.target.checked })}
+        />
+        Mute everything (M during play)
+      </label>
+      <p className="settings-muted">
+        All music and sound effects are generated live by the game. Sound starts after your first
+        click or key press (a browser rule).
+      </p>
+    </section>
+  );
+}
+
+function DeleteAccountSection() {
+  const navigate = useNavigate();
+  const { account, deleteAccount } = useProgress();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(undefined);
+    try {
+      await deleteAccount(password);
+      void navigate(paths.title, { replace: true });
+    } catch (caught) {
+      setBusy(false);
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : caught instanceof NetworkError
+            ? 'The server can’t be reached. Try again later.'
+            : 'Something went wrong.',
+      );
+    }
+  };
+
+  return (
+    <section className="settings-section settings-danger" aria-labelledby="settings-delete">
+      <h2 id="settings-delete">Delete account</h2>
+      <p className="settings-muted">
+        Permanently deletes <strong>{account?.username}</strong> and everything saved with it:
+        progress, best times, coins and leaderboard entries. This cannot be undone.
+      </p>
+      {!open ? (
+        <button
+          type="button"
+          className="button button--danger"
+          data-testid="delete-account"
+          onClick={() => setOpen(true)}
+        >
+          Delete account…
+        </button>
+      ) : (
+        <form className="confirm-box" onSubmit={(e) => void submit(e)}>
+          <label className="field">
+            <span>Type your password to confirm</span>
+            <input
+              type="password"
+              autoComplete="current-password"
+              data-testid="delete-password"
+              autoFocus
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          {error && (
+            <p className="auth-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="confirm-actions">
+            <button
+              type="submit"
+              className="button button--danger"
+              data-testid="confirm-delete-account"
+              disabled={busy || password.length === 0}
+            >
+              {busy ? 'Deleting…' : 'Permanently delete my account'}
+            </button>
+            <button
+              type="button"
+              className="button button--ghost"
+              onClick={() => {
+                setOpen(false);
+                setPassword('');
+                setError(undefined);
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
   );
 }

@@ -2,19 +2,22 @@ import type { CSSProperties } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import {
   getLevelStatus,
-  getPlanetPalette,
   getSystemById,
   getSystemStatus,
   levelStars,
   type LevelStatus,
   type Planet,
 } from '@space-mission/shared';
-import { LockIcon, PlanetOrb, ScreenHeader, StarRow, StarTotal } from '../components/ui';
+import { PlanetIcon, StarIcon } from '../components/PlanetIcon';
+import { LockIcon, ScreenHeader, StarRow, StarTotal } from '../components/ui';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { formatGravity } from '../lib/format';
 import { smoothSegments, zigzagLayout } from '../lib/mapLayout';
 import { paths } from '../paths';
 import { useProgress } from '../progress/progressContext';
+
+/** The star sits at the left edge (the centre of its system); x in % of the board. */
+const SUN_X = -2;
 
 function statusLabel(status: LevelStatus, planet: Planet): string | null {
   if (status === 'coming-soon') return 'Coming soon';
@@ -36,7 +39,7 @@ export function SystemMapScreen() {
 
   const planets = system.planets;
   const statuses = planets.map((p) => getLevelStatus(snapshot.progress, p, unlockOptions));
-  const layout = zigzagLayout(planets.length);
+  const layout = zigzagLayout(planets.length, 16, 93);
   const segments = smoothSegments(layout);
   const nextUp =
     planets.find((_, i) => statuses[i] === 'unlocked')?.id ??
@@ -54,12 +57,30 @@ export function SystemMapScreen() {
       <p className="map-subtitle">{system.description}</p>
 
       <section className="map-board map-board--system" aria-label={`${system.name} planets`}>
+        <div className="map-sun" aria-hidden="true">
+          <StarIcon systemId={system.id} size={360} />
+        </div>
         <svg
           className="map-paths"
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
           aria-hidden="true"
         >
+          {/* Orbits: circles around the star (drawn in board %, so x and y radii differ). */}
+          {layout.map((p, i) => {
+            const rx = Math.hypot(p.x - SUN_X, ((p.y - 50) * 9) / 16);
+            return (
+              <ellipse
+                key={`orbit-${i}`}
+                className="map-orbit"
+                cx={SUN_X}
+                cy={50}
+                rx={rx}
+                ry={(rx * 16) / 9}
+                vectorEffect="non-scaling-stroke"
+              />
+            );
+          })}
           {segments.map((d, i) => {
             const next = statuses[i + 1];
             const open = next === 'unlocked' || next === 'completed';
@@ -78,12 +99,11 @@ export function SystemMapScreen() {
             const status = statuses[i] ?? 'locked';
             const position = layout[i] ?? { x: 50, y: 50 };
             const playable = status === 'unlocked' || status === 'completed';
-            const palette = getPlanetPalette(planet);
             const label = statusLabel(status, planet);
             const style = {
               left: `${position.x}%`,
               top: `${position.y}%`,
-              '--node-colour': palette.primary,
+              '--node-colour': system.palette.primary,
             } as CSSProperties;
             return (
               <li key={planet.id} className="map-node-slot" style={style}>
@@ -96,12 +116,7 @@ export function SystemMapScreen() {
                   autoFocus={planet.id === nextUp}
                   onClick={() => void navigate(paths.level(planet.id))}
                 >
-                  <PlanetOrb
-                    palette={palette}
-                    size={planet.isDemo ? 46 : 58}
-                    dimmed={!playable}
-                    ringed={planet.id === 'sol-saturn'}
-                  />
+                  <PlanetIcon planet={planet} size={planet.isDemo ? 50 : 64} dimmed={!playable} />
                   <span className="map-card">
                     <span className="map-card-title">{planet.name}</span>
                     <span className="map-card-meta">{formatGravity(planet.gravityMultiplier)}</span>

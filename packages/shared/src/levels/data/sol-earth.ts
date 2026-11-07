@@ -1,56 +1,71 @@
-import { coins, patrol, rock } from '../builders.js';
+import { asKind, coins, patrol, rock } from '../builders.js';
 import { DEFAULT_LEVEL_START, type LevelDefinition } from '../levelTypes.js';
 
 /**
- * Earth (level 1, easy): a relaxed first scored level. Rocks alternate high and low with wide
- * gaps; one slow vertical patrol and one slow sideways patrol near the end.
+ * Earth (level 1, easy): low Earth orbit. No special hazard: satellites cruise along their
+ * orbits (slow sideways patrols) and bits of space debris tumble in place, with wide gaps.
+ * Earth fills the horizon and the Moon hangs in the sky.
  */
 export const earth: LevelDefinition = {
   id: 'sol-earth',
-  width: 5600,
+  width: 5800,
   start: DEFAULT_LEVEL_START,
-  finish: { x: 5350, width: 60 },
+  finish: { x: 5550, width: 60 },
   coins: coins([
     [550, 690],
     [800, 580],
     [1050, 500],
-    [1300, 520],
-    [1600, 380],
-    [1900, 380],
+    [1250, 520],
+    [1550, 380],
+    [1925, 420],
     [2250, 520],
-    [2600, 560],
-    [3000, 420],
-    [3700, 420],
-    [4200, 330],
-    [4850, 520],
-    [5150, 400],
+    [2500, 420],
+    [2800, 460],
+    [3225, 480],
+    [3700, 560],
+    [3950, 220],
+    [4475, 440],
+    [5075, 250],
+    [5350, 600],
   ]),
   asteroids: [
-    rock('a1', 1300, 250, 80, 12),
-    rock('a2', 1900, 650, 85, -10),
-    rock('a3', 2600, 300, 70, 15),
-    patrol(
-      'a4',
-      55,
-      [
-        [3400, 200],
-        [3400, 640],
-      ],
-      110,
-      { spin: 20 },
+    ...asKind('debris', rock('d1', 1250, 260, 70, 25), rock('d2', 2500, 640, 80, -20)),
+    ...asKind(
+      'satellite',
+      patrol(
+        's1',
+        60,
+        [
+          [1700, 600],
+          [2150, 600],
+        ],
+        120,
+        { spin: 8 },
+      ),
+      patrol(
+        's2',
+        60,
+        [
+          [3000, 260],
+          [3450, 260],
+        ],
+        140,
+        { spin: -8 },
+      ),
+      patrol(
+        's3',
+        55,
+        [
+          [4900, 450],
+          [5250, 450],
+        ],
+        130,
+        { spin: 10 },
+      ),
     ),
-    rock('a5', 4200, 560, 90, -8),
-    patrol(
-      'a6',
-      50,
-      [
-        [4700, 250],
-        [5000, 250],
-      ],
-      100,
-      { spin: 30 },
-    ),
+    rock('a1', 3950, 420, 80, 10),
+    ...asKind('debris', rock('d3', 4400, 230, 45, 40), rock('d4', 4550, 650, 45, -35)),
   ],
-  parTimeSeconds: 20,
-  minPlausibleTimeSeconds: 8.8,
+  parTimeSeconds: 23,
+  minPlausibleTimeSeconds: 8.5,
 };

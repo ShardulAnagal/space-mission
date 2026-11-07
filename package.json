@@ -21,10 +21,11 @@
     "test": "npm run test --workspaces",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm run test",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run check:credits && npm run test",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "check:credits": "node scripts/check-credits.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

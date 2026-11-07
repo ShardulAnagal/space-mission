@@ -1,70 +1,144 @@
-import { coins, patrol, rock } from '../builders.js';
+import { asKind, coins, patrol, rock } from '../builders.js';
 import { DEFAULT_LEVEL_START, type LevelDefinition } from '../levelTypes.js';
 
 /**
- * Saturn (level 4): ring debris. A flat belt of small rocks splits the sky into an upper and a
- * lower lane, then a tilted belt forces a diagonal choice, then two "ring drift" patrols slide
- * past each other.
+ * Saturn (level 4): ring debris. Bands of small icy fragments cross the level with clear lanes
+ * through them: a still band with one gap, two slowly drifting bands either side of a safe
+ * middle lane, a tilted band, and finally two fast drifting chunks. Saturn and its rings hang
+ * in the sky.
  */
 export const saturn: LevelDefinition = {
   id: 'sol-saturn',
-  width: 6400,
+  width: 6600,
   start: DEFAULT_LEVEL_START,
-  finish: { x: 6150, width: 60 },
+  finish: { x: 6350, width: 60 },
   coins: coins([
     [600, 650],
     [900, 500],
-    [1390, 250],
-    [1390, 650],
-    [1750, 280],
-    [1840, 640],
-    [2110, 250],
-    [2110, 650],
-    [2800, 380],
-    [3500, 600],
-    [3800, 250],
-    [4100, 400],
-    [4850, 460],
-    [5500, 300],
-    [5800, 650],
+    [1380, 250],
+    [1380, 640],
+    [1800, 440],
+    [2220, 250],
+    [2220, 640],
+    [2550, 380],
+    [3000, 440],
+    [3300, 440],
+    [3600, 440],
+    [4500, 580],
+    [4700, 280],
+    [5600, 430],
+    [6000, 300],
   ]),
   asteroids: [
-    // Flat belt (gap at x ≈ 1840 to switch lanes).
-    rock('b1', 1300, 440, 38, 40),
-    rock('b2', 1480, 440, 36, -35),
-    rock('b3', 1660, 440, 38, 30),
-    rock('b4', 2020, 440, 36, -45),
-    rock('b5', 2200, 440, 38, 35),
-    // A big moon rock.
-    rock('m1', 2800, 600, 110, -6),
-    // Tilted belt.
-    rock('t1', 3300, 250, 40, 25),
-    rock('t2', 3500, 350, 40, -30),
-    rock('t3', 3700, 450, 40, 35),
-    rock('t4', 3900, 550, 40, -25),
-    rock('t5', 4100, 650, 40, 30),
-    // Ring drift.
-    patrol(
-      'd1',
-      45,
-      [
-        [4600, 300],
-        [5100, 300],
-      ],
-      140,
-      { spin: 30 },
+    // Still band (gap at x ≈ 1800).
+    ...asKind(
+      'ice',
+      rock('b1', 1300, 440, 34, 40),
+      rock('b2', 1460, 440, 32, -35),
+      rock('b3', 1620, 440, 34, 30),
+      rock('b4', 1980, 440, 32, -45),
+      rock('b5', 2140, 440, 34, 35),
+      rock('b6', 2300, 440, 32, -30),
     ),
-    patrol(
-      'd2',
-      45,
-      [
-        [5100, 620],
-        [4600, 620],
-      ],
-      140,
-      { spin: -30 },
+    rock('m1', 2550, 620, 100, -6),
+    // Drifting bands above and below a safe middle lane (y ≈ 440).
+    ...asKind(
+      'ice',
+      patrol(
+        'u1',
+        32,
+        [
+          [2800, 300],
+          [3100, 300],
+        ],
+        45,
+        { spin: 30 },
+      ),
+      patrol(
+        'u2',
+        32,
+        [
+          [3050, 300],
+          [3350, 300],
+        ],
+        45,
+        { spin: -30 },
+      ),
+      patrol(
+        'u3',
+        32,
+        [
+          [3300, 300],
+          [3600, 300],
+        ],
+        45,
+        { spin: 25 },
+      ),
+      patrol(
+        'l1',
+        32,
+        [
+          [2900, 580],
+          [3200, 580],
+        ],
+        50,
+        { spin: -25 },
+      ),
+      patrol(
+        'l2',
+        32,
+        [
+          [3150, 580],
+          [3450, 580],
+        ],
+        50,
+        { spin: 30 },
+      ),
+      patrol(
+        'l3',
+        32,
+        [
+          [3400, 580],
+          [3700, 580],
+        ],
+        50,
+        { spin: -30 },
+      ),
+    ),
+    // Tilted band.
+    ...asKind(
+      'ice',
+      rock('t1', 4200, 250, 38, 25),
+      rock('t2', 4400, 350, 38, -30),
+      rock('t3', 4600, 450, 38, 35),
+      rock('t4', 4800, 550, 38, -25),
+      rock('t5', 5000, 650, 38, 30),
+    ),
+    // Fast drifting chunks.
+    ...asKind(
+      'ice',
+      patrol(
+        'd1',
+        40,
+        [
+          [5400, 260],
+          [5800, 260],
+        ],
+        120,
+        { spin: 30 },
+      ),
+      patrol(
+        'd2',
+        40,
+        [
+          [5800, 600],
+          [5400, 600],
+        ],
+        120,
+        { spin: -30 },
+      ),
     ),
   ],
-  parTimeSeconds: 32,
-  minPlausibleTimeSeconds: 10.4,
+  parTimeSeconds: 34,
+  minPlausibleTimeSeconds: 9.8,
 };

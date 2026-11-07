@@ -40,7 +40,7 @@ export async function buildApp(
   await app.register(cors, {
     origin: config.clientOrigins,
     credentials: true,
-    methods: ['GET', 'POST'],
+    methods: ['GET', 'POST', 'DELETE'],
   });
   await app.register(cookie);
   await app.register(rateLimit, {

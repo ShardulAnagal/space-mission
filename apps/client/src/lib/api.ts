@@ -34,13 +34,18 @@ export function isRetryable(error: unknown): boolean {
 export interface ApiClient {
   get<T>(path: string): Promise<T>;
   post<T>(path: string, body?: unknown): Promise<T>;
+  delete<T>(path: string, body?: unknown): Promise<T>;
 }
 
 export function createApiClient(
   base: string = API_BASE,
   fetchImpl: typeof fetch = (...args) => fetch(...args),
 ): ApiClient {
-  async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  async function request<T>(
+    method: 'GET' | 'POST' | 'DELETE',
+    path: string,
+    body?: unknown,
+  ): Promise<T> {
     let response: Response;
     try {
       response = await fetchImpl(`${base}${path}`, {
@@ -72,5 +77,6 @@ export function createApiClient(
   return {
     get: (path) => request('GET', path),
     post: (path, body) => request('POST', path, body),
+    delete: (path, body) => request('DELETE', path, body),
   };
 }

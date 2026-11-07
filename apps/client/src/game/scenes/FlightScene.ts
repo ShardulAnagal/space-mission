@@ -1,34 +1,55 @@
 import Phaser from 'phaser';
 import {
   COIN_RADIUS,
+  dustDensityAt,
   getLevel,
   getPlanetById,
   getPlanetPalette,
   LEVEL_GROUND_Y,
   LEVEL_HEIGHT,
   patrolPosition,
+  stepDrift,
   validateLevel,
+  windAt,
   type AsteroidSpawn,
+  type Hazard,
   type LevelDefinition,
   type Planet,
+  type Vec2,
 } from '@space-mission/shared';
+import { BACKDROPS } from '../../art/backdrops';
+import { audio } from '../../audio/audioManager';
 import { hexToColour, shadeColour } from '../colours';
 import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
 import type { DebugSnapshot } from '../debugHook';
 import type { FlightLaunch, RunReport } from '../launch';
 import { TEST_LEVEL, TEST_LEVEL_ID } from '../levels/testLevel';
 import { followCameraX, lookAheadTarget } from '../logic/camera';
+import { lastPassedCheckpoint, respawnPoint } from '../logic/checkpoints';
 import { CoinTracker } from '../logic/coinTracker';
-import { stepFlight, type FlightInput, type Vec2 } from '../logic/flightModel';
+import { stepFlight, type FlightInput } from '../logic/flightModel';
 import { seededRandom } from '../logic/random';
+import { activePrompt, TutorialProgress } from '../logic/tutorial';
 import { SOLAR_PLANETS, TEST_LEVEL_PLANET_ID } from '../planets';
 import { REGISTRY_KEYS, createRunState, type RunState, type RunStatus } from '../runState';
 import { SCENES } from '../sceneKeys';
-import { SHIP_SIZE, TEXTURES, asteroidTextureKey, ensureTextures } from '../textures';
+import {
+  ANIMS,
+  ATLAS,
+  COIN_FRAME,
+  ensureCanvasTexture,
+  ensureTextures,
+  FRAMES,
+  OBSTACLE_FRAME,
+  obstacleFrame,
+  SHIP_SIZE,
+} from '../textures';
 import { tuning } from '../tuning';
+import { BackdropLayers } from './backdrop';
+import { HazardLayer } from './hazardLayer';
 
 type DynamicImage = Phaser.Types.Physics.Arcade.ImageWithDynamicBody;
-type StaticImage = Phaser.Types.Physics.Arcade.ImageWithStaticBody;
+type StaticSprite = Phaser.Types.Physics.Arcade.SpriteWithStaticBody;
 
 interface Asteroid {
   spawn: AsteroidSpawn;
@@ -47,6 +68,9 @@ interface Controls {
 
 const PLANET_KEYS = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT'] as const;
 const NO_INPUT: FlightInput = { thrust: false, horizontal: 0 };
+const GATE_COLOUR = 0x7ef9ff;
+/** Painted obstacles fill their frame minus a small margin; scale maps that to the radius. */
+const OBSTACLE_PAINTED_RADIUS = OBSTACLE_FRAME / 2 - 3;
 
 function resolveLevel(levelId: string): LevelDefinition {
   // Dev-only test level: dead code (and its data dropped) in production builds.
@@ -56,6 +80,23 @@ function resolveLevel(levelId: string): LevelDefinition {
   return level;
 }
 
+/** How far ahead (px) the HUD announces a hazard. */
+const WARNING_DISTANCE = 1100;
+
+/** "Wind ahead →" style heads-up for the next hazard within WARNING_DISTANCE, else null. */
+function hazardWarning(hazards: readonly Hazard[] | undefined, x: number): string | null {
+  for (const zone of hazards ?? []) {
+    const ahead = zone.fromX - x;
+    if (ahead <= 0 || ahead > WARNING_DISTANCE) continue;
+    if (zone.type === 'dust') return 'Dust storm ahead';
+    const arrow = zone.force.x < 0 ? '←' : '→';
+    return zone.gust && zone.gust.minFactor < 0.5
+      ? `Gusty wind ahead ${arrow}`
+      : `Wind ahead ${arrow}`;
+  }
+  return null;
+}
+
 function requirePlanet(id: string): Planet {
   const planet = getPlanetById(id);
   if (!planet) throw new Error(`No planet "${id}"`);
@@ -63,15 +104,15 @@ function requirePlanet(id: string): Planet {
 }
 
 /**
- * Plays one side-scrolling level (chosen by React through the registry's FlightLaunch),
- * drawn with placeholder shapes in the planet's palette.
+ * Plays one side-scrolling level (chosen by React through the registry's FlightLaunch).
  *
  * Run flow: countdown (3-2-1, no control, hazards frozen) → playing (timer runs from "GO") →
- * crashed | complete, then the result is reported to React, which shows the results screen.
+ * crashed | complete, then the result is reported to React. On training levels with checkpoints
+ * a crash respawns the ship at the last checkpoint instead (no results screen).
  *
- * Loop per frame: read input → pure flight model (exact velocity + displacement) → hand the
- * displacement to Arcade Physics as this frame's velocity → step the world manually
- * (`customUpdate`) → react to world-bound contacts and overlaps → camera/visuals.
+ * Loop per frame: input → pure flight model (exact velocity + displacement) + exact wind drift →
+ * hand the total displacement to Arcade Physics as this frame's velocity → step the world
+ * manually (`customUpdate`) → react to contacts → camera, visuals, audio.
  */
 export class FlightScene extends Phaser.Scene {
   private launch!: FlightLaunch;
@@ -84,23 +125,38 @@ export class FlightScene extends Phaser.Scene {
   private statusBeforePause: RunStatus = 'countdown';
   private countdownMs = 0;
   private reported = false;
+  private training = false;
 
   private ship!: DynamicImage;
-  private flame!: Phaser.GameObjects.Image;
-  private booster!: Phaser.GameObjects.Image;
+  private flame!: Phaser.GameObjects.Sprite;
+  private booster!: Phaser.GameObjects.Sprite;
   private coins!: Phaser.Physics.Arcade.StaticGroup;
   private asteroids: Asteroid[] = [];
-  private gateField!: Phaser.GameObjects.Rectangle;
+  private gateCurtain!: Phaser.GameObjects.Image;
+  private gateSparks: { image: Phaser.GameObjects.Image; speed: number }[] = [];
   private finishZone!: Phaser.GameObjects.Zone;
+  private beacons: { image: Phaser.GameObjects.Image; x: number; lit: boolean }[] = [];
   private deadZoneGuide!: Phaser.GameObjects.Graphics;
   private controls!: Controls;
+  private backdrop!: BackdropLayers;
+  private hazardLayer: HazardLayer | undefined;
 
   private velocity: Vec2 = { x: 0, y: 0 };
+  /** Extra velocity from wind (separate from the steering model, see stepDrift). */
+  private drift: Vec2 = { x: 0, y: 0 };
   private onGround = true;
   private tiltDeg = 0;
   private facing: 1 | -1 = 1;
   private levelSeconds = 0;
+  private furthestX = 0;
+  private invulnerableUntil = 0;
+  /** Training levels: between a crash and the respawn (no control). */
+  private respawning = false;
+  private lastScrollX = 0;
+  private thrustSounding = false;
   private coinTracker!: CoinTracker;
+  private tutorial!: TutorialProgress;
+  private coinThisFrame = false;
 
   constructor() {
     super(SCENES.flight);
@@ -115,12 +171,13 @@ export class FlightScene extends Phaser.Scene {
       ? (this.registry.get(REGISTRY_KEYS.gravityOverride) as string | undefined)
       : undefined;
     this.gravityPlanet = (override && getPlanetById(override)) || this.levelPlanet;
+    this.training = this.levelPlanet.isDemo && !isTestLevel;
 
     this.run = createRunState({
       levelId: this.level.id,
       gravityPlanetId: this.gravityPlanet.id,
       gravityOverridden: this.gravityPlanet.id !== this.levelPlanet.id,
-      isTraining: this.levelPlanet.isDemo && !isTestLevel,
+      isTraining: this.training,
       parTimeSeconds: this.level.parTimeSeconds,
       coinsTotal: this.level.coins.length,
     });
@@ -129,12 +186,21 @@ export class FlightScene extends Phaser.Scene {
     this.countdownMs = 0;
     this.reported = false;
     this.asteroids = [];
+    this.beacons = [];
+    this.gateSparks = [];
     this.velocity = { x: 0, y: 0 };
+    this.drift = { x: 0, y: 0 };
     this.onGround = true;
     this.tiltDeg = 0;
     this.facing = 1;
     this.levelSeconds = 0;
+    this.furthestX = this.level.start.x;
+    this.invulnerableUntil = 0;
+    this.respawning = false;
+    this.lastScrollX = 0;
+    this.thrustSounding = false;
     this.coinTracker = new CoinTracker(this.level.coins.map((c) => c.id));
+    this.tutorial = new TutorialProgress();
   }
 
   create(): void {
@@ -144,62 +210,90 @@ export class FlightScene extends Phaser.Scene {
     }
 
     const { width } = this.level;
-    ensureTextures(this, this.level.asteroids);
+    ensureTextures(this);
     // A restart from the pause screen must not inherit the paused clock or tweens.
     this.time.paused = false;
     this.tweens.resumeAll();
 
-    const background = getPlanetPalette(this.levelPlanet).background;
-    this.cameras.main.setBounds(0, 0, width, LEVEL_HEIGHT).setBackgroundColor(background);
+    const palette = getPlanetPalette(this.levelPlanet);
+    this.cameras.main.setBounds(0, 0, width, LEVEL_HEIGHT).setBackgroundColor(palette.background);
     // World bounds: ceiling, left and right walls, and the ground surface as the floor.
     this.physics.world.setBounds(0, 0, width, LEVEL_GROUND_Y);
 
-    this.createBackground();
+    this.backdrop = new BackdropLayers(
+      this,
+      this.levelPlanet.id,
+      width,
+      hexToColour(palette.primary),
+    );
     this.createGround();
     this.createFinishGate();
+    this.createCheckpoints();
     this.createCoins();
     this.createAsteroids();
+    if (this.level.hazards?.length) {
+      const nearColour = BACKDROPS[this.levelPlanet.id]?.nearColour ?? '#ffffff';
+      this.hazardLayer = new HazardLayer(this, this.level.hazards, palette.secondary, nearColour);
+    } else {
+      this.hazardLayer = undefined;
+    }
     this.createShip();
     this.createControls();
 
     this.deadZoneGuide = this.add.graphics().setScrollFactor(0).setDepth(50).setVisible(false);
     this.applyDebug(Boolean(this.registry.get(REGISTRY_KEYS.debug)));
     this.updateCamera(1);
+    this.lastScrollX = this.cameras.main.scrollX;
 
     if (!this.scene.isActive(SCENES.hud)) this.scene.launch(SCENES.hud);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => audio.setThrust(false));
     this.installDebugHook();
   }
 
   override update(time: number, deltaMs: number): void {
-    if (this.run.status === 'paused') return;
+    if (this.run.status === 'paused') {
+      this.setThrustSound(false);
+      return;
+    }
     const dt = Math.min(deltaMs / 1000, tuning.maxFrameDeltaSeconds);
 
     if (this.run.status === 'countdown') this.advanceCountdown(dt);
-    const flying = this.run.status === 'playing';
+    const flying = this.run.status === 'playing' && !this.respawning;
     // Hazards are frozen until "GO", so every attempt starts from the same layout.
     if (flying) this.levelSeconds += dt;
     this.moveAsteroids(dt);
 
     const input = flying ? this.readFlightInput() : NO_INPUT;
+    this.coinThisFrame = false;
     if (flying) this.stepShip(input, dt);
 
     // Step Arcade Physics ourselves so it uses exactly the same dt as the flight model.
     this.physics.world.update(time, dt * 1000);
 
-    if (this.run.status === 'playing') {
+    if (this.run.status === 'playing' && !this.respawning) {
       this.resolveBounds();
       this.run.elapsedMs += dt * 1000;
       if (this.run.countdown === 0 && this.run.elapsedMs >= tuning.goDisplayMs) {
         this.run.countdown = null;
       }
+      this.furthestX = Math.max(this.furthestX, this.ship.x);
+      this.updateCheckpoints();
+      this.updateTutorial(input, dt);
     }
 
+    this.setThrustSound(flying && input.thrust);
     this.updateShipVisuals(input, dt);
     this.updateCamera(dt);
+    const scrollX = this.cameras.main.scrollX;
+    this.backdrop.update(scrollX - this.lastScrollX, dt);
+    this.lastScrollX = scrollX;
+    this.hazardLayer?.update(this.levelSeconds, dt, this.ship.x, this.ship.y);
+    this.updateGate(dt);
     this.publishTelemetry(input);
   }
 
   private advanceCountdown(dt: number): void {
+    const before = this.run.countdown;
     this.countdownMs += dt * 1000;
     const step = Math.floor(this.countdownMs / tuning.countdownStepMs);
     if (step >= 3) {
@@ -208,48 +302,30 @@ export class FlightScene extends Phaser.Scene {
     } else {
       this.run.countdown = 3 - step;
     }
+    if (this.run.countdown !== before) audio.play(this.run.countdown === 0 ? 'go' : 'countdown');
   }
 
   // ── Setup ──────────────────────────────────────────────────────────────────
-
-  private createBackground(): void {
-    const { width } = this.level;
-    const groundY = LEVEL_GROUND_Y;
-    const rand = seededRandom(1234);
-    // Three parallax star layers: far (slow, dim, small) to near (fast, bright, larger).
-    const layers = [
-      { factor: 0.12, count: 160, size: [0.6, 1.3], alpha: [0.25, 0.55] },
-      { factor: 0.35, count: 120, size: [1.0, 1.8], alpha: [0.4, 0.75] },
-      { factor: 0.7, count: 70, size: [1.6, 2.6], alpha: [0.6, 1.0] },
-    ] as const;
-    for (const layer of layers) {
-      const layerWidth = GAME_WIDTH + (width - GAME_WIDTH) * layer.factor + 200;
-      const g = this.add.graphics().setScrollFactor(layer.factor, 1);
-      for (let i = 0; i < layer.count; i++) {
-        const size = layer.size[0] + rand() * (layer.size[1] - layer.size[0]);
-        g.fillStyle(0xffffff, layer.alpha[0] + rand() * (layer.alpha[1] - layer.alpha[0]));
-        g.fillCircle(rand() * layerWidth, rand() * (groundY - 20), size);
-      }
-    }
-
-    // Atmospheric glow above the horizon, in the planet's primary colour.
-    const glow = this.add.graphics().setScrollFactor(0, 1);
-    const colour = hexToColour(getPlanetPalette(this.levelPlanet).primary);
-    glow.fillGradientStyle(colour, colour, colour, colour, 0, 0, 0.28, 0.28);
-    glow.fillRect(0, groundY - 260, GAME_WIDTH, 260);
-  }
 
   private createGround(): void {
     const { width } = this.level;
     const groundY = LEVEL_GROUND_Y;
     const surface = hexToColour(getPlanetPalette(this.levelPlanet).secondary);
-    const g = this.add.graphics();
-    g.fillStyle(shadeColour(surface, 0.55));
+    const g = this.add.graphics().setDepth(2);
+    g.fillGradientStyle(
+      shadeColour(surface, 0.62),
+      shadeColour(surface, 0.62),
+      shadeColour(surface, 0.3),
+      shadeColour(surface, 0.3),
+      1,
+    );
     g.fillRect(0, groundY, width, LEVEL_HEIGHT - groundY);
-    g.fillStyle(surface);
-    g.fillRect(0, groundY, width, 6);
+    g.fillStyle(surface, 0.9);
+    g.fillRect(0, groundY, width, 4);
+    g.fillStyle(0xffffff, 0.25);
+    g.fillRect(0, groundY, width, 1);
     const rand = seededRandom(99);
-    g.fillStyle(0x000000, 0.18);
+    g.fillStyle(0x000000, 0.16);
     for (let x = 40; x < width; x += 90 + rand() * 120) {
       g.fillEllipse(x, groundY + 22 + rand() * 40, 20 + rand() * 50, 6 + rand() * 8);
     }
@@ -259,31 +335,53 @@ export class FlightScene extends Phaser.Scene {
     const { finish } = this.level;
     const groundY = LEVEL_GROUND_Y;
     const centerX = finish.x + finish.width / 2;
-    this.gateField = this.add
-      .rectangle(centerX, groundY / 2, finish.width, groundY, 0x7ef9ff, 0.16)
-      .setDepth(1);
+    const curtainKey = ensureCanvasTexture(this, 'gate-curtain', 64, 256, (ctx) => {
+      const g = ctx.createLinearGradient(0, 0, 64, 0);
+      g.addColorStop(0, 'rgba(126,249,255,0)');
+      g.addColorStop(0.5, 'rgba(126,249,255,0.55)');
+      g.addColorStop(1, 'rgba(126,249,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 256);
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      for (let y = 0; y < 256; y += 32) ctx.fillRect(28, y, 8, 12);
+    });
+    this.gateCurtain = this.add
+      .image(centerX, groundY / 2, curtainKey)
+      .setDisplaySize(finish.width + 70, groundY)
+      .setDepth(1)
+      .setBlendMode(Phaser.BlendModes.ADD);
     this.tweens.add({
-      targets: this.gateField,
-      fillAlpha: 0.32,
+      targets: this.gateCurtain,
+      alpha: 0.55,
       duration: 700,
       yoyo: true,
       repeat: -1,
       ease: 'Sine.easeInOut',
     });
-    const posts = this.add.graphics().setDepth(2);
-    posts.fillStyle(0x7ef9ff);
-    posts.fillRect(finish.x - 6, 0, 8, groundY);
-    posts.fillRect(finish.x + finish.width - 2, 0, 8, groundY);
-    for (let y = 30; y < groundY; y += 80) {
-      posts.fillStyle(0xffffff, 0.5);
-      posts.fillTriangle(centerX - 14, y, centerX - 14, y + 28, centerX + 12, y + 14);
+    for (const x of [finish.x - 4, finish.x + finish.width + 4]) {
+      this.add
+        .image(x, groundY / 2, ATLAS, FRAMES.pylon)
+        .setDisplaySize(28, groundY)
+        .setDepth(2);
+    }
+    const rand = seededRandom(5);
+    for (let i = 0; i < 26; i++) {
+      const image = this.add
+        .image(finish.x + rand() * finish.width, rand() * groundY, ATLAS, FRAMES.dot)
+        .setTint(GATE_COLOUR)
+        .setScale(0.3 + rand() * 0.5)
+        .setAlpha(0.8)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(2);
+      this.gateSparks.push({ image, speed: 60 + rand() * 120 });
     }
     this.add
-      .text(finish.x - 24, 90, 'FINISH', {
+      .text(finish.x - 30, 90, 'WARP GATE', {
         fontFamily: 'system-ui, sans-serif',
-        fontSize: '40px',
+        fontSize: '36px',
         fontStyle: 'bold',
         color: '#7ef9ff',
+        shadow: { offsetX: 0, offsetY: 0, color: '#7ef9ff', blur: 12, fill: true },
       })
       .setOrigin(1, 0.5)
       .setDepth(2);
@@ -293,33 +391,37 @@ export class FlightScene extends Phaser.Scene {
     this.finishZone = zone;
   }
 
+  private createCheckpoints(): void {
+    for (const cp of this.level.checkpoints ?? []) {
+      const image = this.add
+        .image(cp.x, LEVEL_GROUND_Y - 40, ATLAS, FRAMES.beacon)
+        .setTint(0x8892a6)
+        .setDepth(3);
+      this.beacons.push({ image, x: cp.x, lit: false });
+    }
+  }
+
   private createCoins(): void {
     this.coins = this.physics.add.staticGroup();
-    const textureSize = COIN_RADIUS * 2 + 4;
     const hitRadius = COIN_RADIUS * tuning.coinHitboxScale;
     for (const spawn of this.level.coins) {
-      const coin = this.coins.create(spawn.x, spawn.y, TEXTURES.coin) as StaticImage;
-      coin.setData('id', spawn.id);
-      coin.body.setCircle(hitRadius, textureSize / 2 - hitRadius, textureSize / 2 - hitRadius);
-      // "Spinning" coin: squash horizontally. Visual only (the static body is unaffected).
-      this.tweens.add({
-        targets: coin,
-        scaleX: 0.25,
-        duration: 600 + (spawn.x % 7) * 40,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut',
-      });
+      const coin = this.coins.create(spawn.x, spawn.y, ATLAS, 'coin-0') as StaticSprite;
+      coin.setData('id', spawn.id).setDepth(5);
+      coin.body.setCircle(hitRadius, COIN_FRAME / 2 - hitRadius, COIN_FRAME / 2 - hitRadius);
+      coin.play({ key: ANIMS.coin, startFrame: spawn.x % 12 });
     }
   }
 
   private createAsteroids(): void {
     for (const spawn of this.level.asteroids) {
       const start = spawn.patrol ? patrolPosition(spawn.patrol, 0) : { x: spawn.x, y: spawn.y };
-      const image = this.physics.add.image(start.x, start.y, asteroidTextureKey(spawn));
-      const hitRadius = spawn.radius * tuning.asteroidHitboxScale;
-      const half = image.width / 2;
-      image.body.setCircle(hitRadius, half - hitRadius, half - hitRadius);
+      const image = this.physics.add.image(start.x, start.y, ATLAS, obstacleFrame(spawn));
+      const scale = spawn.radius / OBSTACLE_PAINTED_RADIUS;
+      image.setScale(scale).setDepth(5);
+      // Body radius and offset are in frame pixels (Arcade scales both with the sprite).
+      const frameRadius = (spawn.radius * tuning.asteroidHitboxScale) / scale;
+      const offset = OBSTACLE_FRAME / 2 - frameRadius;
+      image.body.setCircle(frameRadius, offset, offset);
       image.body.setAllowGravity(false);
       image.body.setImmovable(true);
       // Positions are driven by the level data each frame, not by physics integration.
@@ -332,13 +434,17 @@ export class FlightScene extends Phaser.Scene {
   private createShip(): void {
     const { start } = this.level;
     this.flame = this.add
-      .image(start.x, start.y, TEXTURES.flame)
+      .sprite(start.x, start.y, ATLAS, 'flame-0')
       .setOrigin(0.5, 0)
-      .setVisible(false);
-    this.booster = this.add.image(start.x, start.y, TEXTURES.booster).setVisible(false);
-    this.ship = this.physics.add.image(start.x, start.y, TEXTURES.ship).setDepth(10);
-    this.flame.setDepth(9);
-    this.booster.setDepth(9);
+      .setVisible(false)
+      .setDepth(9)
+      .play(ANIMS.flame);
+    this.booster = this.add
+      .sprite(start.x, start.y, ATLAS, 'booster-0')
+      .setVisible(false)
+      .setDepth(9)
+      .play(ANIMS.booster);
+    this.ship = this.physics.add.image(start.x, start.y, ATLAS, FRAMES.ship).setDepth(10);
 
     const r = tuning.shipHitboxRadius;
     this.ship.body.setCircle(r, SHIP_SIZE.width / 2 - r, SHIP_SIZE.height / 2 - r);
@@ -347,7 +453,7 @@ export class FlightScene extends Phaser.Scene {
     this.ship.body.setBounce(0, 0);
 
     this.physics.add.overlap(this.ship, this.coins, (_ship, coin) => {
-      this.collectCoin(coin as StaticImage);
+      this.collectCoin(coin as StaticSprite);
     });
     this.physics.add.overlap(
       this.ship,
@@ -451,19 +557,28 @@ export class FlightScene extends Phaser.Scene {
       this.onGround,
     );
     this.velocity = result.velocity;
+    // Wind and dust gusts act on a separate drift velocity (exact, frame-rate independent).
+    const push = windAt(this.level.hazards, this.ship.x, this.ship.y, this.levelSeconds);
+    const drift = stepDrift(this.drift, push, tuning.windDriftDamping, dt);
+    this.drift = drift.drift;
     // Arcade integrates position as velocity × dt, so passing displacement ÷ dt makes it move by
     // exactly the analytic displacement (frame-rate independent positions, not just velocities).
-    this.ship.body.setVelocity(result.displacement.x / dt, result.displacement.y / dt);
+    this.ship.body.setVelocity(
+      (result.displacement.x + drift.displacement.x) / dt,
+      (result.displacement.y + drift.displacement.y) / dt,
+    );
     if (input.horizontal !== 0) this.facing = input.horizontal;
   }
 
-  /** Zero the velocity component pushing into a world bound (ceiling, walls, ground). */
+  /** Zero the velocity components pushing into a world bound (ceiling, walls, ground). */
   private resolveBounds(): void {
     const blocked = this.ship.body.blocked;
     if (blocked.down && this.velocity.y > 0) this.velocity.y = 0;
     if (blocked.up && this.velocity.y < 0) this.velocity.y = 0;
     if (blocked.left && this.velocity.x < 0) this.velocity.x = 0;
     if (blocked.right && this.velocity.x > 0) this.velocity.x = 0;
+    if ((blocked.down && this.drift.y > 0) || (blocked.up && this.drift.y < 0)) this.drift.y = 0;
+    if ((blocked.left && this.drift.x < 0) || (blocked.right && this.drift.x > 0)) this.drift.x = 0;
     this.onGround = blocked.down;
   }
 
@@ -477,27 +592,66 @@ export class FlightScene extends Phaser.Scene {
     }
   }
 
+  private updateCheckpoints(): void {
+    const passed = lastPassedCheckpoint(this.level.checkpoints, this.furthestX);
+    for (const beacon of this.beacons) {
+      if (beacon.lit || !passed || beacon.x > passed.x) continue;
+      beacon.lit = true;
+      beacon.image.setTint(0x7dffa8);
+      this.tweens.add({ targets: beacon.image, scale: 1.4, duration: 180, yoyo: true });
+      this.showMessage('Checkpoint');
+      audio.play('checkpoint');
+    }
+  }
+
+  private updateTutorial(input: FlightInput, dt: number): void {
+    const prompt = activePrompt(this.level.tutorialPrompts, this.ship.x, this.tutorial.completed);
+    const done = this.tutorial.update(
+      prompt,
+      { thrust: input.thrust, steer: input.horizontal !== 0, coin: this.coinThisFrame },
+      dt,
+    );
+    if (done) {
+      this.run.promptDoneUntilMs = this.run.elapsedMs + 1100;
+      audio.play('prompt');
+    }
+  }
+
+  private showMessage(text: string, ms = 1500): void {
+    this.run.message = text;
+    this.run.messageUntilMs = this.run.elapsedMs + ms;
+  }
+
+  private setThrustSound(on: boolean): void {
+    if (on === this.thrustSounding) return;
+    this.thrustSounding = on;
+    audio.setThrust(on);
+  }
+
   private updateShipVisuals(input: FlightInput, dt: number): void {
     const ship = this.ship;
     const flying = ship.visible && this.run.status !== 'complete';
 
-    const targetTilt = (this.velocity.x / tuning.maxHorizontalSpeed) * tuning.maxTiltDegrees;
+    const vx = this.velocity.x + this.drift.x;
+    const targetTilt = (vx / tuning.maxHorizontalSpeed) * tuning.maxTiltDegrees;
     this.tiltDeg += (targetTilt - this.tiltDeg) * (1 - Math.exp(-tuning.tiltResponsiveness * dt));
     ship.setAngle(this.tiltDeg);
     ship.setFlipX(this.facing < 0);
+    // Blink while invulnerable after a respawn.
+    const safe = this.levelSeconds < this.invulnerableUntil;
+    ship.setAlpha(safe ? 0.45 + 0.4 * Math.sin(this.levelSeconds * 30) : 1);
 
     const rot = ship.rotation;
     const sin = Math.sin(rot);
     const cos = Math.cos(rot);
 
     // Main flame under the nozzle, pointing "down" relative to the ship.
-    const flameOffset = 15;
+    const flameOffset = 14;
     this.flame.setVisible(flying && input.thrust);
     if (this.flame.visible) {
       this.flame
         .setPosition(ship.x - sin * flameOffset, ship.y + cos * flameOffset)
-        .setRotation(rot)
-        .setScale(0.9 + Math.random() * 0.15, 0.8 + Math.random() * 0.35);
+        .setRotation(rot);
     }
 
     // Rear booster while steering.
@@ -510,8 +664,14 @@ export class FlightScene extends Phaser.Scene {
         .setPosition(ship.x + lx * cos - ly * sin, ship.y + lx * sin + ly * cos)
         .setRotation(rot)
         .setFlipX(this.facing < 0)
-        .setOrigin(this.facing > 0 ? 1 : 0, 0.5)
-        .setScale(0.85 + Math.random() * 0.3, 1);
+        .setOrigin(this.facing > 0 ? 1 : 0, 0.5);
+    }
+  }
+
+  private updateGate(dt: number): void {
+    for (const spark of this.gateSparks) {
+      spark.image.y -= spark.speed * dt;
+      if (spark.image.y < 0) spark.image.y += LEVEL_GROUND_Y;
     }
   }
 
@@ -519,7 +679,7 @@ export class FlightScene extends Phaser.Scene {
     const cam = this.cameras.main;
     const target = lookAheadTarget(
       this.ship.x,
-      this.velocity.x,
+      this.velocity.x + this.drift.x,
       tuning.cameraLookAheadSeconds,
       tuning.cameraMaxLookAhead,
     );
@@ -549,14 +709,17 @@ export class FlightScene extends Phaser.Scene {
   private publishTelemetry(input: FlightInput): void {
     const x = this.ship.x;
     this.run.prompt =
-      this.level.tutorialPrompts?.find((p) => x >= p.fromX && x < p.toX)?.text ?? null;
+      activePrompt(this.level.tutorialPrompts, x, this.tutorial.completed)?.text ?? null;
+    if (this.run.message && this.run.elapsedMs >= this.run.messageUntilMs) this.run.message = null;
+    this.run.dust = dustDensityAt(this.level.hazards, x);
+    this.run.warning = hazardWarning(this.level.hazards, x);
     this.run.coinsCollected = this.coinTracker.collected;
     this.run.cameraScrollX = this.cameras.main.scrollX;
     this.run.ship = {
       x: this.ship.x,
       y: this.ship.y,
-      vx: this.velocity.x,
-      vy: this.velocity.y,
+      vx: this.velocity.x + this.drift.x,
+      vy: this.velocity.y + this.drift.y,
       onGround: this.onGround,
       thrusting: input.thrust,
     };
@@ -564,11 +727,13 @@ export class FlightScene extends Phaser.Scene {
 
   // ── Events ─────────────────────────────────────────────────────────────────
 
-  private collectCoin(coin: StaticImage): void {
+  private collectCoin(coin: StaticSprite): void {
     const id = coin.getData('id') as string;
     if (!this.coinTracker.collect(id)) return;
+    this.coinThisFrame = true;
+    audio.play('coin');
     coin.disableBody(false, false);
-    this.tweens.killTweensOf(coin);
+    coin.stop();
     this.tweens.add({
       targets: coin,
       scale: 1.8,
@@ -594,20 +759,21 @@ export class FlightScene extends Phaser.Scene {
       ease: 'Cubic.easeOut',
       onComplete: () => label.destroy(),
     });
-    this.burst(coin.x, coin.y, 0xffd23f, 6, 50, 300);
+    this.burst(coin.x, coin.y, 0xffd23f, 7, 55, 380, FRAMES.sparkle);
   }
 
   private crash(): void {
-    if (this.run.status !== 'playing') return;
-    this.run.status = 'crashed';
-    this.run.countdown = null;
+    if (this.run.status !== 'playing' || this.respawning) return;
+    if (this.levelSeconds < this.invulnerableUntil) return;
     const { x, y } = this.ship;
     this.ship.disableBody(true, true);
     this.flame.setVisible(false);
     this.booster.setVisible(false);
+    this.setThrustSound(false);
+    audio.play('crash');
 
-    this.burst(x, y, 0xffa94d, 22, 170, 750);
-    this.burst(x, y, 0xffffff, 10, 90, 450);
+    this.burst(x, y, 0xffa94d, 22, 170, 750, FRAMES.dot);
+    this.burst(x, y, 0xffffff, 10, 90, 450, FRAMES.sparkle);
     const ring = this.add.circle(x, y, 14).setStrokeStyle(5, 0xffd23f).setDepth(21);
     ring.isFilled = false;
     this.tweens.add({
@@ -627,24 +793,47 @@ export class FlightScene extends Phaser.Scene {
       onComplete: () => flash.destroy(),
     });
     this.cameras.main.shake(tuning.crashShakeDurationMs, tuning.crashShakeIntensity);
+
+    if (this.training) {
+      // Training: never a game over. Respawn at the last checkpoint (timer and coins kept).
+      this.respawning = true;
+      this.time.delayedCall(tuning.crashOverlayDelayMs, () => this.respawn());
+      return;
+    }
+    this.run.status = 'crashed';
+    this.run.countdown = null;
     this.time.delayedCall(tuning.crashOverlayDelayMs, () => this.report());
   }
 
+  private respawn(): void {
+    const point = respawnPoint(this.level.checkpoints, this.furthestX, this.level.start);
+    this.velocity = { x: 0, y: 0 };
+    this.drift = { x: 0, y: 0 };
+    this.ship.enableBody(true, point.x, point.y, true, true);
+    this.invulnerableUntil = this.levelSeconds + tuning.respawnInvulnerableMs / 1000;
+    this.respawning = false;
+    this.showMessage('Back to the last checkpoint');
+  }
+
   private complete(): void {
-    if (this.run.status !== 'playing') return;
+    if (this.run.status !== 'playing' || this.respawning) return;
     this.run.status = 'complete';
     this.run.countdown = null;
     this.velocity = { x: 0, y: 0 };
+    this.drift = { x: 0, y: 0 };
     this.ship.body.setVelocity(0, 0);
     this.ship.body.enable = false;
+    this.setThrustSound(false);
+    audio.play('complete');
     this.tweens.add({
-      targets: this.gateField,
-      fillAlpha: 0.7,
+      targets: this.gateCurtain,
+      alpha: 1,
+      scaleX: this.gateCurtain.scaleX * 1.6,
       duration: 150,
       yoyo: true,
       repeat: 2,
     });
-    this.burst(this.ship.x, this.ship.y, 0x7ef9ff, 16, 120, 600);
+    this.burst(this.ship.x, this.ship.y, GATE_COLOUR, 18, 130, 650, FRAMES.sparkle);
     this.time.delayedCall(tuning.completeResultsDelayMs, () => this.report());
   }
 
@@ -665,7 +854,7 @@ export class FlightScene extends Phaser.Scene {
     this.launch.onRunFinished(report);
   }
 
-  /** Simple shape-based particle burst (no particle emitter needed). */
+  /** Simple sprite-based particle burst. */
   private burst(
     x: number,
     y: number,
@@ -673,21 +862,24 @@ export class FlightScene extends Phaser.Scene {
     count: number,
     distance: number,
     duration: number,
+    frame: string,
   ): void {
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
       const dist = distance * (0.4 + Math.random() * 0.6);
       const spark = this.add
-        .image(x, y, TEXTURES.spark)
+        .image(x, y, ATLAS, frame)
         .setTint(colour)
-        .setScale(0.6 + Math.random() * 1.2)
+        .setScale(0.3 + Math.random() * 0.6)
+        .setBlendMode(Phaser.BlendModes.ADD)
         .setDepth(21);
       this.tweens.add({
         targets: spark,
         x: x + Math.cos(angle) * dist,
         y: y + Math.sin(angle) * dist,
         alpha: 0,
-        scale: 0.1,
+        scale: 0.05,
+        angle: Math.random() * 180,
         duration: duration * (0.7 + Math.random() * 0.3),
         ease: 'Cubic.easeOut',
         onComplete: () => spark.destroy(),
@@ -716,14 +908,16 @@ export class FlightScene extends Phaser.Scene {
       planet: this.gravityPlanet.name,
       x: this.ship.x,
       y: this.ship.y,
-      vx: this.velocity.x,
-      vy: this.velocity.y,
+      vx: this.velocity.x + this.drift.x,
+      vy: this.velocity.y + this.drift.y,
       coins: this.coinTracker.collected,
       elapsedMs: this.run.elapsedMs,
+      prompt: this.run.prompt,
       cameraScrollX: this.cameras.main.scrollX,
     });
     const teleport = (x: number, y: number) => {
       this.velocity = { x: 0, y: 0 };
+      this.drift = { x: 0, y: 0 };
       this.ship.body.reset(x, y);
     };
     const layout = () => ({

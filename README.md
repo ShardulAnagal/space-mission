@@ -4,6 +4,16 @@ A full-stack 2D space game. Fly a spaceship across the Milky Way, one planet at 
 
 > **Status:** Phase 1: core flight prototype (one test level with placeholder shapes).
 
+## Screenshots
+
+|                                                                                                   |                                                                                                             |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| ![Mercury training: step-by-step prompts under a huge Sun](docs/screenshots/mercury-tutorial.jpg) | ![Earth orbit: satellites, debris, Earth and the Moon](docs/screenshots/earth-orbit.jpg)                    |
+| ![Mars: a dust storm closing in](docs/screenshots/mars-dust.jpg)                                  | ![Jupiter: wind zones shown by streaks and chevrons; the Great Red Spot](docs/screenshots/jupiter-wind.jpg) |
+| ![Saturn: icy ring debris with the rings across the sky](docs/screenshots/saturn-rings.jpg)       | ![The Solar System map: the Sun, orbits and painted planets](docs/screenshots/system-map.jpg)               |
+
+All art and sound is generated in code. See [CREDITS.md](CREDITS.md).
+
 ## Documentation
 
 - [Game Design Document](docs/GDD.md): what the game is
@@ -41,17 +51,20 @@ The skeleton runs without a database.
 
 Press **Play** on the title screen, pick a star system on the galaxy map, then a planet on the system map, read its fact card and press **Launch** (or Enter). After the 3-2-1-GO countdown, fly to the finish gate, collecting coins and avoiding asteroids.
 
-| Key                  | Action                                     |
-| -------------------- | ------------------------------------------ |
-| ↑ / W / Space (hold) | Thrust upwards                             |
-| ← → / A D            | Steer (acceleration, drag, capped speed)   |
-| P / Esc              | Pause / resume                             |
-| R                    | Restart (also Retry on the results screen) |
-| Enter / Esc on menus | Confirm / go back                          |
+| Key                  | Action                                         |
+| -------------------- | ---------------------------------------------- |
+| ↑ / W / Space (hold) | Thrust upwards                                 |
+| ← → / A D            | Steer (acceleration, drag, capped speed)       |
+| P / Esc              | Pause / resume                                 |
+| R                    | Restart (also Retry on the results screen)     |
+| M                    | Mute / unmute (also the 🔊 button during play) |
+| Enter / Esc on menus | Confirm / go back                              |
 
 - **Stars:** ★ finish, ★★ at least 70% of the coins, ★★★ every coin at or under the par time. The Mercury and Venus training levels give no stars but unlock Earth.
 - **Unlocking:** finishing a level opens the next one. A new star system needs a total number of stars (shown on the galaxy map) and every level of the previous system completed.
-- **Saving:** as a guest, progress is saved in your browser (Settings → Reset progress wipes it). **Create account** on the title screen to save it to the cloud and appear on leaderboards: your guest progress is added to the account. Accounts need only a username and password; there is no password reset yet.
+- **Saving:** as a guest, progress is saved in your browser (Settings → Reset progress wipes it). **Create account** on the title screen to save it to the cloud and appear on leaderboards: your guest progress is added to the account. Accounts need only a username and password; there is no password reset yet. Settings → Delete account removes the account and all its data (password required).
+- **Planets:** each Solar System planet has its own hazard. Earth has satellites and debris, Mars has dust storms, Jupiter and Neptune have wind zones (shown by streaks, with a warning before each), Saturn has icy ring bands, and Uranus has diagonal hazards. Mercury and Venus are training levels: prompts appear one step at a time, and a crash just sends you back to the last checkpoint.
+- **Sound:** music and effects are generated live and start after your first click or key press. Volumes and mute are in Settings.
 - **Coins:** you bank coins when you beat your best coin count on a level (only the extra coins), so replays can't farm them. The shop comes later.
 - **Score:** coins × 100 + 50 per second under par. Leaderboards rank fastest time and best score per level, and total stars overall.
 
@@ -59,7 +72,8 @@ Press **Play** on the title screen, pick a star system on the galaxy map, then a
 
 - **Title → Dev tools** (`/dev`): unlock everything (a switch that doesn't touch your save), reset progress, and a level jump list for all 12 levels plus the Phase 1 flight test level.
 - Inside a level: **1–8** replays the level with a Solar System planet's gravity (results aren't saved); **0** restores the level's own gravity. **\`** (backtick) toggles the debug overlay, and **◂ Tuning (dev)** (top right) changes the flight feel live. All tuning values live in [`apps/client/src/game/tuning.ts`](apps/client/src/game/tuning.ts).
-- Levels live in [`packages/shared/src/levels/data/`](packages/shared/src/levels/data/), one file each, and are validated by the tests.
+- Levels live in [`packages/shared/src/levels/data/`](packages/shared/src/levels/data/), one file each (including their hazards and checkpoints), and are validated by the tests.
+- Add `&clean` to a level URL to hide the dev HUD (for screenshots).
 
 ## Scripts (from the repo root)
 
@@ -71,7 +85,8 @@ Press **Play** on the title screen, pick a star system on the galaxy map, then a
 | `npm run lint`              | ESLint over the whole repo                                                                                                                                                                                                |
 | `npm run test`              | Run Vitest in every workspace                                                                                                                                                                                             |
 | `npm run format`            | Format with Prettier (`format:check` to verify only)                                                                                                                                                                      |
-| `npm run check`             | typecheck + lint + format check + tests                                                                                                                                                                                   |
+| `npm run check:credits`     | Fail if a file in `apps/client/public/assets/` has no CREDITS.md entry                                                                                                                                                    |
+| `npm run check`             | typecheck + lint + format check + credits check + tests                                                                                                                                                                   |
 | `npm run smoke`             | Browser smoke test against a running `npm run dev` (uses your installed Google Chrome; `-- --play` plays as a guest, creates an account, checks the leaderboard, logs out and in, then the dev tools; needs the database) |
 | `npm run db:up` / `db:down` | Start / stop the local PostgreSQL container                                                                                                                                                                               |
 

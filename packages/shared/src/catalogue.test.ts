@@ -68,7 +68,8 @@ describe('content catalogue', () => {
     }
   });
 
-  it('uses real relative surface gravity in the Solar System', () => {
+  // NASA Planetary Fact Sheet gravity ÷ 9.8 m/s² (see docs/FACTS.md).
+  it('uses NASA relative surface gravity in the Solar System', () => {
     const gravity = Object.fromEntries(
       getStarSystems()[0]!.planets.map((p) => [p.name, p.gravityMultiplier]),
     );
@@ -77,10 +78,10 @@ describe('content catalogue', () => {
       Venus: 0.91,
       Earth: 1.0,
       Mars: 0.38,
-      Jupiter: 2.53,
-      Saturn: 1.07,
+      Jupiter: 2.36,
+      Saturn: 0.92,
       Uranus: 0.89,
-      Neptune: 1.14,
+      Neptune: 1.12,
     });
   });
 

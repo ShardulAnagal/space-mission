@@ -127,6 +127,38 @@ try {
     expect(counting.status === 'countdown', `expected countdown, got ${counting.status}`);
     await page.waitForTimeout(400);
     await shot('countdown');
+
+    // ── The tutorial: each step appears only after the previous one is done ──
+    await waitForStatus('playing');
+    const promptNow = async () => (await debug()).prompt ?? '';
+    const waitForPrompt = (fragment) =>
+      page.waitForFunction(
+        (f) => (window.__SPACE_MISSION_DEBUG__.snapshot().prompt ?? '').includes(f),
+        fragment,
+        { timeout: 5000 },
+      );
+    await waitForPrompt('to fly upwards');
+    await shot('tutorial-thrust');
+    await page.keyboard.down('ArrowUp');
+    await page.waitForTimeout(700);
+    await page.keyboard.up('ArrowUp');
+    await waitForPrompt('steer right');
+    await page.keyboard.down('ArrowRight');
+    await page.waitForTimeout(600);
+    await page.keyboard.up('ArrowRight');
+    await waitForPrompt('collect it');
+    await shot('tutorial-coin');
+    const first = (await page.evaluate(() => window.__SPACE_MISSION_DEBUG__.layout())).coins[0];
+    await page.evaluate(
+      ([x, y]) => window.__SPACE_MISSION_DEBUG__.teleport(x, y),
+      [first.x, first.y],
+    );
+    await page.waitForFunction(
+      () => !(window.__SPACE_MISSION_DEBUG__.snapshot().prompt ?? '').includes('collect it'),
+      null,
+      { timeout: 5000 },
+    );
+    console.log(`tutorial steps appeared in order (now: "${await promptNow()}")`);
     const layout = await finishLevel();
     const coinsText = await page.innerText('[data-testid="results-coins"]');
     expect(coinsText.startsWith(`${layout.coins.length} / ${layout.coins.length}`), coinsText);
@@ -210,6 +242,26 @@ try {
     expect((await page.innerText('[data-testid="account-name"]')) === username, 'account name');
     await shot('title-account');
     console.log('logout and login OK');
+
+    // ── Every Solar System level renders (art, hazards) without console errors ──
+    for (const id of [
+      'sol-mercury-demo',
+      'sol-venus-demo',
+      'sol-earth',
+      'sol-mars',
+      'sol-jupiter',
+      'sol-saturn',
+      'sol-uranus',
+      'sol-neptune',
+    ]) {
+      await page.goto(`${url}/play/${id}?dev=1`, { waitUntil: 'networkidle' });
+      await waitForGame();
+      await waitForStatus('playing');
+      await page.evaluate(() => window.__SPACE_MISSION_DEBUG__.teleport(2400, 300));
+      await page.waitForTimeout(600);
+      await shot(`level-${id}`);
+    }
+    console.log('all 8 Solar System levels rendered');
 
     // ── Dev tools on the Phase 1 test level ──
     await page.goto(`${url}/dev`, { waitUntil: 'networkidle' });

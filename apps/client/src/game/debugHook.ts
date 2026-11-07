@@ -10,6 +10,8 @@ export interface DebugSnapshot {
   vy: number;
   coins: number;
   elapsedMs: number;
+  /** Tutorial prompt currently shown, if any. */
+  prompt: string | null;
   cameraScrollX: number;
 }
 

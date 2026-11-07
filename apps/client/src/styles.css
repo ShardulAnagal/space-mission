@@ -1212,3 +1212,69 @@ kbd {
   margin: 0;
   font-size: 0.9rem;
 }
+
+/* ── Phase 4: audio controls ─────────────────────────────────────────────── */
+
+.mute-button {
+  margin-left: auto;
+  font-size: 1.1rem;
+  padding: 4px 12px;
+}
+
+.volume-row {
+  display: grid;
+  grid-template-columns: 9em 1fr 3.5em;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.volume-row output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+/* ── Phase 4: painted planet icons, Sun and orbits ───────────────────────── */
+
+.planet-icon {
+  display: block;
+  flex: none;
+  user-select: none;
+  transition:
+    transform 0.15s ease,
+    filter 0.15s ease;
+}
+
+.planet-icon--dimmed {
+  filter: grayscale(0.85) brightness(0.45);
+}
+
+.map-node:not(:disabled):hover .planet-icon,
+.map-node:not(:disabled):focus-visible .planet-icon {
+  transform: scale(1.08);
+}
+
+.map-sun {
+  position: absolute;
+  left: -180px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.map-orbit {
+  fill: none;
+  stroke: rgba(159, 184, 217, 0.18);
+  stroke-width: 1;
+}
+
+@media (max-width: 760px) {
+  .map-sun {
+    display: none;
+  }
+}
+
+.settings-danger {
+  border: 1px solid #5a2028;
+}

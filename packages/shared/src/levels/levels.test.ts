@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getMvpPlanets, getPlanetById } from '../catalogueQueries.js';
-import { coins, patrol, rock } from './builders.js';
+import { checkpoint, coins, dust, patrol, rock, wind } from './builders.js';
 import { DEFAULT_LEVEL_START, type LevelDefinition } from './levelTypes.js';
 import { getAllLevels, getLevel, LEVELS } from './registry.js';
 import { validateLevel } from './validateLevel.js';
@@ -214,5 +214,72 @@ describe('validateLevel', () => {
 
   it('rejects widths out of range', () => {
     expect(check({ width: 1000 }).join()).toContain('width 1000 must be between');
+  });
+});
+
+describe('validateLevel: hazards, checkpoints and prompts', () => {
+  const base: LevelDefinition = {
+    id: 'test',
+    width: 4000,
+    start: DEFAULT_LEVEL_START,
+    finish: { x: 3750, width: 60 },
+    coins: coins([[800, 400]]),
+    asteroids: [rock('a1', 2600, 300, 60)],
+    parTimeSeconds: 12,
+    minPlausibleTimeSeconds: 5,
+  };
+  const check = (changes: Partial<LevelDefinition>) => validateLevel({ ...base, ...changes });
+
+  it('accepts sensible hazards and checkpoints', () => {
+    expect(
+      check({
+        hazards: [
+          wind('w1', 1000, 1800, 400, 0, { gust: { periodSeconds: 4, minFactor: 0.3 } }),
+          dust('d1', 2000, 2800, 0.6, { push: { x: -200, y: 0 } }),
+        ],
+        checkpoints: [checkpoint('cp1', 1200, 700), checkpoint('cp2', 3200, 700)],
+      }),
+    ).toEqual([]);
+  });
+
+  it('rejects hazards that start on top of the player or run past the gate', () => {
+    expect(check({ hazards: [wind('w1', 400, 1200, 300)] }).join()).toContain(
+      'starts too close to the start',
+    );
+    expect(check({ hazards: [wind('w1', 1000, 3900, 300)] }).join()).toContain(
+      'extends past the finish gate',
+    );
+  });
+
+  it('rejects winds the ship cannot fight', () => {
+    expect(check({ hazards: [wind('w1', 1000, 1800, 2000)] }).join()).toContain('stronger than');
+    expect(check({ hazards: [wind('w1', 1000, 1800, 0, -900)] }).join()).toContain('stronger than');
+  });
+
+  it('checks gusts, bands and dust density', () => {
+    const fast = wind('w1', 1000, 1800, 300, 0, { gust: { periodSeconds: 0.5, minFactor: 0 } });
+    expect(check({ hazards: [fast] }).join()).toContain('gust period');
+    expect(
+      check({ hazards: [wind('w1', 1000, 1800, 300, 0, { top: 500, bottom: 400 })] }).join(),
+    ).toContain('band');
+    expect(check({ hazards: [dust('d1', 1000, 1800, 1.2)] }).join()).toContain('density');
+  });
+
+  it('rejects checkpoints near asteroid paths, out of order, or past the gate', () => {
+    expect(check({ checkpoints: [checkpoint('cp1', 2600, 450)] }).join()).toContain(
+      'too close to asteroid a1',
+    );
+    expect(
+      check({ checkpoints: [checkpoint('cp1', 1500, 700), checkpoint('cp2', 1200, 700)] }).join(),
+    ).toContain('right of the previous');
+    expect(check({ checkpoints: [checkpoint('cp1', 3800, 700)] }).join()).toContain(
+      'beyond the finish',
+    );
+  });
+
+  it('rejects unknown prompt actions and duplicate hazard ids', () => {
+    const bad = [{ id: 'p', text: 'Go', fromX: 0, toX: 100, completeOn: 'dance' as never }];
+    expect(check({ tutorialPrompts: bad }).join()).toContain('unknown completeOn');
+    expect(check({ hazards: [wind('a1', 1000, 1800, 300)] })).toContain('duplicate id "a1"');
   });
 });

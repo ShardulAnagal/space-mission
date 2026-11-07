@@ -1,123 +1,151 @@
-import Phaser from 'phaser';
-import { COIN_RADIUS, type AsteroidSpawn } from '@space-mission/shared';
-import { seedFromString, seededRandom } from './logic/random';
+import type Phaser from 'phaser';
+import type { AsteroidSpawn } from '@space-mission/shared';
+import { buildAtlas, type AtlasItem } from '../art/atlas';
+import {
+  paintBeacon,
+  paintBooster,
+  paintCoin,
+  paintDebris,
+  paintDot,
+  paintFlame,
+  paintGatePylon,
+  paintIce,
+  paintRock,
+  paintSatellite,
+  paintShip,
+  paintSparkle,
+  paintStreak,
+} from '../art/sprites';
+import { seedFromString } from './logic/random';
 
 /**
- * Placeholder art generated at runtime from Graphics (no image files).
- * Phaser 4 removed `Create.GenerateTexture`; `Graphics#generateTexture` is the supported route.
+ * All small sprites are painted in code (src/art) and packed into ONE runtime texture atlas,
+ * so the whole game shares a single texture (no image files to download, one GPU texture).
  */
-export const TEXTURES = {
+export const ATLAS = 'sprites';
+
+export const FRAMES = {
   ship: 'ship',
+  sparkle: 'sparkle',
+  dot: 'dot',
+  streak: 'streak',
+  beacon: 'beacon',
+  pylon: 'pylon',
+} as const;
+
+export const ANIMS = {
   flame: 'flame',
   booster: 'booster',
-  coin: 'coin',
-  spark: 'spark',
+  coin: 'coin-spin',
 } as const;
 
 export const SHIP_SIZE = { width: 72, height: 40 } as const;
+/** Coin sprite size; the visual radius is COIN_RADIUS (16) inside a 40 px frame with glow. */
+export const COIN_FRAME = 40;
 
-export function asteroidTextureKey(asteroid: AsteroidSpawn): string {
-  return `asteroid-${asteroid.id}-${asteroid.radius}`;
+const FLAME_FRAMES = 6;
+const BOOSTER_FRAMES = 3;
+const COIN_FRAMES = 12;
+const ROCK_VARIANTS = 5;
+const ICE_VARIANTS = 3;
+const DEBRIS_VARIANTS = 2;
+/** Obstacle frames are painted at this size and scaled to each obstacle's radius. */
+export const OBSTACLE_FRAME = 160;
+
+function atlasItems(): AtlasItem[] {
+  const items: AtlasItem[] = [
+    { name: FRAMES.ship, w: SHIP_SIZE.width, h: SHIP_SIZE.height, paint: paintShip },
+    { name: FRAMES.sparkle, w: 32, h: 32, paint: paintSparkle },
+    { name: FRAMES.dot, w: 16, h: 16, paint: paintDot },
+    { name: FRAMES.streak, w: 96, h: 6, paint: paintStreak },
+    { name: FRAMES.beacon, w: 40, h: 80, paint: paintBeacon },
+    { name: FRAMES.pylon, w: 28, h: 256, paint: paintGatePylon },
+  ];
+  for (let i = 0; i < FLAME_FRAMES; i++) {
+    items.push({
+      name: `flame-${i}`,
+      w: 26,
+      h: 52,
+      paint: (c, w, h) => paintFlame(c, w, h, i, FLAME_FRAMES),
+    });
+  }
+  for (let i = 0; i < BOOSTER_FRAMES; i++) {
+    items.push({
+      name: `booster-${i}`,
+      w: 32,
+      h: 14,
+      paint: (c, w, h) => paintBooster(c, w, h, i),
+    });
+  }
+  for (let i = 0; i < COIN_FRAMES; i++) {
+    items.push({
+      name: `coin-${i}`,
+      w: COIN_FRAME,
+      h: COIN_FRAME,
+      paint: (c, w, h) => paintCoin(c, w, h, i, COIN_FRAMES),
+    });
+  }
+  const square = (name: string, paint: (c: CanvasRenderingContext2D, size: number) => void) =>
+    items.push({ name, w: OBSTACLE_FRAME, h: OBSTACLE_FRAME, paint: (c, w) => paint(c, w) });
+  for (let v = 0; v < ROCK_VARIANTS; v++) square(`rock-${v}`, (c, s) => paintRock(c, s, v));
+  for (let v = 0; v < ICE_VARIANTS; v++) square(`ice-${v}`, (c, s) => paintIce(c, s, v));
+  for (let v = 0; v < DEBRIS_VARIANTS; v++) square(`debris-${v}`, (c, s) => paintDebris(c, s, v));
+  square('satellite', (c, s) => paintSatellite(c, s));
+  return items;
 }
 
-function bake(
+/** Atlas frame for an obstacle: its kind, with a variant chosen from its id (stable per level). */
+export function obstacleFrame(spawn: AsteroidSpawn): string {
+  const hash = seedFromString(spawn.id);
+  switch (spawn.kind ?? 'rock') {
+    case 'ice':
+      return `ice-${hash % ICE_VARIANTS}`;
+    case 'debris':
+      return `debris-${hash % DEBRIS_VARIANTS}`;
+    case 'satellite':
+      return 'satellite';
+    default:
+      return `rock-${hash % ROCK_VARIANTS}`;
+  }
+}
+
+/** Builds the sprite atlas and animations once per game (idempotent across scene restarts). */
+export function ensureTextures(scene: Phaser.Scene): void {
+  if (!scene.textures.exists(ATLAS)) {
+    const { canvas, frames } = buildAtlas(atlasItems(), 1024);
+    const texture = scene.textures.addCanvas(ATLAS, canvas);
+    if (!texture) throw new Error('Could not create the sprite atlas');
+    for (const f of frames) texture.add(f.name, 0, f.x, f.y, f.w, f.h);
+  }
+  const anim = (key: string, prefix: string, count: number, frameRate: number) => {
+    if (scene.anims.exists(key)) return;
+    scene.anims.create({
+      key,
+      frames: Array.from({ length: count }, (_, i) => ({ key: ATLAS, frame: `${prefix}-${i}` })),
+      frameRate,
+      repeat: -1,
+    });
+  };
+  anim(ANIMS.flame, 'flame', FLAME_FRAMES, 24);
+  anim(ANIMS.booster, 'booster', BOOSTER_FRAMES, 20);
+  anim(ANIMS.coin, 'coin', COIN_FRAMES, 14);
+}
+
+/** Adds a texture painted by `paint` to the texture manager (once). */
+export function ensureCanvasTexture(
   scene: Phaser.Scene,
   key: string,
   width: number,
   height: number,
-  draw: (g: Phaser.GameObjects.Graphics) => void,
-) {
-  if (scene.textures.exists(key)) return;
-  const g = scene.make.graphics({}, false);
-  draw(g);
-  g.generateTexture(key, width, height);
-  g.destroy();
-}
-
-const v = (x: number, y: number) => new Phaser.Math.Vector2(x, y);
-
-/** Creates every texture the flight prototype needs (idempotent across scene restarts). */
-export function ensureTextures(scene: Phaser.Scene, asteroids: readonly AsteroidSpawn[]): void {
-  // Ship: side-view hull pointing right, cockpit bubble, and an engine nozzle underneath.
-  bake(scene, TEXTURES.ship, SHIP_SIZE.width, SHIP_SIZE.height, (g) => {
-    g.fillStyle(0x9aa7b8);
-    g.fillRect(29, 27, 14, 9); // nozzle
-    g.fillStyle(0x3a7bd5);
-    g.fillPoints([v(2, 22), v(14, 10), v(50, 8), v(70, 20), v(52, 30), v(12, 30)], true);
-    g.lineStyle(2, 0xffd23f);
-    g.strokePoints([v(2, 22), v(14, 10), v(50, 8), v(70, 20), v(52, 30), v(12, 30)], true);
-    g.fillStyle(0xbfe6ff);
-    g.fillEllipse(46, 16, 16, 9);
-    g.fillStyle(0x1e3f73);
-    g.fillRect(6, 19, 30, 3); // stripe
-  });
-
-  // Main thrust flame (points down, drawn below the nozzle).
-  bake(scene, TEXTURES.flame, 24, 48, (g) => {
-    g.fillStyle(0xff7a1a);
-    g.fillTriangle(1, 0, 23, 0, 12, 48);
-    g.fillStyle(0xffd23f);
-    g.fillTriangle(5, 0, 19, 0, 12, 32);
-    g.fillStyle(0xffffff);
-    g.fillTriangle(9, 0, 15, 0, 12, 14);
-  });
-
-  // Rear booster flame (points left) shown while steering.
-  bake(scene, TEXTURES.booster, 30, 14, (g) => {
-    g.fillStyle(0xff7a1a);
-    g.fillTriangle(30, 0, 30, 14, 0, 7);
-    g.fillStyle(0xffd23f);
-    g.fillTriangle(30, 3, 30, 11, 12, 7);
-  });
-
-  // Coin: gold disc with a lighter centre.
-  const d = COIN_RADIUS * 2 + 4;
-  bake(scene, TEXTURES.coin, d, d, (g) => {
-    const c = d / 2;
-    g.fillStyle(0xb8860b);
-    g.fillCircle(c, c, COIN_RADIUS);
-    g.fillStyle(0xffd23f);
-    g.fillCircle(c, c, COIN_RADIUS - 3);
-    g.fillStyle(0xfff3b0);
-    g.fillCircle(c - 3, c - 3, COIN_RADIUS - 10);
-  });
-
-  // Small white dot used for explosions and pickup sparkles.
-  bake(scene, TEXTURES.spark, 8, 8, (g) => {
-    g.fillStyle(0xffffff);
-    g.fillCircle(4, 4, 4);
-  });
-
-  // One irregular rock per asteroid, seeded from its id so it looks the same every run.
-  for (const asteroid of asteroids) {
-    const r = asteroid.radius;
-    const size = Math.ceil(r * 2 + 8);
-    bake(scene, asteroidTextureKey(asteroid), size, size, (g) => {
-      const rand = seededRandom(seedFromString(asteroid.id));
-      const c = size / 2;
-      const outline: Phaser.Math.Vector2[] = [];
-      const corners = 14;
-      for (let i = 0; i < corners; i++) {
-        const angle = (i / corners) * Math.PI * 2;
-        const radius = r * (0.86 + rand() * 0.14);
-        outline.push(v(c + Math.cos(angle) * radius, c + Math.sin(angle) * radius));
-      }
-      g.fillStyle(0x6b5d52);
-      g.fillPoints(outline, true);
-      g.lineStyle(3, 0x3f362f);
-      g.strokePoints(outline, true);
-      g.fillStyle(0x857566);
-      g.fillCircle(c - r * 0.25, c - r * 0.3, r * 0.35);
-      g.fillStyle(0x4f443b);
-      for (let i = 0; i < 4; i++) {
-        const angle = rand() * Math.PI * 2;
-        const dist = rand() * r * 0.55;
-        g.fillCircle(
-          c + Math.cos(angle) * dist,
-          c + Math.sin(angle) * dist,
-          r * (0.08 + rand() * 0.12),
-        );
-      }
-    });
-  }
+  paint: (ctx: CanvasRenderingContext2D) => void,
+): string {
+  if (scene.textures.exists(key)) return key;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('2D canvas not available');
+  paint(ctx);
+  scene.textures.addCanvas(key, canvas);
+  return key;
 }

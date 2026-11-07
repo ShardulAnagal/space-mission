@@ -21,6 +21,9 @@ export function createGame(parent: HTMLElement, options: GameOptions): Phaser.Ga
     height: GAME_HEIGHT,
     backgroundColor: '#05060f',
     banner: false,
+    // All sound goes through the shared AudioManager (src/audio), so music survives screen
+    // changes; Phaser's own sound system is not used.
+    audio: { noAudio: true },
     scale: {
       // The preview fills its box edge to edge (cropping); gameplay always shows the whole view.
       mode: flight ? Phaser.Scale.FIT : Phaser.Scale.ENVELOP,

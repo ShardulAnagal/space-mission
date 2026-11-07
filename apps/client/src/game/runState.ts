@@ -17,6 +17,15 @@ export interface RunState {
   countdown: number | null;
   /** Tutorial prompt for the ship's current position, if any. */
   prompt: string | null;
+  /** Run time (ms) until which "Nice!" feedback for a completed tutorial step is shown. */
+  promptDoneUntilMs: number;
+  /** Short banner (checkpoint reached, respawned), shown until `messageUntilMs` of run time. */
+  message: string | null;
+  messageUntilMs: number;
+  /** Dust overlay strength at the ship (0–1). */
+  dust: number;
+  /** Heads-up for the next hazard just ahead (e.g. "Wind ahead →"), or null. */
+  warning: string | null;
   coinsCollected: number;
   coinsTotal: number;
   elapsedMs: number;
@@ -47,6 +56,11 @@ export function createRunState(init: {
     status: 'countdown',
     countdown: 3,
     prompt: null,
+    promptDoneUntilMs: 0,
+    message: null,
+    messageUntilMs: 0,
+    dust: 0,
+    warning: null,
     coinsCollected: 0,
     elapsedMs: 0,
     ship: { x: 0, y: 0, vx: 0, vy: 0, onGround: true, thrusting: false },

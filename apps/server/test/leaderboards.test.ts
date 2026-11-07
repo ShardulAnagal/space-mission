@@ -50,14 +50,14 @@ describe('level leaderboards', () => {
   it('ranks best scores, highest first', async () => {
     const a = await player('alpha');
     const b = await player('bravo');
-    await a.post('/api/runs', runFor('sol-earth', 'all', parMs + 1000)); // 1300
-    await b.post('/api/runs', runFor('sol-earth', 10, parMs - 10_000)); // 1000 + 500
+    await a.post('/api/runs', runFor('sol-earth', 'all', parMs + 1000)); // 15 coins: 1500
+    await b.post('/api/runs', runFor('sol-earth', 12, parMs - 10_000)); // 1200 + 500
     const body = await board(a, '/api/leaderboards/levels/sol-earth?type=score');
     expect(body.entries.map((e) => [e.username, e.value])).toEqual([
-      ['bravo', 1500],
-      ['alpha', 1300],
+      ['bravo', 1700],
+      ['alpha', 1500],
     ]);
-    expect(body.me).toEqual({ rank: 2, value: 1300 });
+    expect(body.me).toEqual({ rank: 2, value: 1500 });
   });
 
   it('respects the limit but still reports the player’s own rank', async () => {

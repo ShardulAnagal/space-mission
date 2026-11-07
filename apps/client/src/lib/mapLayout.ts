@@ -16,12 +16,12 @@ export const GALAXY_NODE_POSITIONS: readonly MapPoint[] = [
   { x: 89, y: 62 },
 ];
 
-/** System map: `count` planets zig-zagging left to right. */
-export function zigzagLayout(count: number): MapPoint[] {
+/** System map: `count` planets zig-zagging left to right between x = from% and to%. */
+export function zigzagLayout(count: number, from = 8, to = 92): MapPoint[] {
   if (count <= 0) return [];
   if (count === 1) return [{ x: 50, y: 50 }];
   return Array.from({ length: count }, (_, i) => ({
-    x: 8 + (84 * i) / (count - 1),
+    x: from + ((to - from) * i) / (count - 1),
     y: i % 2 === 0 ? 64 : 34,
   }));
 }

@@ -6,8 +6,9 @@
  *   and the first planet of each exoplanet system.
  * - Gravity multipliers for Solar System bodies are real surface gravity relative to Earth.
  *   Exoplanet values are rounded estimates or gameplay choices (see `gravitySource`).
- * - Palettes, star thresholds, distances and fact text are placeholders to be tuned and
- *   fact-checked (Phase 4). Distances are rounded; published values vary between sources.
+ * - Solar System facts, gravity and every system distance were checked against NASA sources in
+ *   Phase 4 (see docs/FACTS.md). Exoplanet fact text and some exoplanet gravity values are still
+ *   placeholders (`gravitySource: 'gameplay'`) until their levels get content in Phase 5.
  */
 import type { Galaxy, Palette, Planet, StarSystem } from './types.js';
 
@@ -56,7 +57,7 @@ const solarSystem: StarSystem = {
       gravitySource: 'measured',
       combatEnabled: false,
       hazard: 'None. Tutorial: collecting coins.',
-      fact: 'Mercury is the smallest planet and the closest to the Sun. A year there lasts just 88 Earth days.',
+      fact: 'Mercury is the smallest planet and the nearest to the Sun, racing around it every 88 Earth days. With no air to hold in heat, days reach about 430 °C and nights drop to about −180 °C.',
     },
     {
       id: 'sol-venus-demo',
@@ -68,7 +69,7 @@ const solarSystem: StarSystem = {
       gravitySource: 'measured',
       combatEnabled: false,
       hazard: 'Slow asteroids. Tutorial: dodging.',
-      fact: 'Venus is the hottest planet, about 465 °C at the surface, because its thick carbon dioxide atmosphere traps heat.',
+      fact: 'Venus is the hottest planet, about 467 °C at the surface (hotter even than Mercury) under thick clouds of sulfuric acid. It spins backwards, and one Venus day (243 Earth days) lasts longer than its year (225 Earth days).',
     },
     {
       id: 'sol-earth',
@@ -79,7 +80,7 @@ const solarSystem: StarSystem = {
       gravitySource: 'measured',
       combatEnabled: false,
       hazard: 'Gentle first level: sparse asteroids.',
-      fact: 'Earth is the only world known to host life. About 71% of its surface is covered by water.',
+      fact: 'Earth is the only place we know of with living things. An ocean covers about 71% of its surface, and the air is 78% nitrogen and 21% oxygen. It is the only planet with exactly one moon.',
     },
     {
       id: 'sol-mars',
@@ -90,29 +91,29 @@ const solarSystem: StarSystem = {
       gravitySource: 'measured',
       combatEnabled: false,
       hazard: 'Dust storms that reduce visibility.',
-      fact: 'Mars hosts Olympus Mons, the tallest volcano in the Solar System, and dust storms that can cover the whole planet.',
+      fact: 'Mars looks red because the iron in its rocks and dust has rusted. It has the largest volcano in the solar system, Olympus Mons, more than 40 km tall, and its winds can whip up dust storms that cover much of the planet.',
     },
     {
       id: 'sol-jupiter',
       palette: solPalette('#d8b48a', '#b08a5e'),
       name: 'Jupiter',
       inMvp: true,
-      gravityMultiplier: 2.53,
+      gravityMultiplier: 2.36,
       gravitySource: 'measured',
       combatEnabled: false,
       hazard: 'Storm bands that push the ship sideways.',
-      fact: "Jupiter's Great Red Spot is a storm wider than Earth that has been observed for centuries.",
+      fact: 'Jupiter is the largest planet: 1,000 Earths could fit inside it. Its Great Red Spot is a storm bigger than Earth that has raged for hundreds of years, and it spins so fast that a day lasts just 9.9 hours.',
     },
     {
       id: 'sol-saturn',
       palette: solPalette('#e3cf8f', '#c9ac6a'),
       name: 'Saturn',
       inMvp: true,
-      gravityMultiplier: 1.07,
+      gravityMultiplier: 0.92,
       gravitySource: 'measured',
       combatEnabled: false,
       hazard: 'Ring debris fields.',
-      fact: "Saturn's rings are made mostly of chunks of water ice, from tiny grains to pieces as big as houses.",
+      fact: "Saturn's rings are made of billions of chunks of ice and rock. It is the only planet less dense than water, so it could float in a bathtub if one were big enough. A day there lasts only 10.7 hours.",
     },
     {
       id: 'sol-uranus',
@@ -123,18 +124,18 @@ const solarSystem: StarSystem = {
       gravitySource: 'measured',
       combatEnabled: false,
       hazard: 'Tilted, icy hazard lanes.',
-      fact: 'Uranus is tilted about 98 degrees, so it effectively rolls around the Sun on its side.',
+      fact: 'Uranus spins tipped on its side, tilted about 98 degrees. It was the first planet found with a telescope, by William Herschel in 1781, and one trip around the Sun takes about 84 Earth years.',
     },
     {
       id: 'sol-neptune',
       palette: solPalette('#4b70dd', '#3d62c4'),
       name: 'Neptune',
       inMvp: true,
-      gravityMultiplier: 1.14,
+      gravityMultiplier: 1.12,
       gravitySource: 'measured',
       combatEnabled: false,
       hazard: 'Strong winds.',
-      fact: 'Neptune has the fastest winds measured in the Solar System, over 2,000 km/h.',
+      fact: 'Neptune is the windiest world in our solar system, with winds faster than 2,000 km/h. It was the first planet found by mathematical prediction rather than by looking (in 1846), and one orbit takes about 165 Earth years.',
     },
   ]),
 };
@@ -145,7 +146,7 @@ const hr8799: StarSystem = {
   galaxyId: 'milky-way',
   order: 2,
   description: 'A young system of four huge glowing giants and two debris belts. Combat begins.',
-  distanceLightYears: 133,
+  distanceLightYears: 135,
   starsRequiredToUnlock: 10,
   combatEnabled: true,
   enemyTypes: ['scout', 'boss'],
@@ -212,7 +213,7 @@ const cancri55: StarSystem = {
       name: '55 Cancri e (Janssen)',
       shortName: 'e',
       inMvp: true,
-      gravityMultiplier: 2.2,
+      gravityMultiplier: 2.27,
       gravitySource: 'estimated',
       combatEnabled: true,
       hazard: 'Lava eruptions from below.',
@@ -267,7 +268,7 @@ const trappist1: StarSystem = {
   galaxyId: 'milky-way',
   order: 4,
   description: 'A dim red dwarf with seven Earth-sized worlds packed close together. Alien swarms.',
-  distanceLightYears: 41,
+  distanceLightYears: 40,
   starsRequiredToUnlock: 16,
   combatEnabled: true,
   enemyTypes: ['scout', 'shooter', 'swarm', 'boss'],
@@ -354,7 +355,7 @@ const kepler90: StarSystem = {
   order: 5,
   description:
     'A Sun-like star with eight planets: a mirror of our Solar System. All enemies, final boss.',
-  distanceLightYears: 2500,
+  distanceLightYears: 2770,
   starsRequiredToUnlock: 19,
   combatEnabled: true,
   enemyTypes: ['scout', 'shooter', 'kamikaze', 'swarm', 'boss'],
@@ -419,7 +420,7 @@ const kepler90: StarSystem = {
       gravitySource: 'gameplay',
       combatEnabled: true,
       hazard: 'Mixed enemy waves.',
-      fact: "Kepler-90's star is similar to the Sun but lies about 2,500 light-years away.",
+      fact: "Kepler-90's star is similar to the Sun but lies about 2,800 light-years away.",
     },
     {
       id: 'kepler90-g',

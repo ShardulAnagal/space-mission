@@ -35,6 +35,11 @@ export interface AuthResponse {
   user: PublicUser;
 }
 
+/** `DELETE /api/auth/account`: the current password confirms the deletion. */
+export interface DeleteAccountRequest {
+  password: string;
+}
+
 export interface MeResponse {
   user: PublicUser | null;
 }

@@ -28,14 +28,19 @@ export interface CoinSpawn {
   y: number;
 }
 
+/** How an obstacle is drawn. All kinds behave the same (circular hitbox). */
+export type ObstacleKind = 'rock' | 'ice' | 'satellite' | 'debris';
+
 /**
- * An asteroid. Three behaviours, freely combined:
+ * An asteroid (or other obstacle). Three behaviours, freely combined:
  * - static: no patrol, spin 0
  * - spin: `spinDegPerSec` ≠ 0 (visual only; the hitbox is a circle)
  * - patrol: follows `patrol` (x, y must equal the first waypoint)
  */
 export interface AsteroidSpawn {
   id: string;
+  /** Visual kind (default "rock"). */
+  kind?: ObstacleKind;
   /** Position (for a patrol: its first waypoint). */
   x: number;
   y: number;
@@ -46,12 +51,63 @@ export interface AsteroidSpawn {
   patrol?: PatrolPath;
 }
 
-/** On-screen tutorial text, shown while the ship's x is within [fromX, toX). */
+/** Player actions a tutorial prompt can wait for. */
+export type TutorialAction = 'thrust' | 'steer' | 'coin';
+
+/**
+ * On-screen tutorial text, shown while the ship's x is within [fromX, toX).
+ * With `completeOn`, the prompt stays until the player performs that action, and later prompts
+ * wait for it, so steps appear one at a time.
+ */
 export interface TutorialPrompt {
   id: string;
   text: string;
   fromX: number;
   toX: number;
+  completeOn?: TutorialAction;
+}
+
+/** Smoothly varying strength: the factor swings between `minFactor` and 1 (sine wave). */
+export interface Gust {
+  periodSeconds: number;
+  /** Lowest factor, −1…1 (negative = the force briefly reverses). */
+  minFactor: number;
+  /** Phase offset, 0…1 of a period. */
+  phase?: number;
+}
+
+/** A region where wind pushes the ship. Full height unless `top`/`bottom` limit it. */
+export interface WindZone {
+  type: 'wind';
+  id: string;
+  fromX: number;
+  toX: number;
+  top?: number;
+  bottom?: number;
+  /** Acceleration on the ship, px/s² (x: + is right; y: + is down). */
+  force: Vec2;
+  gust?: Gust;
+}
+
+/** A dust storm: reduces visibility (0…1) and may push the ship in gusts. */
+export interface DustZone {
+  type: 'dust';
+  id: string;
+  fromX: number;
+  toX: number;
+  /** Peak overlay opacity, 0 (clear) to 1 (opaque). */
+  density: number;
+  push?: Vec2;
+  gust?: Gust;
+}
+
+export type Hazard = WindZone | DustZone;
+
+/** A respawn point used by training levels: after a crash the ship restarts here. */
+export interface Checkpoint {
+  id: string;
+  x: number;
+  y: number;
 }
 
 /** Finish gate: a full-height gate whose left edge is at x. */
@@ -79,6 +135,10 @@ export interface LevelDefinition {
   minPlausibleTimeSeconds: number;
   /** Optional on-screen prompts (used by the training levels). */
   tutorialPrompts?: readonly TutorialPrompt[];
+  /** Planet hazards (wind zones, dust storms). */
+  hazards?: readonly Hazard[];
+  /** Respawn points, left to right (training levels: a crash restarts from the last one passed). */
+  checkpoints?: readonly Checkpoint[];
 }
 
 /** World height of every level, px (one screen). */
@@ -94,3 +154,24 @@ export const COIN_RADIUS = 16;
  * `tuning.maxHorizontalSpeed` must not exceed it, or honest fast runs could look implausible.
  */
 export const REFERENCE_MAX_HORIZONTAL_SPEED = 560;
+
+/** Fairness limits for hazards: the ship must always be able to fight them. */
+export const HAZARD_LIMITS = {
+  /** Max sideways wind (the ship accelerates sideways at 1500 px/s²). */
+  maxWindX: 900,
+  /** Max vertical wind (thrust must still beat gravity + wind). */
+  maxWindY: 350,
+  /** Zones start at least this far right of the start, so they scroll into view before they bite. */
+  minLeadInPx: 700,
+  /** Zone strength ramps up over this distance at each edge (no sudden shoves). */
+  edgeRampPx: 160,
+  /** Shortest allowed gust period (slower changes are readable). */
+  minGustPeriodSeconds: 2,
+  maxDustDensity: 0.85,
+  /**
+   * Wind drift damping the levels are validated against (per second). Drift tops out at
+   * push ÷ damping, so a tailwind can carry the ship past REFERENCE_MAX_HORIZONTAL_SPEED. The
+   * client's `tuning.windDriftDamping` must not be lower, or honest runs could look implausible.
+   */
+  referenceDriftDamping: 2,
+} as const;

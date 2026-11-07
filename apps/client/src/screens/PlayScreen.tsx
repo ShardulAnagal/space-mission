@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import type Phaser from 'phaser';
 import { canPlay, ResultValidationError, type RunOutcome } from '@space-mission/shared';
+import { MuteButton } from '../components/MuteButton';
 import { PhaserGame } from '../components/PhaserGame';
 import { restartFlight, type GameOptions } from '../game/createGame';
 import type { RunReport } from '../game/launch';
@@ -117,7 +118,10 @@ function PlayScreen({ levelId }: { levelId: string }) {
               ? 'Flight test (dev)'
               : ''}
         </h1>
-        <p className="play-help">↑/W/Space thrust · ←→/A D steer · P/Esc pause · R restart</p>
+        <p className="play-help">
+          ↑/W/Space thrust · ←→/A D steer · P/Esc pause · R restart · M mute
+        </p>
+        <MuteButton />
       </header>
       <section className="play-frame" aria-label="Game">
         <PhaserGame options={options} gameRef={gameRef} />

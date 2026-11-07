@@ -1,15 +1,17 @@
-import { coins, patrol, rock } from '../builders.js';
+import { coins, patrol, rock, wind } from '../builders.js';
 import { DEFAULT_LEVEL_START, type LevelDefinition } from '../levelTypes.js';
 
 /**
- * Neptune (level 6, hardest in the Solar System): tighter rock gates, fast elevator patrols,
- * a square loop guarding a coin, and a fast vertical sweeper before a final narrow gate.
+ * Neptune (level 6, hardest in the Solar System): supersonic winds, the strongest in the Solar
+ * System, combined with everything learned so far. A gusty tailwind through fast elevators, a
+ * headwind that briefly reverses around a square loop, and a lifting crosswind through the final
+ * narrow gate.
  */
 export const neptune: LevelDefinition = {
   id: 'sol-neptune',
-  width: 7400,
+  width: 7600,
   start: DEFAULT_LEVEL_START,
-  finish: { x: 7150, width: 60 },
+  finish: { x: 7350, width: 60 },
   coins: coins([
     [500, 650],
     [750, 500],
@@ -28,6 +30,7 @@ export const neptune: LevelDefinition = {
     [5950, 400],
     [6300, 492],
     [6900, 300],
+    [7150, 520],
   ]),
   asteroids: [
     rock('a1', 1000, 300, 90, 10),
@@ -103,6 +106,11 @@ export const neptune: LevelDefinition = {
       { spin: -50 },
     ),
   ],
-  parTimeSeconds: 33,
-  minPlausibleTimeSeconds: 12.2,
+  hazards: [
+    wind('gale1', 1400, 2400, 650, 0, { gust: { periodSeconds: 4.5, minFactor: 0.25 } }),
+    wind('gale2', 3300, 4400, -700, 0, { gust: { periodSeconds: 4, minFactor: -0.35 } }),
+    wind('gale3', 5300, 6400, 500, -250, { gust: { periodSeconds: 3.5, minFactor: -0.5 } }),
+  ],
+  parTimeSeconds: 38,
+  minPlausibleTimeSeconds: 10.3,
 };

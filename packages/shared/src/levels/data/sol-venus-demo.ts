@@ -1,56 +1,77 @@
-import { coins, patrol, prompt, rock } from '../builders.js';
+import { checkpoint, coins, patrol, prompt, rock } from '../builders.js';
 import { DEFAULT_LEVEL_START, type LevelDefinition } from '../levelTypes.js';
 
 /**
- * Venus (training 2): teaches dodging. Two big static rocks with wide routes around them,
- * then one slow vertical and one slow horizontal patrol.
+ * Venus (training 2): teaches dodging under thick yellow clouds, in three steps: one big static
+ * asteroid, then two slow movers, then a gap guarded by a moving rock that must be timed.
+ * A crash restarts from the last checkpoint, so it can't go badly wrong.
  */
 export const venusDemo: LevelDefinition = {
   id: 'sol-venus-demo',
-  width: 3800,
+  width: 4400,
   start: DEFAULT_LEVEL_START,
-  finish: { x: 3550, width: 60 },
+  finish: { x: 4150, width: 60 },
   coins: coins([
-    [550, 680],
-    [800, 560],
-    [1000, 250],
-    [1000, 700],
-    [1300, 420],
-    [1600, 450],
-    [1950, 520],
-    [2550, 420],
-    [2975, 680],
-    [3350, 500],
+    [600, 690],
+    [850, 560],
+    [1150, 320],
+    [1450, 450],
+    [1750, 560],
+    [2200, 600],
+    [2500, 650],
+    [2850, 450],
+    [3350, 447],
+    [3800, 520],
   ]),
   asteroids: [
-    rock('a1', 1000, 470, 70, 10),
-    rock('a2', 1600, 690, 75, -12),
+    // Step 1: one static rock.
+    rock('a1', 1150, 560, 85, 10),
+    // Step 2: slow movers.
     patrol(
-      'a3',
+      'a2',
       55,
       [
-        [2250, 180],
-        [2250, 600],
+        [2050, 200],
+        [2050, 650],
       ],
-      90,
+      80,
       { spin: 20 },
     ),
     patrol(
-      'a4',
+      'a3',
       50,
       [
-        [2800, 420],
-        [3150, 420],
+        [2350, 400],
+        [2650, 400],
       ],
-      80,
+      70,
       { spin: -25 },
     ),
+    // Step 3: a gap between two rocks, with a mover sweeping just behind it.
+    rock('a4', 3350, 170, 140, 6),
+    rock('a5', 3350, 700, 115, -6),
+    patrol(
+      'a6',
+      45,
+      [
+        [3550, 330],
+        [3550, 560],
+      ],
+      90,
+      { spin: 30 },
+    ),
   ],
-  parTimeSeconds: 18,
-  minPlausibleTimeSeconds: 5.4,
+  parTimeSeconds: 17,
+  minPlausibleTimeSeconds: 6.3,
   tutorialPrompts: [
-    prompt('danger', 0, 1350, 'Asteroids destroy your ship – steer around them'),
-    prompt('moving', 1900, 2750, 'Some asteroids move. Watch their path, then go'),
-    prompt('finish', 2750, 3800, 'Grab the coins, then fly through the gate'),
+    prompt('danger', 300, 1450, 'Asteroids destroy your ship. Fly over this one'),
+    prompt('moving', 1700, 2750, 'These asteroids move. Watch their path, then slip past'),
+    prompt('gap', 2900, 3650, 'Time it: let the moving rock pass, then fly through the gap'),
+    prompt('finish', 3650, 4400, 'Nearly there. Head for the warp gate'),
+  ],
+  checkpoints: [
+    checkpoint('cp1', 1600, 700),
+    checkpoint('cp2', 2850, 700),
+    checkpoint('cp3', 3800, 700),
   ],
 };

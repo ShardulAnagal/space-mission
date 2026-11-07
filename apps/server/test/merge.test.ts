@@ -31,8 +31,8 @@ const rec = (overrides: Partial<LevelRecord> = {}): LevelRecord => ({
 const guestLevels = {
   'sol-mercury-demo': rec(),
   'sol-venus-demo': rec({ bestTimeMs: 12_000, bestCoins: 8, bestScore: 1000, completions: 3 }),
-  // Earth: 10 of 13 coins, slower than par → at most 2 stars.
-  'sol-earth': rec({ bestStars: 2, bestTimeMs: 25_000, bestCoins: 10, bestScore: 1000 }),
+  // Earth: 11 of 15 coins (≥ 70%), slower than par → at most 2 stars.
+  'sol-earth': rec({ bestStars: 2, bestTimeMs: 25_000, bestCoins: 11, bestScore: 1100 }),
 };
 const merge = (body: unknown) => client.post('/api/progress/merge', body);
 
@@ -44,10 +44,10 @@ describe('POST /api/progress/merge', () => {
     expect(body.merge).toEqual({
       alreadyMerged: false,
       levelsMerged: 3,
-      coinsBanked: 27,
+      coinsBanked: 28,
       rejected: [],
     });
-    expect(body.progress.wallet).toBe(27);
+    expect(body.progress.wallet).toBe(28);
     expect(body.progress.totalStars).toBe(2);
     expect(body.progress.unlocks.levels['sol-mars']).toBe('unlocked');
     const ledger = await db.walletTransaction.findMany();
@@ -64,7 +64,7 @@ describe('POST /api/progress/merge', () => {
       coinsBanked: 0,
       rejected: [],
     });
-    expect(again.progress.wallet).toBe(27);
+    expect(again.progress.wallet).toBe(28);
     expect(await db.levelProgress.findMany({ orderBy: { levelId: 'asc' } })).toEqual(snapshot);
     expect(await db.walletTransaction.count()).toBe(3);
     expect(await db.mergedGuest.count()).toBe(1);
@@ -74,11 +74,11 @@ describe('POST /api/progress/merge', () => {
     await clearTraining(client); // account: all 9 Mercury and 10 Venus coins banked
     await client.post('/api/runs', runFor('sol-earth', 4));
     const body = (await merge({ guestId: GUEST, levels: guestLevels })).json<MergeResponse>();
-    // Mercury and Venus: no coin improvement. Earth: 10 - 4 = 6.
-    expect(body.merge.coinsBanked).toBe(6);
-    expect(body.progress.wallet).toBe(9 + 10 + 10);
+    // Mercury and Venus: no coin improvement. Earth: 11 - 4 = 7.
+    expect(body.merge.coinsBanked).toBe(7);
+    expect(body.progress.wallet).toBe(9 + 10 + 11);
     expect(body.progress.levels['sol-venus-demo']).toMatchObject({ bestCoins: 10, completions: 4 });
-    expect(body.progress.levels['sol-earth']).toMatchObject({ bestCoins: 10, bestStars: 2 });
+    expect(body.progress.levels['sol-earth']).toMatchObject({ bestCoins: 11, bestStars: 2 });
   });
 
   it('re-validates guest records: impossible ones are rejected, the rest merge', async () => {
@@ -107,11 +107,11 @@ describe('POST /api/progress/merge', () => {
       await merge({
         guestId: GUEST,
         levels: {
-          'sol-earth': rec({ bestStars: 3, bestTimeMs: 25_000, bestCoins: 10, bestScore: 99_999 }),
+          'sol-earth': rec({ bestStars: 3, bestTimeMs: 25_000, bestCoins: 11, bestScore: 99_999 }),
         },
       })
     ).json<MergeResponse>();
-    expect(body.progress.levels['sol-earth']).toMatchObject({ bestStars: 2, bestScore: 1000 });
+    expect(body.progress.levels['sol-earth']).toMatchObject({ bestStars: 2, bestScore: 1100 });
   });
 
   it('does not check unlock order (guest unlocks used the same rules)', async () => {

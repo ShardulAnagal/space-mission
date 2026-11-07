@@ -5,7 +5,8 @@ import { validateCompletedRun, validateGuestRecord } from './validation.js';
 const earth = getLevel('sol-earth');
 if (!earth) throw new Error('missing Earth');
 const ids = earth.coins.map((c) => c.id);
-const ok = { levelId: 'sol-earth', timeMs: 25_000, collectedCoinIds: ids.slice(0, 10) };
+// Earth has 15 coins: 11 is at least 70% (2 stars).
+const ok = { levelId: 'sol-earth', timeMs: 25_000, collectedCoinIds: ids.slice(0, 11) };
 const code = (run: Partial<typeof ok>) => {
   const result = validateCompletedRun({ ...ok, ...run });
   return result.ok ? 'OK' : result.code;
@@ -14,7 +15,7 @@ const code = (run: Partial<typeof ok>) => {
 describe('validateCompletedRun', () => {
   it('accepts a sensible run and computes stars and score on its own', () => {
     const result = validateCompletedRun(ok);
-    expect(result.ok && [result.coinsCollected, result.stars, result.score]).toEqual([10, 2, 1000]);
+    expect(result.ok && [result.coinsCollected, result.stars, result.score]).toEqual([11, 2, 1100]);
   });
 
   it('rejects unknown and coming-soon levels', () => {

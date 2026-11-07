@@ -326,11 +326,12 @@ describe('wallet', () => {
 });
 
 describe('mergeGuestProgress', () => {
+  // Earth has 15 coins, so 11 is the fewest for 2 stars.
   const rec = (overrides: Partial<LevelRecord> = {}): LevelRecord => ({
     bestStars: 2,
     bestTimeMs: 25_000,
-    bestCoins: 10,
-    bestScore: 1000,
+    bestCoins: 11,
+    bestScore: 1100,
     completions: 2,
     ...overrides,
   });
@@ -345,19 +346,19 @@ describe('mergeGuestProgress', () => {
     expect(result.progress.levels['sol-earth']).toEqual({
       bestStars: 2,
       bestTimeMs: 22_000,
-      bestCoins: 10,
-      bestScore: 1000,
+      bestCoins: 11,
+      bestScore: 1100,
       completions: 4,
     });
-    expect(result.coinsBanked).toBe(4);
+    expect(result.coinsBanked).toBe(5);
   });
 
   it('merging the same data again banks nothing more', () => {
     const once = mergeGuestProgress(EMPTY_PROGRESS, { 'sol-earth': rec() });
     const twice = mergeGuestProgress(once.progress, { 'sol-earth': rec() });
-    expect(once.coinsBanked).toBe(10);
+    expect(once.coinsBanked).toBe(11);
     expect(twice.coinsBanked).toBe(0);
-    expect(twice.progress.levels['sol-earth']?.bestCoins).toBe(10);
+    expect(twice.progress.levels['sol-earth']?.bestCoins).toBe(11);
   });
 
   it('rejects impossible records and keeps the rest', () => {
@@ -378,13 +379,13 @@ describe('mergeGuestProgress', () => {
   });
 
   it('caps claimed stars and score at what the bests allow', () => {
-    // 3 stars needs all 13 coins within par; 10 coins can give at most 2.
+    // 3 stars needs all 15 coins within par; 11 coins can give at most 2.
     const result = mergeGuestProgress(EMPTY_PROGRESS, {
       'sol-earth': rec({ bestStars: 3, bestScore: 999_999 }),
     });
     const merged = result.progress.levels['sol-earth'];
     expect(merged?.bestStars).toBe(2);
-    expect(merged?.bestScore).toBe(10 * 100); // 25 s is over the 20 s par: no time bonus
+    expect(merged?.bestScore).toBe(11 * 100); // 25 s is over the 23 s par: no time bonus
   });
 });
 

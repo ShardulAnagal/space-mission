@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { audio } from '../audio/audioManager';
 import { coinsForTwoStars, getSystemById, type RunOutcome } from '@space-mission/shared';
 import { LevelLeaderboard } from '../components/LeaderboardPanel';
 import { StarRow } from '../components/ui';
@@ -48,6 +49,16 @@ export function ResultsPanel(props: ResultsPanelProps) {
   });
 
   const stars = outcome?.stars ?? 0;
+  const unlockedSystems = outcome?.unlockedSystemIds.length ?? 0;
+  // One bell per star, in time with the pop-in animation; then the fanfare for a new system.
+  useEffect(() => {
+    if (!completed || isTraining) return;
+    const timers = Array.from({ length: stars }, (_, i) =>
+      setTimeout(() => audio.playStar(i), 250 + i * 350),
+    );
+    if (unlockedSystems > 0) timers.push(setTimeout(() => audio.play('unlock'), 400 + stars * 350));
+    return () => timers.forEach(clearTimeout);
+  }, [completed, isTraining, stars, unlockedSystems]);
   const parMs = parTimeSeconds * 1000;
   const underPar = report.timeMs <= parMs;
   const showBest = outcome !== null && !outcome.firstClear;

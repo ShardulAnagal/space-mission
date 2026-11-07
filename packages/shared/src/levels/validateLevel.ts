@@ -1,7 +1,8 @@
+import { fastestPossibleSeconds } from './hazards.js';
 import {
   COIN_RADIUS,
+  HAZARD_LIMITS,
   LEVEL_GROUND_Y,
-  REFERENCE_MAX_HORIZONTAL_SPEED,
   type AsteroidSpawn,
   type LevelDefinition,
   type Vec2,
@@ -172,7 +173,8 @@ export function validateLevel(level: LevelDefinition): string[] {
   }
 
   // ── Times ──
-  const fastestPossible = (finish.x - level.start.x - SHIP_RADIUS) / REFERENCE_MAX_HORIZONTAL_SPEED;
+  // Includes the extra speed tailwinds can give (see fastestPossibleSeconds).
+  const fastestPossible = fastestPossibleSeconds(level);
   if (!(level.minPlausibleTimeSeconds > 0)) errors.push('minPlausibleTimeSeconds must be positive');
   if (level.minPlausibleTimeSeconds > fastestPossible) {
     errors.push(
@@ -191,6 +193,61 @@ export function validateLevel(level: LevelDefinition): string[] {
     if (!p.text.trim()) errors.push(`prompt ${p.id} has no text`);
     if (!(p.fromX >= 0 && p.fromX < p.toX && p.toX <= level.width)) {
       errors.push(`prompt ${p.id} range must satisfy 0 <= fromX < toX <= width`);
+    }
+    if (p.completeOn && !['thrust', 'steer', 'coin'].includes(p.completeOn)) {
+      errors.push(`prompt ${p.id} has an unknown completeOn action`);
+    }
+  }
+
+  // ── Hazards ──
+  const H = HAZARD_LIMITS;
+  for (const zone of level.hazards ?? []) {
+    checkId(zone.id);
+    const name = `${zone.type} zone ${zone.id}`;
+    if (!(zone.fromX < zone.toX) || zone.fromX < 0 || zone.toX > level.width) {
+      errors.push(`${name} range must satisfy 0 <= fromX < toX <= width`);
+    }
+    if (zone.fromX < level.start.x + H.minLeadInPx) {
+      errors.push(`${name} starts too close to the start to be seen coming`);
+    }
+    if (zone.toX > finish.x) errors.push(`${name} extends past the finish gate`);
+    if (zone.gust) {
+      if (!(zone.gust.periodSeconds >= H.minGustPeriodSeconds)) {
+        errors.push(`${name} gust period must be at least ${H.minGustPeriodSeconds}s`);
+      }
+      if (!(zone.gust.minFactor >= -1 && zone.gust.minFactor <= 1)) {
+        errors.push(`${name} gust minFactor must be between -1 and 1`);
+      }
+    }
+    const force = zone.type === 'wind' ? zone.force : zone.push;
+    if (force && (Math.abs(force.x) > H.maxWindX || Math.abs(force.y) > H.maxWindY)) {
+      errors.push(`${name} is stronger than the ship can fight (max ${H.maxWindX}/${H.maxWindY})`);
+    }
+    if (zone.type === 'wind') {
+      const top = zone.top ?? 0;
+      const bottom = zone.bottom ?? LEVEL_GROUND_Y;
+      if (!(top >= 0 && top < bottom && bottom <= LEVEL_GROUND_Y)) {
+        errors.push(`${name} band must satisfy 0 <= top < bottom <= ground`);
+      }
+    } else if (!(zone.density > 0 && zone.density <= H.maxDustDensity)) {
+      errors.push(`${name} density must be in (0, ${H.maxDustDensity}]`);
+    }
+  }
+
+  // ── Checkpoints ──
+  let lastCheckpointX = -Infinity;
+  for (const cp of level.checkpoints ?? []) {
+    checkId(cp.id);
+    if (!inside(cp, SHIP_RADIUS)) errors.push(`checkpoint ${cp.id} is outside the level`);
+    if (cp.x <= lastCheckpointX)
+      errors.push(`checkpoint ${cp.id} must be right of the previous one`);
+    lastCheckpointX = cp.x;
+    if (cp.x >= finish.x) errors.push(`checkpoint ${cp.id} is beyond the finish gate`);
+    for (const asteroid of level.asteroids) {
+      // A respawn point must be clear of every rock's whole path, with room to react.
+      if (closestApproach(asteroid, cp) < asteroid.radius + R.startClearance) {
+        errors.push(`checkpoint ${cp.id} is too close to asteroid ${asteroid.id}`);
+      }
     }
   }
 

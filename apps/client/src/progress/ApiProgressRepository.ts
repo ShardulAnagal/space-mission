@@ -101,6 +101,16 @@ export class ApiProgressRepository implements ProgressRepository {
     return Promise.reject(new Error('Account progress cannot be reset from the game.'));
   }
 
+  /** Forgets this account's cached progress and queued runs on this device. */
+  forgetLocalData(): void {
+    this.queue.clear();
+    try {
+      this.storage.removeItem(this.cacheKey);
+    } catch {
+      // ignore
+    }
+  }
+
   /** Sends queued runs; the last accepted response becomes the current progress. */
   async flushQueue(): Promise<void> {
     if (this.queue.size === 0) return;

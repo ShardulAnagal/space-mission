@@ -42,6 +42,13 @@ export const DEFAULT_TUNING = {
   /** Drag multiplier while resting on the ground (ground friction). */
   groundDragMultiplier: 4,
 
+  // ── Hazards ─────────────────────────────────────────────────────────────────
+  /**
+   * How quickly wind drift settles, per second (exponential). Wind of W px/s² pushes the ship
+   * to a drift of W ÷ this px/s, which the player fights by steering.
+   */
+  windDriftDamping: 2,
+
   // ── Hitboxes ────────────────────────────────────────────────────────────────
   /** Radius of the ship's circular hitbox, px. The ship sprite is 72×40, so this is forgiving. */
   shipHitboxRadius: 14,
@@ -81,6 +88,8 @@ export const DEFAULT_TUNING = {
   goDisplayMs: 600,
   /** Delay between crossing the finish gate and the results screen, ms. */
   completeResultsDelayMs: 700,
+  /** Training levels: after a crash respawn at the last checkpoint, safe for this long, ms. */
+  respawnInvulnerableMs: 1500,
 
   // ── Game loop ───────────────────────────────────────────────────────────────
   /**
