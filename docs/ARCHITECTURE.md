@@ -11,7 +11,7 @@ Space Mission is a TypeScript monorepo (npm workspaces) with three packages:
 
 ```
 ┌───────────────────────────── Browser ─────────────────────────────┐
-│ apps/client  (Vite + React + Phaser 3)                            │
+│ apps/client  (Vite + React + Phaser 4)                            │
 │   React: title, auth, galaxy/system maps, results, leaderboards   │
 │   Phaser: the in-level game (mounted inside a React component)    │
 │   Local save (guest) ── localStorage                              │
@@ -39,7 +39,7 @@ packages/shared ── imported by both client and server:
 ```
 .
 ├── apps/
-│   ├── client/                 Vite + React + Phaser 3 web client
+│   ├── client/                 Vite + React + Phaser 4 web client
 │   │   ├── index.html
 │   │   ├── vite.config.ts      dev server (port 5173), /api proxy → :3000, Vitest config
 │   │   └── src/
@@ -80,16 +80,18 @@ packages/shared ── imported by both client and server:
 
 ### Tooling
 
-| Concern                     | Tool                                                                                     |
-| --------------------------- | ---------------------------------------------------------------------------------------- |
-| Language                    | TypeScript 6 (strict, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`)          |
-| Client bundler / dev server | Vite 8 + `@vitejs/plugin-react`                                                          |
-| Game engine                 | Phaser 3.90 (fixed logical resolution 1600×900, `Scale.FIT` + `CENTER_BOTH`)             |
-| Server                      | Fastify 5, run with `tsx watch` in dev                                                   |
-| ORM                         | Prisma 7 (`prisma-client` generator, output in `apps/server/src/generated/`, gitignored) |
-| Tests                       | Vitest (per workspace)                                                                   |
-| Lint / format               | ESLint 10 flat config + typescript-eslint, Prettier (root config)                        |
-| Runtime                     | Node.js 26 LTS (`.nvmrc`)                                                                |
+| Concern                     | Tool                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------- |
+| Language                    | TypeScript 6 (strict, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`)             |
+| Client bundler / dev server | Vite 8 + `@vitejs/plugin-react`                                                             |
+| Game engine                 | Phaser 4.2 (WebGL renderer, fixed logical resolution 1600×900, `Scale.FIT` + `CENTER_BOTH`) |
+| Server                      | Fastify 5, run with `tsx watch` in dev                                                      |
+| ORM                         | Prisma 7 (`prisma-client` generator, output in `apps/server/src/generated/`, gitignored)    |
+| Tests                       | Vitest (per workspace)                                                                      |
+| Lint / format               | ESLint 10 flat config + typescript-eslint, Prettier (root config)                           |
+| Runtime                     | Node.js 26 LTS (`.nvmrc`)                                                                   |
+
+**Phaser 4 reference:** the installed package ships official AI skill guides in `node_modules/phaser/skills/` (e.g. `v3-to-v4-migration`, `physics-arcade`, `cameras`, `scenes`). Follow them when writing Phaser code, because many v3-era examples online no longer apply (e.g. FX → filters, `Geom.Point` → `Vector2`, `Math.TAU` is now 2π, `roundPixels` defaults to `false`). The game uses `Phaser.AUTO`, which picks WebGL; the Canvas renderer is deprecated in v4 and is only a fallback.
 
 ---
 

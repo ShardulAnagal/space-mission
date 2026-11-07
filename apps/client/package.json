@@ -2,7 +2,7 @@
   "name": "@space-mission/client",
   "version": "0.0.0",
   "private": true,
-  "description": "Space Mission web client (Vite + React + Phaser 3).",
+  "description": "Space Mission web client (Vite + React + Phaser 4).",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@space-mission/shared": "0.0.0",
-    "phaser": "^3.90.0",
+    "phaser": "^4.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

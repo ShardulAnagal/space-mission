@@ -14,7 +14,7 @@ A full-stack 2D space game. Fly a spaceship across the Milky Way, one planet at 
 
 | Part              | Stack                                                       |
 | ----------------- | ----------------------------------------------------------- |
-| `apps/client`     | Vite, React, TypeScript, Phaser 3                           |
+| `apps/client`     | Vite, React, TypeScript, Phaser 4                           |
 | `apps/server`     | Node.js, Fastify, TypeScript, Prisma, PostgreSQL            |
 | `packages/shared` | Shared TypeScript types and content data                    |
 | Tooling           | npm workspaces, ESLint, Prettier, Vitest, strict TypeScript |
@@ -39,16 +39,17 @@ The skeleton runs without a database.
 
 ## Scripts (from the repo root)
 
-| Script                      | What it does                                                |
-| --------------------------- | ----------------------------------------------------------- |
-| `npm run dev`               | Start the server (tsx watch) and the client (Vite) together |
-| `npm run build`             | Build shared → server → client                              |
-| `npm run typecheck`         | Type-check every workspace                                  |
-| `npm run lint`              | ESLint over the whole repo                                  |
-| `npm run test`              | Run Vitest in every workspace                               |
-| `npm run format`            | Format with Prettier (`format:check` to verify only)        |
-| `npm run check`             | typecheck + lint + format check + tests                     |
-| `npm run db:up` / `db:down` | Start / stop the local PostgreSQL container                 |
+| Script                      | What it does                                                                                                                  |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`               | Start the server (tsx watch) and the client (Vite) together                                                                   |
+| `npm run build`             | Build shared → server → client                                                                                                |
+| `npm run typecheck`         | Type-check every workspace                                                                                                    |
+| `npm run lint`              | ESLint over the whole repo                                                                                                    |
+| `npm run test`              | Run Vitest in every workspace                                                                                                 |
+| `npm run format`            | Format with Prettier (`format:check` to verify only)                                                                          |
+| `npm run check`             | typecheck + lint + format check + tests                                                                                       |
+| `npm run smoke`             | Browser smoke test against a running `npm run dev` (uses your installed Google Chrome; `-- --play` also flies the test level) |
+| `npm run db:up` / `db:down` | Start / stop the local PostgreSQL container                                                                                   |
 
 Server-only database scripts (run with `-w @space-mission/server`): `db:validate`, `db:generate`, `db:migrate`, `db:studio`.
 

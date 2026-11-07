@@ -42,6 +42,13 @@ export default tseslint.config(
     },
   },
   {
+    // Node scripts that also pass callbacks to the browser via Playwright's page.evaluate().
+    files: ['scripts/**/*.mjs'],
+    languageOptions: {
+      globals: { ...globals.node, ...globals.browser },
+    },
+  },
+  {
     files: ['**/*.test.ts', '**/*.test.tsx'],
     rules: {
       // Non-null assertions are fine in tests where the fixture is known.
