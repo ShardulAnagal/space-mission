@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import type { LevelLeaderboardType } from '@space-mission/shared';
 import { useLeaderboard, type LeaderboardLoad } from '../hooks/useLeaderboard';
 import { formatRunTime } from '../lib/format';
+import { OFFLINE_MESSAGE } from '../lib/online';
 import { paths } from '../paths';
 import { useProgress } from '../progress/progressContext';
 
@@ -18,7 +19,11 @@ export function LeaderboardTable({
   const { account } = useProgress();
   if (load.state === 'loading') return <p className="leaderboard-note">Loading…</p>;
   if (load.state === 'error') {
-    return <p className="leaderboard-note">Leaderboards are unavailable right now (offline?).</p>;
+    return (
+      <p className="leaderboard-note leaderboard-note--offline" data-testid="online-unavailable">
+        {OFFLINE_MESSAGE} Your progress is still saved in this browser.
+      </p>
+    );
   }
   const { entries, me } = load.data;
   return (

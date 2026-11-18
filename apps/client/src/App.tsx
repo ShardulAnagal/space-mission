@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router';
+import { BrowserRouter, HashRouter, Route, Routes, useLocation } from 'react-router';
 import { isDraftLevelId } from '@space-mission/shared';
 import { audio } from './audio/audioManager';
 import { paths } from './paths';
@@ -68,9 +68,16 @@ function AudioDirector() {
   return null;
 }
 
+/**
+ * Static builds for web portals and the itch.io playtest are served from an unknown subfolder,
+ * often inside an iframe, with no server-side fallback for deep links: they use hash URLs
+ * (index.html#/galaxy). The normal build keeps clean URLs.
+ */
+const Router = import.meta.env.VITE_ROUTER === 'hash' ? HashRouter : BrowserRouter;
+
 export function App() {
   return (
-    <BrowserRouter>
+    <Router>
       <AudioDirector />
       <ProgressProvider>
         <SaveNotice />
@@ -97,6 +104,6 @@ export function App() {
           <Route path="*" element={<NotFoundScreen />} />
         </Routes>
       </ProgressProvider>
-    </BrowserRouter>
+    </Router>
   );
 }

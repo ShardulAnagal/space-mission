@@ -1,5 +1,7 @@
 # Space Mission
 
+<!-- Working title. The in-game name comes from GAME_BRAND in packages/shared/src/brand.ts; this heading has to be renamed by hand (see docs/ARCHITECTURE.md, "Renaming the game"). -->
+
 A full-stack 2D space game. Fly a spaceship across the Milky Way, one planet at a time, using each planet's real gravity. Earn 1–3 stars per level, unlock the next planet, and gather enough stars to jump to the next star system.
 
 **The plan:** the **Milky Way** (this game) has no combat: flying, coins, dodging and planet hazards, with checkpoints and a gentle difficulty curve, from our Solar System out to four real exoplanet systems. Combat (weapons, enemies, bosses) is saved for the next galaxy, **Andromeda**, whose star systems will be fictional. The Phase 5 combat levels are kept as dev-only "Andromeda drafts".
@@ -21,6 +23,7 @@ All art and sound is generated in code. See [CREDITS.md](CREDITS.md).
 - [Game Design Document](docs/GDD.md): what the game is
 - [Architecture](docs/ARCHITECTURE.md): how it's built (monorepo, data model, API, auth, validation)
 - [Roadmap](docs/ROADMAP.md): MVP scope and phases
+- [Playtest guide](docs/PLAYTEST.md): building the itch.io playtest zip and collecting feedback
 
 ## Tech stack
 
@@ -66,7 +69,8 @@ Press **Play** on the title screen, pick a star system on the galaxy map, then a
 - **Checkpoints:** every level has 2–3 checkpoint beacons. If you crash, the ship respawns at the last one you passed (or the start) about a second later, blinking and safe for 2 seconds. Coins you already collected stay collected, and the timer keeps running. The HUD counts your crashes.
 - **Stars:** ★ finish, ★★ at least 70% of the coins, ★★★ every coin, at or under the par time, **without crashing**. The results screen says what's missing for the next star. The Mercury and Venus training levels give no stars but unlock Earth.
 - **Coin magnet:** coins very close to the ship drift into it, so near-misses still count.
-- **Unlocking:** finishing a level opens the next one. A new star system needs a total number of stars (shown on the galaxy map) and every level of the previous system completed.
+- **Unlocking:** finishing a level opens the next one. A new star system needs every level of the previous system completed and a total number of stars: **7** for HR 8799, **9** for 55 Cancri, **11** for TRAPPIST-1, **13** for Kepler-90 (set for casual players; to be revisited with playtest data).
+- **No server needed:** the game is fully playable offline as a guest. Accounts and leaderboards need the server; without it they show "Online features are unavailable right now".
 - **Saving:** as a guest, progress is saved in your browser (Settings → Reset progress wipes it). **Create account** on the title screen to save it to the cloud and appear on leaderboards: your guest progress is added to the account. Accounts need only a username and password; there is no password reset yet. Settings → Delete account removes the account and all its data (password required).
 - **Planets:** each planet has its own hazard. Earth has satellites and debris, Mars has dust storms, Jupiter and Neptune have wind zones (shown by faint streaks, with a warning before each), Saturn has icy ring bands, and Uranus has diagonal hazards. HR 8799 e has drifting debris belts, 55 Cancri e has lava geysers (the vent bubbles and glows before each eruption), TRAPPIST-1 b has star flares (hide in the shadow of a metal shelter when the countdown ends), and Kepler-90 b, the Milky Way finale, combines them all. Mercury and Venus are training levels: prompts appear one step at a time.
 - **Settings** has **Reduced motion** (no screen shake, fewer particles) and Auto-fire (used by the combat drafts).
@@ -109,8 +113,11 @@ During development every built level can be opened without earning stars. One se
 | `npm run test`              | Run Vitest in every workspace                                                                                                                                                                                                                                                                     |
 | `npm run format`            | Format with Prettier (`format:check` to verify only)                                                                                                                                                                                                                                              |
 | `npm run check:credits`     | Fail if a file in `apps/client/public/assets/` has no CREDITS.md entry                                                                                                                                                                                                                            |
+| `npm run check:size`        | Fail if the initial download of the production build is over 8 MB (run after `npm run build`; part of `npm run check`)                                                                                                                                                                            |
+| `npm run build:playtest`    | Build the offline playtest zip for a private itch.io page (`build/playtest/`); see [docs/PLAYTEST.md](docs/PLAYTEST.md)                                                                                                                                                                           |
+| `npm run smoke:offline`     | Play the production build with the API down and the playtest zip in an iframe, with no server (needs `npm run build` and `npm run build:playtest` first)                                                                                                                                          |
 | `npm run report:difficulty` | Print the difficulty report table for every Milky Way level                                                                                                                                                                                                                                       |
-| `npm run check`             | typecheck + lint + format check + credits check + tests                                                                                                                                                                                                                                           |
+| `npm run check`             | typecheck + lint + format check + credits check + tests + build + size check                                                                                                                                                                                                                      |
 | `npm run smoke`             | Browser smoke test against a running `npm run dev` (uses your installed Google Chrome; `-- --play` plays as a guest, creates an account, checks the leaderboard, logs out and in, plays every level, checks checkpoint respawns and the Andromeda drafts, then the dev tools; needs the database) |
 | `npm run db:up` / `db:down` | Start / stop the local PostgreSQL container                                                                                                                                                                                                                                                       |
 

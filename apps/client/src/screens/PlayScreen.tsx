@@ -14,6 +14,8 @@ import type { RunReport } from '../game/launch';
 import { TEST_LEVEL, TEST_LEVEL_ID } from '../game/levels/testLevel';
 import { ApiError } from '../lib/api';
 import { paths } from '../paths';
+import { browserStorage } from '../progress/LocalStorageProgressRepository';
+import { recordAttempt, recordCrash } from '../progress/playStats';
 import { useProgress } from '../progress/progressContext';
 import { getLevelInfo, nextLevelFor } from './levelInfo';
 import { ResultsPanel } from './ResultsPanel';
@@ -90,10 +92,22 @@ function PlayScreen({ levelId }: { levelId: string }) {
         });
     };
   });
-  const options = useMemo<GameOptions>(
-    () => ({ mode: 'flight', launch: { levelId, onRunFinished: (r) => handlerRef.current(r) } }),
-    [levelId],
-  );
+  const options = useMemo<GameOptions>(() => {
+    // Local play statistics (attempts, crashes) for catalogue levels only; never sent anywhere.
+    const tracked = getLevelInfo(levelId) !== undefined;
+    return {
+      mode: 'flight',
+      launch: {
+        levelId,
+        onRunFinished: (r) => handlerRef.current(r),
+        onRunEvent: (event) => {
+          if (!tracked) return;
+          if (event === 'start') recordAttempt(browserStorage(), levelId);
+          else recordCrash(browserStorage(), levelId);
+        },
+      },
+    };
+  }, [levelId]);
 
   useEffect(() => {
     // Make sure no button keeps focus, so Space/Enter go to the game rather than "clicking" it.

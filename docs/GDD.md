@@ -9,13 +9,13 @@
 
 ## 1. Overview
 
-|                    |                                                                                          |
-| ------------------ | ---------------------------------------------------------------------------------------- |
-| **Working title**  | Space Mission (easy to rename; the name appears only in UI strings and package metadata) |
-| **Genre**          | 2D side-scrolling flight game with level-based progression, in the style of Angry Birds  |
-| **Platform**       | Web browser (desktop first; touch controls in Phase 6)                                   |
-| **Session length** | 1–3 minutes per level                                                                    |
-| **Audience**       | Casual players and space enthusiasts; easy to pick up, with stars to chase for mastery   |
+|                    |                                                                                                                                 |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| **Working title**  | Space Mission (to rename: change `GAME_BRAND` in `packages/shared/src/brand.ts`; ARCHITECTURE lists what else a rename touches) |
+| **Genre**          | A level-based physics space game with star ratings and unlockable worlds (2D side-scrolling flight)                             |
+| **Platform**       | Web browser (desktop first; touch controls in Phase 6)                                                                          |
+| **Session length** | 1–3 minutes per level                                                                                                           |
+| **Audience**       | Casual players and space enthusiasts; easy to pick up, with stars to chase for mastery                                          |
 
 **Pitch:** Fly a small spaceship across our galaxy, one planet at a time. Every planet is a short level with its own real-world gravity and a signature hazard. Earn 1–3 stars per level, unlock the next planet, and gather enough stars to jump to the next star system. The **Milky Way** is all flying, coins, dodging and planet hazards, with no combat: our Solar System teaches you to fly, and real exoplanet systems bring debris belts, lava geysers and star flares. Combat (weapons, aliens, bosses) is saved for the next galaxy, **Andromeda**.
 
@@ -47,7 +47,7 @@ Universe
 
 ### 3.0 The galaxy plan
 
-- **Milky Way (this game, the MVP): no combat anywhere.** Flying, coins, dodging and planet hazards. Casual and welcoming: checkpoints in every level (§5.3) and a slow, steady Angry Birds-style difficulty curve (§5.10). The system order and the 12-stage MVP are unchanged.
+- **Milky Way (this game, the MVP): no combat anywhere.** Flying, coins, dodging and planet hazards. Casual and welcoming: checkpoints in every level (§5.3) and a slow, steady difficulty curve with star ratings (§5.10). The system order and the 12-stage MVP are unchanged.
 - **Andromeda (a future galaxy, not built yet): combat.** Shooting, enemies and bosses, plus new features from player feedback (§12). All Phase 5 combat code, art, audio, tuning and tests are kept for it. The four Phase 5 combat levels are parked as **Andromeda drafts**, playable only from the dev menu in development builds and never saved (ARCHITECTURE "Andromeda drafts").
 - Andromeda's star systems will have to be **fictional** (essentially no confirmed planets are known in another galaxy), and the game will label them as such.
 - The galaxy map shows a small locked teaser after Kepler-90: "Andromeda: coming soon. Weapons unlock in the next galaxy." It is not clickable and not counted anywhere.
@@ -295,15 +295,17 @@ Every scored (non-demo) level awards **0–3 stars**. The best rating is kept.
   1. completing **every playable (MVP) level** of the previous system, and
   2. a **total star threshold** (stars from all systems, `starsRequiredToUnlock` in the catalogue).
 - Planets that are not in the MVP appear on the system map as **"Coming soon"** and cannot be played.
-- Initial thresholds (placeholders, chosen to be reachable with MVP content only; a unit test enforces this):
+- Thresholds (set for casual players, who mostly earn 1–2 stars per level; a unit test keeps them reachable with MVP content only). They will be **revisited with playtest data, and again when all levels exist**:
 
-| System           | Stars required      |
-| ---------------- | ------------------- |
-| Our Solar System | 0                   |
-| HR 8799          | 10 (of 18 possible) |
-| 55 Cancri        | 13 (of 21)          |
-| TRAPPIST-1       | 16 (of 24)          |
-| Kepler-90        | 19 (of 27)          |
+| System           | Stars required     |
+| ---------------- | ------------------ |
+| Our Solar System | 0                  |
+| HR 8799          | 7 (of 18 possible) |
+| 55 Cancri        | 9 (of 21)          |
+| TRAPPIST-1       | 11 (of 24)         |
+| Kepler-90        | 13 (of 27)         |
+
+Example: a player with 1 star on every Solar System level (6) needs one ★★ to reach HR 8799. (They were 10 / 13 / 16 / 19 before the launch-readiness pass.)
 
 - Unlock state is **derived** from progress and the catalogue (never stored separately), so changing thresholds never corrupts saves. Implemented as pure functions in `packages/shared/src/progression/progress.ts`, with unit tests.
 - Guest progress is saved in the browser (localStorage) with a random guest id, ready to merge into an account in Phase 3.
@@ -335,7 +337,7 @@ Hazards are data in the level files (ARCHITECTURE "Level format"), so later leve
 - **Backgrounds** are dimmed by about 30–40% (a dark veil between the backdrop and the play layer; strongest on the bright gas giants) so coins and obstacles stand out.
 - **Gas giants** (Jupiter, Saturn, Uranus, Neptune, and HR 8799 e) have no surface: their floor is drawn as a glowing **cloud deck** instead of solid ground. Gameplay is the same: it is still the safe floor.
 
-### 5.10 Difficulty curve (Angry Birds-style)
+### 5.10 Difficulty curve (gentle, level by level)
 
 Principles:
 
@@ -464,7 +466,7 @@ Par times come from an asteroid-free route estimate (start → every coin → ga
 
 - Exact star rules (coin %, par time, damage threshold) per level type. (Milky Way: decided, §5.5.)
 - Asteroid collision penalty in the Solar System. (Decided: checkpoint respawn, crash counted, no lives.)
-- Whether the system star thresholds (10/13/16/19) need lowering once casual players have played the rebalanced levels.
+- Star thresholds: lowered to 7 / 9 / 11 / 13; to be checked against playtest data.
 - Coin reward on replays (anti-farming rule).
 - Whether demos are replayable from the system map after completion.
 - Boss design for each system.
@@ -490,3 +492,17 @@ Andromeda's star systems will be **fictional** (essentially no confirmed planets
 2. **Fall/impact damage that grows with how hard the ship hits the ground.** Base it on **impact speed**, not height, so braking with thrust before touchdown is rewarded. Reuse the safe-landing-speed idea from the dropped cockpit prototype (branch `prototype/cockpit`): a green/amber/red speed indicator against a safe landing speed, scaled by the planet's gravity.
 3. **No dev keys in tester builds.** A tester pressed K on Kepler-90 b and jumped straight to the mothership. K is the dev-only "skip to boss" key and is absent from production builds, so testers must get a playtest build without dev keys (planned for Phase 6).
 4. **Limited missiles.** The laser stays unlimited (with heat). Powerful missiles for big ships and bosses are limited and earned: enemy drops, level rewards, and bought with coins in the future hangar/shop, using the existing wallet ledger.
+
+---
+
+## 13. Deep Space Run (design note; not built)
+
+An **endless, seeded run** through the whole Milky Way in one flight. A candidate for the Layer 1 or Layer 2 engagement features (ROADMAP).
+
+- **Same game, no surprises:** the controls, the flight physics and the gravity stay the same for the whole run (one fixed gravity, so the ship never suddenly feels different). Only the course changes.
+- **Rising challenge:** speed and obstacle density rise smoothly with distance. The course is generated from a seed (the planned seeded level generator), so a run can be replayed or shared, and a date seed gives a daily run.
+- **Zones as scenery:** the backdrop changes zone by zone: Mercury → Venus → Earth → Mars → Jupiter → Saturn → Uranus → Neptune, then a warp jump to HR 8799, 55 Cancri, TRAPPIST-1 and Kepler-90. Backdrops crossfade smoothly between zones, and each new zone shows a "Now passing Saturn" banner with a one-line fact.
+- **Hazards follow the zone's theme** (dust near Mars, ring ice at Saturn, geysers at 55 Cancri, flares at TRAPPIST-1), reusing the existing data-driven hazards, but tuned for an endless run.
+- **Personal best = the furthest zone reached** (plus distance within it), which is easy to understand and to share.
+- **First-time zone unlocks:** reaching a zone for the first time unlocks its fact card, and possibly a cosmetic ship trail.
+- **One life**, or checkpoints at zone borders: to be decided by playtesting.

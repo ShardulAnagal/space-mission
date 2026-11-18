@@ -15,6 +15,7 @@ import {
 } from '../settings/progressionLocks';
 import { ApiProgressRepository } from './ApiProgressRepository';
 import { readDevUnlockAll, writeDevUnlockAll } from './devSettings';
+import { clearPlayStats } from './playStats';
 import { browserStorage, LocalStorageProgressRepository } from './LocalStorageProgressRepository';
 import type { ProgressRepository, ProgressSnapshot } from './ProgressRepository';
 import { ProgressContext, type ProgressContextValue } from './progressContext';
@@ -170,6 +171,7 @@ export function ProgressProvider({ children, api: apiProp }: ProgressProviderPro
     const current = state;
     if (!current || current.account) return;
     const snapshot = await current.repo.reset();
+    clearPlayStats(browserStorage());
     setState({ ...current, snapshot });
   }, [state]);
 

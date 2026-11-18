@@ -8,7 +8,14 @@ import globals from 'globals';
 
 export default tseslint.config(
   {
-    ignores: ['**/node_modules/**', '**/dist/**', '**/coverage/**', 'apps/server/src/generated/**'],
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      'build/**',
+      'smoke-output/**',
+      '**/coverage/**',
+      'apps/server/src/generated/**',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.strict,

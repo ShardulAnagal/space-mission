@@ -27,4 +27,6 @@ export interface FlightLaunch {
   levelId: string;
   /** Called once per run, after the crash explosion or finish flash has played. */
   onRunFinished: (report: RunReport) => void;
+  /** Optional: a run started ("GO") or the ship crashed (local play statistics only). */
+  onRunEvent?: (event: 'start' | 'crash') => void;
 }

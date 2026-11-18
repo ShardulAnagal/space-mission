@@ -43,4 +43,35 @@ describe('createApiClient', () => {
     expect(isRetryable(new ApiError(422, 'x', 'x'))).toBe(false);
     expect(isRetryable(new ApiError(401, 'x', 'x'))).toBe(false);
   });
+
+  it('treats a missing API (a static host page, a proxy error) as unreachable', async () => {
+    const page = createApiClient('/api', (() =>
+      Promise.resolve(
+        new Response('<!doctype html><title>Not found</title>', { status: 404 }),
+      )) as unknown as typeof fetch);
+    await expect(page.get('/config')).rejects.toBeInstanceOf(NetworkError);
+    const spaFallback = createApiClient('/api', (() =>
+      Promise.resolve(
+        new Response('<!doctype html>', { status: 200 }),
+      )) as unknown as typeof fetch);
+    await expect(spaFallback.get('/auth/me')).rejects.toBeInstanceOf(NetworkError);
+    const proxy = createApiClient('/api', (() =>
+      Promise.resolve(new Response('Bad gateway', { status: 502 }))) as unknown as typeof fetch);
+    await expect(proxy.get('/health')).rejects.toBeInstanceOf(NetworkError);
+  });
+
+  it('never touches the network in a build without online features', async () => {
+    let calls = 0;
+    const offline = createApiClient(
+      '/api',
+      (() => {
+        calls += 1;
+        return Promise.resolve(new Response('{}'));
+      }) as unknown as typeof fetch,
+      false,
+    );
+    await expect(offline.get('/leaderboards/global')).rejects.toBeInstanceOf(NetworkError);
+    await expect(offline.post('/auth/login', {})).rejects.toBeInstanceOf(NetworkError);
+    expect(calls).toBe(0);
+  });
 });

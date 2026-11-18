@@ -9,3 +9,4 @@ export * from './progression/locks.js';
 export * from './progression/validation.js';
 export * from './accounts.js';
 export * from './combat.js';
+export * from './brand.js';

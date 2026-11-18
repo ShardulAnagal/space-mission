@@ -391,6 +391,7 @@ export class FlightScene extends Phaser.Scene {
     this.countdownMs += dt * 1000;
     const step = Math.floor(this.countdownMs / tuning.countdownStepMs);
     if (step >= 3) {
+      if (this.run.status === 'countdown') this.launch.onRunEvent?.('start');
       this.run.status = 'playing';
       this.run.countdown = 0; // "GO!"
     } else {
@@ -994,7 +995,7 @@ export class FlightScene extends Phaser.Scene {
     if (!this.combat) {
       // Milky Way: never a game over. The crash is counted and the ship respawns at the last
       // checkpoint about a second later (see updateRespawn); coins and the timer are kept.
-      this.respawns.crash(this.levelSeconds);
+      if (this.respawns.crash(this.levelSeconds)) this.launch.onRunEvent?.('crash');
       this.velocity = { x: 0, y: 0 };
       this.drift = { x: 0, y: 0 };
       return;

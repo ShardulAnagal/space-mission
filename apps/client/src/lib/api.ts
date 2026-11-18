@@ -1,5 +1,6 @@
-/** Small typed fetch wrapper for the Space Mission API (same origin through the Vite proxy). */
+/** Small typed fetch wrapper for the game's API (same origin through the Vite proxy). */
 import type { ApiErrorBody } from '@space-mission/shared';
+import { ONLINE_FEATURES_BUILT_IN, reportReachable } from './online';
 
 export const API_BASE: string = import.meta.env.VITE_API_BASE_URL ?? '/api';
 
@@ -31,6 +32,10 @@ export function isRetryable(error: unknown): boolean {
   );
 }
 
+function isErrorBody(data: unknown): data is ApiErrorBody {
+  return typeof data === 'object' && data !== null && 'error' in data;
+}
+
 export interface ApiClient {
   get<T>(path: string): Promise<T>;
   post<T>(path: string, body?: unknown): Promise<T>;
@@ -40,12 +45,15 @@ export interface ApiClient {
 export function createApiClient(
   base: string = API_BASE,
   fetchImpl: typeof fetch = (...args) => fetch(...args),
+  online: boolean = ONLINE_FEATURES_BUILT_IN,
 ): ApiClient {
   async function request<T>(
     method: 'GET' | 'POST' | 'DELETE',
     path: string,
     body?: unknown,
   ): Promise<T> {
+    // Static portal / playtest builds have no server: never touch the network.
+    if (!online) throw new NetworkError(new Error('Online features are not part of this build'));
     let response: Response;
     try {
       response = await fetchImpl(`${base}${path}`, {
@@ -55,15 +63,27 @@ export function createApiClient(
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
     } catch (error) {
+      reportReachable(false);
       throw new NetworkError(error);
     }
-    if (response.status === 204) return undefined as T;
+    if (response.status === 204) {
+      reportReachable(true);
+      return undefined as T;
+    }
     let data: unknown;
     try {
       data = await response.json();
     } catch {
       data = undefined;
     }
+    // The API always answers in JSON. Anything else (a static host's 404 page, a proxy's 502)
+    // means the API isn't there, which is the same as unreachable.
+    const fromApi = data !== undefined && (response.ok || isErrorBody(data));
+    if (!fromApi || response.status === 502 || response.status === 503 || response.status === 504) {
+      reportReachable(false);
+      throw new NetworkError(new Error(`No API response (${response.status})`));
+    }
+    reportReachable(true);
     if (!response.ok) {
       const error = (data as Partial<ApiErrorBody> | undefined)?.error;
       throw new ApiError(

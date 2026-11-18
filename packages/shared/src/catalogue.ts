@@ -6,6 +6,9 @@
  *   and the first planet of each exoplanet system.
  * - The Milky Way has no combat (`combatEnabled: false` everywhere): flying, coins, dodging and
  *   hazards only. Combat (Phase 5) is parked as Andromeda drafts for the next galaxy.
+ * - Star thresholds (`starsRequiredToUnlock`: 7 / 9 / 11 / 13) are set so a casual player who
+ *   mostly earns 1–2 stars can keep going; they will be revisited with playtest data and again
+ *   once every level exists. Unlocks are computed, never stored, so changing them is safe.
  * - Gravity multipliers for Solar System bodies are real surface gravity relative to Earth.
  *   Exoplanet values are rounded estimates or gameplay choices (see `gravitySource`).
  * - Facts for the 12 MVP stages, gravity and every system distance were checked against NASA
@@ -149,7 +152,7 @@ const hr8799: StarSystem = {
   order: 2,
   description: 'A bright young star circled by four giant planets and two debris belts.',
   distanceLightYears: 135,
-  starsRequiredToUnlock: 10,
+  starsRequiredToUnlock: 7,
   combatEnabled: false,
   enemyTypes: [],
   palette: { background: '#120a24', primary: '#b65cff', secondary: '#ff8a5c', accent: '#7ef9ff' },
@@ -205,7 +208,7 @@ const cancri55: StarSystem = {
   order: 3,
   description: 'An orange star with a lava world and a distant red-dwarf companion.',
   distanceLightYears: 41,
-  starsRequiredToUnlock: 13,
+  starsRequiredToUnlock: 9,
   combatEnabled: false,
   enemyTypes: [],
   palette: { background: '#1f0a12', primary: '#ff6b35', secondary: '#ff4d8d', accent: '#ffe66d' },
@@ -271,7 +274,7 @@ const trappist1: StarSystem = {
   order: 4,
   description: 'A dim, flaring red dwarf with seven Earth-sized worlds packed close together.',
   distanceLightYears: 40,
-  starsRequiredToUnlock: 16,
+  starsRequiredToUnlock: 11,
   combatEnabled: false,
   enemyTypes: [],
   palette: { background: '#160606', primary: '#c0392b', secondary: '#e67e22', accent: '#f9e79f' },
@@ -358,7 +361,7 @@ const kepler90: StarSystem = {
   description:
     'A Sun-like star with eight planets: a mirror of our Solar System, and the Milky Way finale.',
   distanceLightYears: 2770,
-  starsRequiredToUnlock: 19,
+  starsRequiredToUnlock: 13,
   combatEnabled: false,
   enemyTypes: [],
   palette: { background: '#05121a', primary: '#1abc9c', secondary: '#f1c40f', accent: '#ecf0f1' },

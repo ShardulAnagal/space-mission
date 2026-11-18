@@ -25,6 +25,7 @@ That way the **whole galaxy map works end to end**: every system can be unlocked
 
 - Thrust-based flight, side-scrolling camera, coins, asteroids, hazards, finish gate.
 - Checkpoints in every level (crash → respawn, coins kept), a small coin magnet, a gentle difficulty curve.
+- Playable as a static copy with no server (web portals, itch.io).
 - 1–3 star rating (3 stars: every coin, par, no crashes), level/system unlocking, results screen.
 - Galaxy map, system map, level intro + fact card, countdown, pause, settings.
 - **Guest play** with local save.
@@ -134,27 +135,65 @@ Each phase ends with: typecheck, lint, tests green; docs updated; a local git co
 - [x] Solar System rebalance (wider gaps, slower movers, low obstacles, coins on flight paths), coin magnet, cloud-deck floors on gas giants, difficulty report + curve test
 - [x] Readability: obstacles and coins above dust with outlines, dimmed backgrounds, faint wind streaks, HUD-safe wind arrows, larger ship, centred results tabs, map paths behind cards, one-line distances, dev panel only with the debug overlay, no unlock messages in review mode, Andromeda teaser card
 - [x] Kepler-90i machine-learning fact restored (NASA, 14 December 2017); exoplanet facts re-checked
-- [ ] Playtest the new curve with casual players; revisit par times and the 10/13/16/19 star thresholds
+- [ ] Playtest the new curve with casual players; revisit par times
 
-### Phase 6: Polish
+### Launch-readiness groundwork ✅
 
-- [ ] Particles, screen shake (respecting reduced motion), juice
-- [ ] Touch controls, key remapping
-- [ ] Settings (audio, controls, accessibility)
-- [ ] Accessibility pass
-- [ ] Performance pass (object pooling, texture atlases, bundle size)
-- [ ] **Playtest / tester build without dev keys** (a production-mode build for testers; no K, G, H or debug overlay)
+- [x] Neutral branding in every public-facing text; the display name and tagline in one constant (`GAME_BRAND`, `packages/shared/src/brand.ts`)
+- [x] Fully playable with no server (static web portal copies): calm "Online features are unavailable right now" on accounts and leaderboards, no network calls at all in static builds (`VITE_ONLINE_FEATURES=false`), hash URLs and relative paths for subfolders and iframes; `npm run smoke:offline`
+- [x] Size budget: `npm run check:size` (initial download ≤ 8 MB uncompressed; currently about 1.8 MB, 0.5 MB gzipped), part of `npm run check`
+- [x] Playtest build: `npm run build:playtest` → itch.io zip (locks ON, no dev tools, offline), optional "Send feedback" link, "Copy my results" with local attempts and crashes; [PLAYTEST.md](PLAYTEST.md)
+- [x] Star thresholds lowered for casual players: HR 8799 7, 55 Cancri 9, TRAPPIST-1 11, Kepler-90 13 (previous system still required). **To be revisited with playtest data, and again when all levels exist.**
+
+### Next: playtest with 5–10 people
+
+- [ ] Private, password-protected itch.io page ([PLAYTEST.md](PLAYTEST.md)); collect "Copy my results" and form answers
+- [ ] Rebalance from the data (where testers stop, crash, or get 1 star); revisit the star thresholds and par times
+
+### Phase 6: Polish and foundations
+
+- [ ] Touch controls
+- [ ] Settings and accessibility: key remapping, colour-blind mode, remaining accessibility items
+- [ ] Privacy-safe analytics (no personal data; aggregate level starts, finishes, crashes)
+- [ ] Switch the simulation to a **fixed timestep** (groundwork for input replay; see ARCHITECTURE "Determinism")
+- [ ] Foundations of a **seeded level generator** and a **level modifiers** system
+- [ ] Particles and juice (respecting reduced motion), performance pass
+- [ ] Playtest/tester build without dev keys: done (`npm run build:playtest`)
+
+### Layer 1: engagement
+
+- [ ] Daily reward with a streak
+- [ ] Date-seeded daily challenge
+- [ ] Achievements
+- [ ] Cosmetic ship skins
+- [ ] Candidate: **Deep Space Run** endless mode (GDD §13)
 
 ### Phase 7: Launch
 
-- [ ] End-to-end tests (Playwright)
 - [ ] Deployment (client static hosting, server + managed PostgreSQL) with **PROGRESSION_LOCKS_ENABLED=true**
-- [ ] README polish, screenshots, demo video
+- [ ] Portal SDK layer behind one interface (ads, events, saves where the portal offers them)
+- [ ] CrazyGames Basic Launch + itch.io (public)
+- [ ] End-to-end tests (Playwright), README polish, screenshots, demo video
 
-### Then: Andromeda
+### Layer 2
 
-- [ ] Fictional star systems (labelled as fictional), combat built from the Andromeda drafts
-- [ ] Backlog from player feedback (GDD §12): ground contact damage, impact-speed landing damage, limited earned missiles
+- [ ] Deep Space Run (if not done in Layer 1)
+- [ ] Side quests built from level modifiers
+- [ ] Weekly tournaments
+- [ ] Input replay + ghost racing (needs the fixed timestep from Phase 6)
+
+### Mobile
+
+- [ ] Capacitor app (iOS, Android) on top of the web build
+
+### Schools
+
+- [ ] A classroom-friendly version (no accounts needed, teacher notes built on the fact cards)
+
+### Layer 3
+
+- [ ] Seasons and leagues
+- [ ] **Andromeda**: fictional star systems (labelled as fictional), combat built from the Andromeda drafts; backlog from player feedback (GDD §12)
 
 ### Post-MVP (any time after launch)
 

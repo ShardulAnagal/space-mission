@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router';
-import { allPlayablePlanets, totalStars } from '@space-mission/shared';
+import { allPlayablePlanets, GAME_BRAND, totalStars } from '@space-mission/shared';
 import { PhaserGame } from '../components/PhaserGame';
+import { PlaytestTools } from '../components/PlaytestTools';
 import { ServerStatus } from '../components/ServerStatus';
 import { StarTotal, SyncBadge, WalletBadge } from '../components/ui';
 import type { GameOptions } from '../game/createGame';
@@ -25,8 +26,8 @@ export function TitleScreen() {
         <PhaserGame options={PREVIEW} />
       </div>
       <div className="title-content">
-        <h1 className="title-logo">Space Mission</h1>
-        <p className="title-tagline">Fly across the Milky Way, one planet at a time.</p>
+        <h1 className="title-logo">{GAME_BRAND.name}</h1>
+        <p className="title-tagline">{GAME_BRAND.tagline}</p>
 
         <nav className="title-menu" aria-label="Main menu">
           <button
@@ -108,6 +109,7 @@ export function TitleScreen() {
             </>
           )}
         </div>
+        <PlaytestTools />
         <div className="title-footer">
           <ServerStatus />
           <span className="guest-note">

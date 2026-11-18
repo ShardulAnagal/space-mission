@@ -1,9 +1,32 @@
 import { defaultClientConditions } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { GAME_BRAND } from '../../packages/shared/src/brand.ts';
+
+/** Escapes text for an HTML attribute or text node. */
+function html(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
 
 export default defineConfig(({ command }) => ({
-  plugins: [react()],
+  // CLIENT_BASE=./ makes every asset path relative, so a static copy works from any subfolder
+  // or iframe (web portals, the itch.io playtest zip). The normal build is served from /.
+  base: process.env.CLIENT_BASE ?? '/',
+  plugins: [
+    react(),
+    {
+      // The page title and meta tags come from the one name constant (GAME_BRAND).
+      name: 'game-brand',
+      transformIndexHtml: (source) =>
+        source
+          .replaceAll('%GAME_NAME%', html(GAME_BRAND.name))
+          .replaceAll('%GAME_DESCRIPTION%', html(GAME_BRAND.description)),
+    },
+  ],
   // Review mode safety: a production build never reads VITE_PROGRESSION_LOCKS_ENABLED from
   // apps/client/.env (which is set to false for local review). It uses only a value set in the
   // build environment itself, and defaults to locks ON.

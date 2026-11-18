@@ -44,7 +44,8 @@ body {
 }
 
 .server-status--offline {
-  color: #ff9b7d;
+  /* Calm, not alarming: guest play works fine without the server. */
+  color: var(--muted);
 }
 
 /* ── Buttons ─────────────────────────────────────────────────────────────── */
@@ -1371,4 +1372,44 @@ kbd {
   background: rgb(255 155 125 / 12%);
   color: #ff9b7d;
   font-weight: 500;
+}
+
+/* ── Playtest tools (title screen) ───────────────────────────────────────── */
+
+.playtest-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.playtest-copied {
+  color: #7dffa8;
+  font-size: 0.9rem;
+}
+
+.playtest-results {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(560px, 100%);
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+.playtest-results textarea {
+  font:
+    0.85rem ui-monospace,
+    Menlo,
+    Consolas,
+    monospace;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid #2a3058;
+  background: #0b0e20;
+  color: var(--text);
+  resize: vertical;
 }

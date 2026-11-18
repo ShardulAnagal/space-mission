@@ -36,7 +36,7 @@ describe('GET /api/progress', () => {
     expect(body.unlocks.levels['sol-mercury-demo']).toBe('unlocked');
     expect(body.unlocks.levels['sol-earth']).toBe('locked');
     expect(body.unlocks.levels['hr8799-d']).toBe('coming-soon');
-    expect(body.unlocks.systems.hr8799).toEqual({ unlocked: false, starsMissing: 10 });
+    expect(body.unlocks.systems.hr8799).toEqual({ unlocked: false, starsMissing: 7 });
   });
 });
 

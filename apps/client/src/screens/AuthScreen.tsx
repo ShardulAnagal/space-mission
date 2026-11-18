@@ -9,6 +9,7 @@ import {
 import { ScreenHeader } from '../components/ui';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { ApiError, NetworkError } from '../lib/api';
+import { OFFLINE_MESSAGE, useOnlineState } from '../lib/online';
 import { paths } from '../paths';
 import { useProgress } from '../progress/progressContext';
 
@@ -17,7 +18,7 @@ function errorText(error: unknown): string {
     if (error.code === 'RATE_LIMITED') return 'Too many attempts. Wait a minute and try again.';
     return error.message;
   }
-  if (error instanceof NetworkError) return 'The server can’t be reached. Try again later.';
+  if (error instanceof NetworkError) return `${OFFLINE_MESSAGE} Try again later.`;
   return 'Something went wrong. Try again.';
 }
 
@@ -32,6 +33,7 @@ export function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
   useHotkeys({ Escape: () => void navigate(paths.title) });
   const creating = mode === 'register';
   const guestLevels = Object.keys(snapshot.progress.levels).length;
+  const online = useOnlineState();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -58,6 +60,32 @@ export function AuthScreen({ mode }: { mode: 'login' | 'register' }) {
       <main className="screen screen--auth">
         <ScreenHeader backTo={paths.title} backLabel="Title" title="Account" />
         <p>You are signed in as {account.username}.</p>
+      </main>
+    );
+  }
+
+  if (online === 'offline') {
+    // No server (a static web build, or it is down): one calm message, no form to fail.
+    return (
+      <main className="screen screen--auth">
+        <ScreenHeader
+          backTo={paths.title}
+          backLabel="Title"
+          title={creating ? 'Create account' : 'Log in'}
+        />
+        <section className="auth-form" data-testid="online-unavailable">
+          <p className="auth-intro">{OFFLINE_MESSAGE}</p>
+          <p className="settings-muted">
+            You can keep playing as a guest: your stars and best times are saved in this browser.
+          </p>
+          <button
+            type="button"
+            className="button button--big"
+            onClick={() => void navigate(paths.galaxy)}
+          >
+            ▶ Keep playing
+          </button>
+        </section>
       </main>
     );
   }

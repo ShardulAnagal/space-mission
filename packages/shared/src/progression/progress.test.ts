@@ -134,21 +134,26 @@ describe('coming soon planets', () => {
 });
 
 describe('star system unlocking', () => {
-  it('keeps HR 8799 locked below 10 stars even with the Solar System finished', () => {
+  it('uses the casual-friendly thresholds 7 / 9 / 11 / 13', () => {
+    expect(
+      ['hr8799', '55cnc', 'trappist1', 'kepler90'].map((id) => system(id).starsRequiredToUnlock),
+    ).toEqual([7, 9, 11, 13]);
+  });
+
+  it('keeps HR 8799 locked below 7 stars even with the Solar System finished', () => {
     const progress = completeAll(SOLAR, 1); // 6 levels × 1 star
     const hr = getSystemStatus(progress, system('hr8799'));
     expect(totalStars(progress)).toBe(6);
     expect(hr.unlocked).toBe(false);
-    expect(hr.starsMissing).toBe(4);
+    expect(hr.starsMissing).toBe(1);
     expect(hr.previousSystemIncomplete).toBeUndefined();
     expect(status(progress, 'hr8799-e')).toBe('locked');
   });
 
-  it('unlocks HR 8799 on reaching exactly 10 stars and reports it', () => {
-    let progress = completeAll(SOLAR, 1); // 6 stars
-    progress = complete(progress, 'sol-earth', 3).progress; // 8
-    const outcome = complete(progress, 'sol-mars', 3); // 10
-    expect(totalStars(outcome.progress)).toBe(10);
+  it('unlocks HR 8799 on reaching exactly 7 stars: a casual player needs just one ★★', () => {
+    const progress = completeAll(SOLAR, 1); // 6 stars
+    const outcome = complete(progress, 'sol-earth', 2); // 7
+    expect(totalStars(outcome.progress)).toBe(7);
     expect(outcome.unlockedSystemIds).toEqual(['hr8799']);
     expect(outcome.unlockedLevelIds).toEqual(['hr8799-e']);
     expect(status(outcome.progress, 'hr8799-e')).toBe('unlocked');
@@ -162,7 +167,7 @@ describe('star system unlocking', () => {
     expect(hr.previousSystemIncomplete?.id).toBe('sol');
     expect(hr.unlocked).toBe(false);
 
-    const allSolar = completeAll(SOLAR, 3); // 18 stars ≥ 13 for 55 Cancri, but HR 8799 e not done
+    const allSolar = completeAll(SOLAR, 3); // 18 stars ≥ 9 for 55 Cancri, but HR 8799 e not done
     const cancri = getSystemStatus(allSolar, system('55cnc'));
     expect(cancri.starsMissing).toBe(0);
     expect(cancri.previousSystemIncomplete?.id).toBe('hr8799');

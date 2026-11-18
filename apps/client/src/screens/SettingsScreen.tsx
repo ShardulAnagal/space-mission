@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { GAME_BRAND } from '@space-mission/shared';
 import { useNavigate } from 'react-router';
 import { ApiError, NetworkError } from '../lib/api';
 import { audio } from '../audio/audioManager';
@@ -105,7 +106,7 @@ export function SettingsScreen() {
                 : 'This browser is blocking storage, so progress lasts until you close the tab.'}
             </>
           ) : (
-            'Stored on the Space Mission server. Only your username is public.'
+            `Stored on the ${GAME_BRAND.name} server. Only your username is public.`
           )}
         </p>
       </section>

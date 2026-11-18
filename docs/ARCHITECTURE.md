@@ -467,21 +467,26 @@ Guest merges get the same checks where a record allows them: the boss level's ti
 
 ## 10. Environments and configuration
 
-| Variable                                    | Where        | Purpose                                                                                                   |
-| ------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------- |
-| `HOST`, `PORT`                              | server       | Listen address (default `127.0.0.1:3000`)                                                                 |
-| `NODE_ENV`                                  | server       | `production` → Secure cookies, `DATABASE_URL` required                                                    |
-| `DATABASE_URL`                              | server       | PostgreSQL; `?schema=` selects the schema (default `public`)                                              |
-| `TEST_DATABASE_URL`                         | server tests | Optional database for API tests (defaults to `DATABASE_URL`); tests always use their own throwaway schema |
-| `CLIENT_ORIGIN`                             | server       | Allowed browser origin(s), comma-separated (CORS + CSRF check)                                            |
-| `SESSION_TTL_DAYS`                          | server       | Sliding session lifetime (30)                                                                             |
-| `COOKIE_SECURE`                             | server       | Force `Secure` cookies outside production                                                                 |
-| `TRUST_PROXY`                               | server       | Trust `X-Forwarded-*` (behind a reverse proxy)                                                            |
-| `AUTH_RATE_LIMIT_MAX`, `RUN_RATE_LIMIT_MAX` | server       | Per-minute limits (10 per IP per auth route, 30 runs per user)                                            |
-| `PROGRESSION_LOCKS_ENABLED`                 | server       | `false` = review mode (see below). Missing = `true`. Must be `true` in production                         |
-| `VITE_API_BASE_URL`                         | client       | API base path (default `/api`; proxied by Vite in dev)                                                    |
-| `VITE_PROGRESSION_LOCKS_ENABLED`            | client       | Same setting for the client. Production builds ignore `apps/client/.env` for it and default to `true`     |
-| `POSTGRES_*`                                | root `.env`  | docker-compose overrides                                                                                  |
+| Variable                                    | Where          | Purpose                                                                                                                                                 |
+| ------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `HOST`, `PORT`                              | server         | Listen address (default `127.0.0.1:3000`)                                                                                                               |
+| `NODE_ENV`                                  | server         | `production` → Secure cookies, `DATABASE_URL` required                                                                                                  |
+| `DATABASE_URL`                              | server         | PostgreSQL; `?schema=` selects the schema (default `public`)                                                                                            |
+| `TEST_DATABASE_URL`                         | server tests   | Optional database for API tests (defaults to `DATABASE_URL`); tests always use their own throwaway schema                                               |
+| `CLIENT_ORIGIN`                             | server         | Allowed browser origin(s), comma-separated (CORS + CSRF check)                                                                                          |
+| `SESSION_TTL_DAYS`                          | server         | Sliding session lifetime (30)                                                                                                                           |
+| `COOKIE_SECURE`                             | server         | Force `Secure` cookies outside production                                                                                                               |
+| `TRUST_PROXY`                               | server         | Trust `X-Forwarded-*` (behind a reverse proxy)                                                                                                          |
+| `AUTH_RATE_LIMIT_MAX`, `RUN_RATE_LIMIT_MAX` | server         | Per-minute limits (10 per IP per auth route, 30 runs per user)                                                                                          |
+| `PROGRESSION_LOCKS_ENABLED`                 | server         | `false` = review mode (see below). Missing = `true`. Must be `true` in production                                                                       |
+| `VITE_API_BASE_URL`                         | client         | API base path (default `/api`; proxied by Vite in dev)                                                                                                  |
+| `VITE_PROGRESSION_LOCKS_ENABLED`            | client         | Same setting for the client. Production builds ignore `apps/client/.env` for it and default to `true`                                                   |
+| `VITE_ONLINE_FEATURES`                      | client (build) | `false` = static build with no server: the API client never makes a request; accounts and leaderboards show "Online features are unavailable right now" |
+| `VITE_ROUTER`                               | client (build) | `hash` = hash URLs (`index.html#/galaxy`) for static hosting in a subfolder or iframe                                                                   |
+| `CLIENT_BASE`                               | client (build) | Vite `base`; `./` makes every asset path relative (portal and playtest builds)                                                                          |
+| `VITE_PLAYTEST`                             | client (build) | `true` = shows "Copy my results" on the title screen                                                                                                    |
+| `VITE_FEEDBACK_URL`                         | client (build) | Optional "Send feedback" link on the title screen (hidden when empty)                                                                                   |
+| `POSTGRES_*`                                | root `.env`    | docker-compose overrides                                                                                                                                |
 
 `.env` files are gitignored; only `.env.example` templates are committed. There are no signing secrets: session tokens are random and stored hashed.
 
@@ -492,6 +497,35 @@ Guest merges get the same checks where a record allows them: the boss level's ti
 **Deployment (Phase 7, to be decided):** the client builds to static files (any static host or CDN, or served by Fastify for a single origin; either way, configure the SPA fallback and `CLIENT_ORIGIN`). The server runs as a Node process with managed PostgreSQL and `NODE_ENV=production`.
 
 ---
+
+### Offline and static builds (web portals, the itch.io playtest)
+
+Web portals host a static copy of the game, so it must be fully playable without the server.
+
+- **Guest play needs no server:** progress, unlocks, stars and the wallet are computed locally with the shared rules (local storage). Online features are accounts, cloud save and leaderboards.
+- **Unreachable server:** `lib/api.ts` treats a network failure, a 502/503/504, or any non-JSON answer (a static host's 404 page or SPA fallback for `/api/...`) as "unreachable" (`NetworkError`) and reports it to `lib/online.ts`. Screens read `useOnlineState()`: leaderboards (global, level intro, results) and the log-in / create-account screens show one calm message, "Online features are unavailable right now", and the title badge says guest play works as normal. Each page load makes at most a handful of requests (`/config`, `/auth/me`, `/health`); nothing polls or retries in a loop (the pending-run queue retries only after the next successful request).
+- **Static builds** (`VITE_ONLINE_FEATURES=false`): the API client never touches the network at all (no requests, so no browser console noise), `CLIENT_BASE=./` makes asset paths relative, and `VITE_ROUTER=hash` uses hash URLs, because a portal iframe at an unknown subfolder can't serve deep links. `npm run build:playtest` sets all of these (plus locks ON and `VITE_PLAYTEST=true`), checks the output and writes the itch.io zip (`scripts/build-playtest.mjs`, a small built-in zip writer, no dependency).
+- **Smoke check:** `npm run smoke:offline` (`scripts/smoke-offline.mjs`) serves (A) the normal production build with `/api` answering 502, and (B) the unzipped playtest zip from a subfolder inside an iframe, and clicks through title, maps, a real Mercury run, results, leaderboards, log-in, create-account, Settings and all 12 levels. B must make zero API requests and log nothing; A may only show the browser's own "Failed to load resource" lines for its few `/api` requests.
+- **Local play statistics** (`progress/playStats.ts`, key `space-mission:play-stats`): attempts (each "GO") and crashes per catalogue level, reported by FlightScene through `FlightLaunch.onRunEvent`. Stored next to the save, not in it, so the save format and the server are unchanged; cleared by "Reset progress". Used only by the playtest "Copy my results" summary (`progress/playtestSummary.ts`).
+
+### Size budget
+
+`npm run check:size` (`scripts/check-size.mjs`, part of `npm run check` after the build) measures the **initial download**: `index.html`, the entry script, its stylesheet and every chunk it preloads or imports statically (dynamic imports count only in the total). It fails above **8 MB uncompressed**. Today the whole build is 4 files, about 1.76 MB (0.48 MB gzipped), and all of it is initial: Phaser is 1.34 MB (0.34 MB gzipped) and the app chunk (React, game code, every level's data, the parked combat code) 0.45 MB (0.14 MB gzipped). All art and audio are generated in code, so there are no asset files. The only thing loaded up front that the first level doesn't need is the combat code (kept for Andromeda, unreachable in production): small, and it could become a lazy chunk later.
+
+### Renaming the game
+
+The display name, tagline and description live in **`GAME_BRAND`** (`packages/shared/src/brand.ts`). The title screen, the page `<title>` and meta description / Open Graph tags (filled into `index.html` by a small Vite plugin), the Settings text and the playtest results summary all read it. A rename would still touch these, which can't read the constant:
+
+- npm package names: `space-mission` (root, also the playtest zip's file name) and the `@space-mission/shared`, `@space-mission/server`, `@space-mission/client` workspaces (every import of `@space-mission/shared`), plus their `description` fields;
+- local storage keys `space-mission:save`, `:save:backup`, `:account`, `:audio`, `:settings`, `:play-stats`, `:dev:unlock-all` and the `__space-mission-probe__` probe. **Keep these** (or add a migration), or players lose their saves;
+- the session cookie `sm_session` (renaming it logs everyone out);
+- Docker and the database: container `space-mission-db`, database `space_mission`, user `space` (docker-compose, `.env` files, `DATABASE_URL`);
+- the dev-only debug hook `window.__SPACE_MISSION_DEBUG__`;
+- document titles (README, GDD, ARCHITECTURE, ROADMAP, FACTS, CREDITS, PLAYTEST) and a few code comments (Markdown can't import the constant).
+
+### Determinism (for input replay)
+
+Input replay (ghost racing, server-side verification of runs) needs a **deterministic, fixed-timestep simulation**: the same inputs at the same ticks must always produce the same run. The current physics is solved exactly per frame with a **variable delta time** (`stepFlight`, `stepDrift`, Arcade overlaps), capped at 1/30 s. It is frame-rate independent for motion, but not bit-for-bit reproducible: collision checks happen at frame boundaries, and floating-point results depend on the frame times. Phase 6 plans to step the simulation at a fixed rate (e.g. 120 Hz, rendering interpolated) and record inputs per tick, which input replay and seeded content then build on.
 
 ## 11. Testing strategy
 
