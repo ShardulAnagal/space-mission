@@ -158,6 +158,7 @@ export async function submitRun(
         coinIds: submission.collectedCoinIds,
         destroyedEnemyIds: submission.destroyedEnemyIds ?? [],
         hitsTaken: submission.hitsTaken ?? 0,
+        crashes: submission.crashes ?? 0,
         stars: outcome.stars,
         score: outcome.score,
         coinsBanked: outcome.coinsBanked,

@@ -1,10 +1,16 @@
-import { coins, patrol, rock, wind } from '../builders.js';
+import { checkpoint, coins, patrol, rock, wind } from '../builders.js';
 import { DEFAULT_LEVEL_START, type LevelDefinition } from '../levelTypes.js';
 
 /**
- * Jupiter (level 3): storm gusts plus heavy gravity (2.36 g: climbs are slow, falls are fast).
- * Three wind zones, each with visible streaks: a gusty tailwind, a headwind, then a fierce wind
- * only in the upper sky, so the safe route stays low. The Great Red Spot sits on the horizon.
+ * Jupiter (level 3, medium): heavy gravity (2.36 g: climbs are slow, falls are fast) is the
+ * challenge here, so the layout stays simple: big gaps, slow movers and coins that mostly sit
+ * low. Three storm bands push the ship sideways, each marked by faint streaks: a gentle
+ * tailwind, a headwind, then a jet stream that only blows in the upper sky (stay low and it
+ * can't touch you). Jupiter has no surface: the floor is a glowing cloud deck. The Great Red
+ * Spot sits on the horizon.
+ *
+ * Sections: warm-up (one low rock) → checkpoint → tailwind → checkpoint → headwind →
+ * checkpoint → jet stream → the gate.
  */
 export const jupiter: LevelDefinition = {
   id: 'sol-jupiter',
@@ -12,58 +18,63 @@ export const jupiter: LevelDefinition = {
   start: DEFAULT_LEVEL_START,
   finish: { x: 5950, width: 60 },
   coins: coins([
-    [500, 760],
-    [800, 700],
-    [1100, 600],
-    [1400, 720],
-    [1900, 620],
-    [2100, 750],
-    [2300, 560],
-    [2700, 700],
-    [3300, 560],
-    [3650, 740],
-    [4100, 600],
-    [4500, 300],
-    [4800, 520],
-    [5200, 700],
-    [5800, 600],
+    [500, 740],
+    [800, 680],
+    [1000, 640],
+    [1250, 700],
+    [1700, 600],
+    [1900, 520],
+    [2250, 620],
+    [2700, 560],
+    [3100, 620],
+    [3300, 520],
+    [3650, 480],
+    [4600, 560],
+    [4800, 560],
+    [5300, 600],
+    [5800, 560],
   ]),
   asteroids: [
-    rock('a1', 1100, 760, 60, 6),
-    rock('a2', 1900, 330, 100, -5),
-    rock('a3', 2300, 740, 75, 8),
-    rock('a4', 3300, 300, 110, -6),
+    rock('a1', 1000, 770, 55, 6),
+    rock('a2', 1900, 300, 90, -5),
+    rock('a3', 2250, 760, 60, 8),
+    rock('a4', 3300, 280, 95, -6),
     patrol(
       'a5',
       45,
       [
-        [3500, 600],
-        [3800, 600],
+        [3500, 620],
+        [3750, 620],
       ],
-      80,
+      60,
       { spin: 20 },
     ),
-    rock('a6', 4800, 720, 85, 5),
+    rock('a6', 4800, 740, 70, 5),
     patrol(
       'a7',
       45,
       [
-        [5600, 350],
-        [5600, 700],
+        [5600, 380],
+        [5600, 680],
       ],
-      80,
+      60,
       { spin: -20 },
     ),
   ],
   hazards: [
-    wind('tailwind', 1500, 2400, 450, 0, { gust: { periodSeconds: 6, minFactor: 0.4 } }),
-    wind('headwind', 3000, 3900, -500, 0, { gust: { periodSeconds: 5, minFactor: 0.2 } }),
-    wind('jetstream', 4400, 5400, 600, 0, {
+    wind('tailwind', 1550, 2400, 350, 0, { gust: { periodSeconds: 6, minFactor: 0.5 } }),
+    wind('headwind', 2950, 3800, -350, 0, { gust: { periodSeconds: 5, minFactor: 0.4 } }),
+    wind('jetstream', 4350, 5300, 450, 0, {
       top: 0,
-      bottom: 430,
-      gust: { periodSeconds: 4, minFactor: 0 },
+      bottom: 380,
+      gust: { periodSeconds: 5, minFactor: 0.2 },
     }),
   ],
-  parTimeSeconds: 28,
+  checkpoints: [
+    checkpoint('cp1', 1300, 650),
+    checkpoint('cp2', 2700, 650),
+    checkpoint('cp3', 4100, 650),
+  ],
+  parTimeSeconds: 30,
   minPlausibleTimeSeconds: 8.2,
 };

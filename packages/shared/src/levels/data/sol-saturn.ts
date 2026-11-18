@@ -1,11 +1,15 @@
-import { asKind, coins, patrol, rock } from '../builders.js';
+import { asKind, checkpoint, coins, drift, rock } from '../builders.js';
 import { DEFAULT_LEVEL_START, type LevelDefinition } from '../levelTypes.js';
 
 /**
- * Saturn (level 4): ring debris. Bands of small icy fragments cross the level with clear lanes
- * through them: a still band with one gap, two slowly drifting bands either side of a safe
- * middle lane, a tilted band, and finally two fast drifting chunks. Saturn and its rings hang
- * in the sky.
+ * Saturn (level 4, a breather after Jupiter): ring debris. Bands of small icy fragments cross
+ * the level with wide, obvious lanes: a still band with a big gap, two slowly drifting bands
+ * either side of a safe middle lane, a tilted band, and two slow chunks to finish. A few low
+ * chunks stop the floor from being a free route. Saturn has no surface: the floor is a glowing
+ * cloud deck. Saturn and its rings hang in the sky.
+ *
+ * Sections: warm-up → checkpoint → still band, big rock → checkpoint → drifting bands, tilted
+ * band → checkpoint → two slow chunks → the gate.
  */
 export const saturn: LevelDefinition = {
   id: 'sol-saturn',
@@ -14,131 +18,61 @@ export const saturn: LevelDefinition = {
   finish: { x: 6350, width: 60 },
   coins: coins([
     [600, 650],
-    [900, 500],
-    [1380, 250],
-    [1380, 640],
+    [900, 520],
+    [1200, 450],
     [1800, 440],
-    [2220, 250],
-    [2220, 640],
-    [2550, 380],
-    [3000, 440],
-    [3300, 440],
-    [3600, 440],
-    [4500, 580],
-    [4700, 280],
-    [5600, 430],
-    [6000, 300],
+    [2050, 600],
+    [2650, 420],
+    [3000, 500],
+    [3375, 450],
+    [3725, 450],
+    [4100, 450],
+    [4500, 550],
+    [4700, 330],
+    [5300, 500],
+    [5625, 460],
+    [6000, 450],
   ]),
   asteroids: [
-    // Still band (gap at x ≈ 1800).
+    // Still band, with a wide gap at x ≈ 1800.
     ...asKind(
       'ice',
-      rock('b1', 1300, 440, 34, 40),
-      rock('b2', 1460, 440, 32, -35),
-      rock('b3', 1620, 440, 34, 30),
-      rock('b4', 1980, 440, 32, -45),
-      rock('b5', 2140, 440, 34, 35),
-      rock('b6', 2300, 440, 32, -30),
+      rock('b1', 1350, 440, 34, 40),
+      rock('b2', 1550, 440, 34, -35),
+      rock('b4', 2050, 440, 34, -45),
+      rock('b5', 2250, 440, 34, 35),
+      rock('L1', 1700, 785, 38, 20),
     ),
-    rock('m1', 2550, 620, 100, -6),
-    // Drifting bands above and below a safe middle lane (y ≈ 440).
+    rock('m1', 2650, 640, 90, -6),
+    // Slowly drifting bands above and below a safe middle lane (y ≈ 450).
     ...asKind(
       'ice',
-      patrol(
-        'u1',
-        32,
-        [
-          [2800, 300],
-          [3100, 300],
-        ],
-        45,
-        { spin: 30 },
-      ),
-      patrol(
-        'u2',
-        32,
-        [
-          [3050, 300],
-          [3350, 300],
-        ],
-        45,
-        { spin: -30 },
-      ),
-      patrol(
-        'u3',
-        32,
-        [
-          [3300, 300],
-          [3600, 300],
-        ],
-        45,
-        { spin: 25 },
-      ),
-      patrol(
-        'l1',
-        32,
-        [
-          [2900, 580],
-          [3200, 580],
-        ],
-        50,
-        { spin: -25 },
-      ),
-      patrol(
-        'l2',
-        32,
-        [
-          [3150, 580],
-          [3450, 580],
-        ],
-        50,
-        { spin: 30 },
-      ),
-      patrol(
-        'l3',
-        32,
-        [
-          [3400, 580],
-          [3700, 580],
-        ],
-        50,
-        { spin: -30 },
-      ),
+      drift('u1', 3200, 280, 32, 250, 0, 35, 30),
+      drift('u2', 3550, 280, 32, 250, 0, 35, -30),
+      drift('l1', 3300, 620, 32, 250, 0, 35, -25),
+      drift('l2', 3650, 620, 32, 250, 0, 35, 30),
     ),
     // Tilted band.
     ...asKind(
       'ice',
-      rock('t1', 4200, 250, 38, 25),
-      rock('t2', 4400, 350, 38, -30),
-      rock('t3', 4600, 450, 38, 35),
-      rock('t4', 4800, 550, 38, -25),
-      rock('t5', 5000, 650, 38, 30),
+      rock('t1', 4300, 250, 38, 25),
+      rock('t2', 4500, 370, 38, -30),
+      rock('t3', 4700, 490, 38, 35),
+      rock('t4', 4900, 610, 38, -25),
     ),
-    // Fast drifting chunks.
+    // Two slow chunks either side of the middle lane.
     ...asKind(
       'ice',
-      patrol(
-        'd1',
-        40,
-        [
-          [5400, 260],
-          [5800, 260],
-        ],
-        120,
-        { spin: 30 },
-      ),
-      patrol(
-        'd2',
-        40,
-        [
-          [5800, 600],
-          [5400, 600],
-        ],
-        120,
-        { spin: -30 },
-      ),
+      drift('d1', 5450, 300, 40, 350, 0, 55, 30),
+      drift('d2', 5800, 620, 40, -350, 0, 55, -30),
+      rock('L2', 6000, 785, 38, -20),
     ),
   ],
-  parTimeSeconds: 34,
+  checkpoints: [
+    checkpoint('cp1', 1000, 650),
+    checkpoint('cp2', 3000, 650),
+    checkpoint('cp3', 5150, 650),
+  ],
+  parTimeSeconds: 30,
   minPlausibleTimeSeconds: 9.8,
 };

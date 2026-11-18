@@ -73,6 +73,11 @@ export interface RunSubmission {
   destroyedEnemyIds?: string[];
   /** Combat levels: hits taken. Self-reported (the server can only sanity-check it). Default 0. */
   hitsTaken?: number;
+  /**
+   * Crashes (checkpoint respawns) during the run; 3 stars need none. Self-reported (the server
+   * can only sanity-check it). Default 0, so runs queued by older clients still sync.
+   */
+  crashes?: number;
 }
 
 export interface RunResultSummary {

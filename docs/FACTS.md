@@ -45,6 +45,21 @@ temperature for 55 Cancri e, and the machine-learning discovery of Kepler-90i.
   orange star with a lava world and a distant red-dwarf companion" (companion 55 Cnc B is listed
   in the NASA Exoplanet Archive, <https://exoplanetarchive.ipac.caltech.edu/overview/55%20Cnc>).
 
+### Re-checked in the Milky Way restructure (2026-11-19)
+
+All four exoplanet fact cards were checked again against the sources above, and every number on
+them still matches: HR 8799 e ("Its mass is 10 Jupiters", "57 years", "16.4 AU", announced 2010,
+discovery method "Imaging"); 55 Cancri e (7.99 Earth masses, 1.875 Earth radii, 0.7-day orbit,
+"covered in a global ocean of lava"); TRAPPIST-1 b (1.374 Earth masses, 1.5-day orbit; the
+system page: "could easily fit inside the orbit of Mercury" and Webb "revealed its dayside
+temperature and found little evidence of an atmosphere"); Kepler-90 (eight confirmed planets,
+b = 1.31 Earth radii and 7.01 days, distance 848.25 pc).
+
+| Restored fact                                                                                                       | Source                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kepler-90i, the eighth planet, was found with machine learning (Kepler-90 b card; Kepler-90 i card, not in the MVP) | NASA news release 17-098, 14 December 2017, "Artificial Intelligence, NASA Data Used to Discover Eighth Planet Circling Distant Star": Kepler-90i "was found using machine learning from Google"; "the Kepler-90 system is the first to tie with our solar system in number of planets." <https://www.nasa.gov/news-release/artificial-intelligence-nasa-data-used-to-discover-eighth-planet-circling-distant-star/> |
+| HR 8799 has an inner and an outer debris belt (level design of HR 8799 e; not on a fact card)                       | NASA/JPL, "Follow the Dust to Find Planets" (Spitzer): "an inner and outer belt of debris surrounded by a large halo of fine dust", with the planets between the belts. <https://www.jpl.nasa.gov/news/follow-the-dust-to-find-planets/>                                                                                                                                                                             |
+
 ## Gravity
 
 Source: **NASA Planetary Fact Sheet**, <https://nssdc.gsfc.nasa.gov/planetary/factsheet/> (row

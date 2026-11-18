@@ -10,8 +10,8 @@ import { mercuryDemo } from './data/sol-mercury-demo.js';
 import { neptune } from './data/sol-neptune.js';
 import { saturn } from './data/sol-saturn.js';
 import { uranus } from './data/sol-uranus.js';
-import { venusDemo } from './data/sol-venus-demo.js';
 import { trappist1b } from './data/trappist1-b.js';
+import { venusDemo } from './data/sol-venus-demo.js';
 import type { LevelDefinition } from './levelTypes.js';
 
 const ALL_LEVELS: readonly LevelDefinition[] = [
@@ -29,7 +29,7 @@ const ALL_LEVELS: readonly LevelDefinition[] = [
   kepler90b,
 ];
 
-/** Every playable level, keyed by planet id. */
+/** Every playable Milky Way level, keyed by planet id (Andromeda drafts are separate). */
 export const LEVELS: Readonly<Record<LevelId, LevelDefinition>> = Object.fromEntries(
   ALL_LEVELS.map((level) => [level.id, level]),
 );

@@ -509,6 +509,41 @@ body {
   height: 100%;
 }
 
+/* Andromeda teaser: a small, locked, non-interactive card after Kepler-90 (top-right corner). */
+.map-teaser {
+  position: absolute;
+  z-index: 1;
+  top: 4%;
+  right: 2%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 190px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px dashed #3a4370;
+  background: rgb(10, 12, 28);
+  color: #7d8bab;
+  font-size: 0.8rem;
+  text-align: center;
+  cursor: default;
+  user-select: none;
+}
+
+.map-teaser-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  color: #9fb8d9;
+}
+
+/* The path is always drawn behind the cards, never across them. */
+.map-paths {
+  z-index: 0;
+}
+
 .map-path {
   fill: none;
   stroke: #3a4370;
@@ -524,6 +559,10 @@ body {
 }
 
 .map-nodes {
+  /* Fills the board (node slots are positioned in % of it), above the path layer. */
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -575,7 +614,8 @@ body {
   max-width: 180px;
   padding: 6px 10px;
   border-radius: 10px;
-  background: rgba(14, 17, 36, 0.88);
+  /* Opaque, so the map path never shows through a card. */
+  background: rgb(14, 17, 36);
   border: 1px solid color-mix(in srgb, var(--node-colour) 55%, #1e2547);
   font-size: 0.85rem;
   text-align: center;
@@ -604,6 +644,7 @@ body {
 .map-card-meta {
   color: var(--muted);
   font-size: 0.8rem;
+  white-space: nowrap;
 }
 
 .map-card-stars {
@@ -664,7 +705,14 @@ body {
     display: none;
   }
 
+  .map-teaser {
+    position: static;
+    max-width: none;
+    margin-top: 8px;
+  }
+
   .map-nodes {
+    position: static;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -1061,6 +1109,9 @@ kbd {
 }
 
 .segmented--center {
+  /* Its own row, centred (inline-flex would sit beside the inline star row). */
+  display: flex;
+  width: fit-content;
   margin: 8px auto;
 }
 
@@ -1284,6 +1335,12 @@ kbd {
 .gravity-note {
   color: var(--muted);
   font-size: 0.85rem;
+}
+
+.intro-checkpoints {
+  margin: 4px 0 12px;
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 .intro-combat {

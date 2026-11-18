@@ -4,14 +4,16 @@ import type { LevelId, StarRating } from '../types.js';
  * Star thresholds, in one place.
  * - 1 star: level completed.
  * - 2 stars: completed with at least `twoStarCoinPercent`% of the coins.
- * - 3 stars: completed with at least `threeStarCoinPercent`% of the coins AND time ≤ par,
- *   and on combat levels also at most `threeStarMaxHits` hits taken (self-reported, see
- *   docs/ARCHITECTURE.md).
+ * - 3 stars: completed with at least `threeStarCoinPercent`% of the coins AND time ≤ par AND at
+ *   most `threeStarMaxCrashes` crashes (checkpoint respawns; self-reported, see
+ *   docs/ARCHITECTURE.md). On combat levels (Andromeda, later) also at most `threeStarMaxHits`
+ *   hits taken (also self-reported).
  * Training (demo) levels never award stars.
  */
 export const STAR_RULES = {
   twoStarCoinPercent: 70,
   threeStarCoinPercent: 100,
+  threeStarMaxCrashes: 0,
   threeStarMaxHits: 1,
 } as const;
 
@@ -30,6 +32,11 @@ export interface RunResult {
   destroyedEnemyIds?: readonly string[];
   /** Combat levels: hits taken (shield or hull). Self-reported by the client. */
   hitsTaken?: number;
+  /**
+   * Crashes during the run (each one respawned the ship at a checkpoint). Self-reported by the
+   * client; default 0, so results from older clients (before checkpoints) still count.
+   */
+  crashes?: number;
 }
 
 /**
@@ -78,6 +85,7 @@ export function calculateStars(
     coinsTotal: number;
     timeMs: number;
     hitsTaken?: number;
+    crashes?: number;
   },
   context: StarContext,
   rules: StarRules = STAR_RULES,
@@ -86,9 +94,11 @@ export function calculateStars(
   const { coinsCollected, coinsTotal } = run;
   const withinPar = run.timeMs <= context.parTimeSeconds * 1000;
   const fewHits = !context.combat || (run.hitsTaken ?? 0) <= rules.threeStarMaxHits;
+  const fewCrashes = (run.crashes ?? 0) <= rules.threeStarMaxCrashes;
   if (
     withinPar &&
     fewHits &&
+    fewCrashes &&
     meetsCoinPercent(coinsCollected, coinsTotal, rules.threeStarCoinPercent)
   ) {
     return 3;

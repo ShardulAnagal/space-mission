@@ -1,7 +1,12 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import type Phaser from 'phaser';
-import { canPlay, ResultValidationError, type RunOutcome } from '@space-mission/shared';
+import {
+  canPlay,
+  getDraftLevel,
+  ResultValidationError,
+  type RunOutcome,
+} from '@space-mission/shared';
 import { MuteButton } from '../components/MuteButton';
 import { PhaserGame } from '../components/PhaserGame';
 import { restartFlight, type GameOptions } from '../game/createGame';
@@ -30,7 +35,9 @@ export function PlayRoute() {
   const { levelId = '' } = useParams();
   const [search] = useSearchParams();
   const { snapshot, unlockOptions } = useProgress();
-  const isTest = import.meta.env.DEV && levelId === TEST_LEVEL_ID;
+  // Dev-only levels (the flight test and the Andromeda combat drafts) are never saved.
+  const isTest =
+    import.meta.env.DEV && (levelId === TEST_LEVEL_ID || getDraftLevel(levelId) !== undefined);
   const devJump = import.meta.env.DEV && search.get('dev') === '1';
   const info = getLevelInfo(levelId);
   if (!isTest && !info) return <Navigate to={paths.galaxy} replace />;
@@ -49,8 +56,10 @@ function PlayScreen({ levelId }: { levelId: string }) {
 
   const info = getLevelInfo(levelId);
   const isTest = import.meta.env.DEV && levelId === TEST_LEVEL_ID;
+  const draft = import.meta.env.DEV ? getDraftLevel(levelId) : undefined;
   const parTimeSeconds =
-    info?.level.parTimeSeconds ?? (import.meta.env.DEV ? TEST_LEVEL.parTimeSeconds : 0);
+    info?.level.parTimeSeconds ??
+    (import.meta.env.DEV ? (draft?.level ?? TEST_LEVEL).parTimeSeconds : 0);
   const mapPath = info ? paths.system(info.system.id) : paths.dev;
 
   // Phaser calls the latest handler through a ref, so the launch object (and game) stays stable.
@@ -112,11 +121,14 @@ function PlayScreen({ levelId }: { levelId: string }) {
           {info
             ? `${info.planet.name} · ${info.label}`
             : import.meta.env.DEV
-              ? 'Flight test (dev)'
+              ? draft
+                ? `Andromeda draft (combat, dev only, not saved) · ${draft.title}`
+                : 'Flight test (dev)'
               : ''}
         </h1>
         <p className="play-help">
           ↑/W/Space thrust · ←→/A D steer · P/Esc pause · R restart · M mute
+          {draft ? ' · X/J fire' : ''}
         </p>
         <MuteButton />
       </header>
@@ -139,7 +151,8 @@ function PlayScreen({ levelId }: { levelId: string }) {
             persistent={snapshot.persistent}
             pendingRuns={snapshot.pendingRuns}
             levelId={info ? levelId : undefined}
-            combat={info?.planet.combatEnabled ?? false}
+            combat={draft !== undefined}
+            locksEnabled={unlockOptions.unlockAll !== true}
             onRetry={retry}
             onNext={goNext}
             onMap={goMap}

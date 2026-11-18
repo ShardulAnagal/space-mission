@@ -85,12 +85,15 @@ describe('content catalogue', () => {
     });
   });
 
-  it('enables combat only outside the Solar System', () => {
-    const [sol, ...others] = getStarSystems();
-    expect(sol!.planets.some((p) => p.combatEnabled)).toBe(false);
-    expect(others.every((s) => s.combatEnabled && s.planets.every((p) => p.combatEnabled))).toBe(
-      true,
-    );
+  it('has no combat anywhere in the Milky Way (combat is saved for Andromeda)', () => {
+    for (const system of getStarSystems()) {
+      expect(system.combatEnabled, system.id).toBe(false);
+      expect(system.enemyTypes, system.id).toEqual([]);
+      expect(
+        system.planets.some((p) => p.combatEnabled),
+        system.id,
+      ).toBe(false);
+    }
   });
 
   it('has star thresholds that increase and are reachable with MVP content alone', () => {

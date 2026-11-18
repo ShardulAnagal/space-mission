@@ -122,7 +122,7 @@ describe('the real v1 → v2 migration', () => {
       updatedAt: 'y',
       progress: {
         levels: {
-          // Earth par is 23 s: 10 coins + 8 s under par = 1000 + 400.
+          // Earth par is 24 s: 10 coins + 9 s under par = 1000 + 450.
           'sol-earth': { bestStars: 2, bestTimeMs: 15_000, bestCoins: 10, completions: 1 },
           'removed-level': { bestStars: 1, bestTimeMs: 1, bestCoins: 1, completions: 1 },
         },
@@ -131,7 +131,7 @@ describe('the real v1 → v2 migration', () => {
     const result = parseSave(JSON.stringify(v1), options);
     expect(result.status).toBe('migrated');
     expect(result.save.version).toBe(2);
-    expect(result.save.progress.levels['sol-earth']?.bestScore).toBe(1400);
+    expect(result.save.progress.levels['sol-earth']?.bestScore).toBe(1450);
     expect(result.save.progress.levels['removed-level']?.bestScore).toBe(0);
   });
 });

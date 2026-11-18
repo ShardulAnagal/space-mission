@@ -1,63 +1,84 @@
-import { asKind, coins, flare, powerUp, rock, wave } from '../builders.js';
+import { asKind, checkpoint, coins, drift, flare, prompt, rock } from '../builders.js';
 import { DEFAULT_LEVEL_START, type LevelDefinition } from '../levelTypes.js';
 
 /**
- * TRAPPIST-1 b (1.1 g): star flares. In two flare zones the dim red star flares on a cycle:
- * the screen tints, the HUD counts down, then the flare burns anything not in the shadow of a
- * metal rock (shadows are drawn below them) unless the shield takes it. Swarms of drones weave
- * through in formation. Other TRAPPIST-1 planets hang close by in the sky.
+ * TRAPPIST-1 b (1.1 g): solar flares. In three flare zones the dim red star flares on a cycle:
+ * the screen tints, the HUD shows "Flare incoming!" with a countdown, then the flare crashes the
+ * ship unless it is in the shadow of a shelter. Shelters are shiny metal rocks hanging high, and
+ * their shadows are drawn on the ground below them. Like every obstacle, touching a shelter
+ * still crashes the ship (one simple rule); they hang high, so the shade underneath is roomy.
+ *   1. Long warnings (4 s), big shelters close together, nothing else in the way.
+ *   2. Shorter warnings, smaller shelters, slow drifting rocks.
+ *   3. Short warnings, small shelters, drifting rocks.
+ * Other TRAPPIST-1 planets hang close by in the sky. No weapons, no enemies.
  */
 export const trappist1b: LevelDefinition = {
   id: 'trappist1-b',
-  width: 8200,
+  width: 7800,
   start: DEFAULT_LEVEL_START,
-  finish: { x: 7950, width: 60 },
+  finish: { x: 7550, width: 60 },
   coins: coins([
-    [500, 650],
-    [900, 500],
-    [1300, 400],
-    [1650, 650],
-    [2000, 550],
-    [2400, 450],
-    [2800, 600],
-    [3150, 450],
-    [3500, 520],
-    [4000, 400],
-    [4200, 350],
+    [500, 700],
+    [800, 600],
+    [1050, 640],
+    [1400, 520],
+    [1950, 560],
+    [2250, 600],
+    [2550, 560],
+    [3100, 560],
+    [3500, 500],
+    [4200, 560],
+    [4500, 300],
     [4800, 560],
-    [5200, 450],
-    [5600, 520],
-    [6400, 600],
-    [7300, 550],
-    [7650, 400],
+    [5400, 560],
+    [6150, 500],
+    [6500, 560],
+    [6950, 560],
+    [7300, 500],
   ]),
   asteroids: [
-    rock('r1', 1300, 600, 50, 15),
-    // Shelters (metal, so they can't be shot away).
+    rock('r1', 1050, 775, 45, 12),
+    // 1. Big shelters, close together.
     ...asKind(
       'metal',
-      rock('s1', 2000, 280, 85, 4),
-      rock('s2', 2800, 320, 90, -4),
-      rock('s3', 3500, 260, 80, 5),
-      rock('s4', 4800, 300, 85, -5),
-      rock('s5', 5600, 260, 90, 4),
-      rock('s6', 6400, 320, 85, -4),
+      rock('s1', 1950, 230, 95, 4),
+      rock('s2', 2550, 230, 95, -4),
+      rock('s3', 3100, 240, 90, 5),
     ),
-    rock('r2', 4200, 550, 60, -12),
-    rock('r3', 7300, 350, 55, 14),
+    rock('r2', 2250, 770, 45, -12),
+    // 2. Smaller shelters, slow drifting rocks.
+    ...asKind(
+      'metal',
+      rock('s4', 4200, 250, 80, -5),
+      rock('s5', 4800, 240, 75, 4),
+      rock('s6', 5400, 250, 75, -4),
+    ),
+    drift('d1', 4500, 450, 45, 0, 200, 75, 15),
+    drift('d2', 5100, 650, 40, 0, -200, 75, -15),
+    // 3. Small shelters, drifting rocks.
+    ...asKind('metal', rock('s7', 6500, 250, 70, 5), rock('s8', 6950, 250, 70, -5)),
+    drift('d3', 6720, 400, 40, 0, 250, 85, 20),
+    rock('r3', 5750, 775, 40, 10),
   ],
   hazards: [
-    flare('f1', 1800, 3700, { period: 9, warn: 3, duration: 1.2 }),
-    flare('f2', 4600, 7000, { period: 8, warn: 2.5, duration: 1.5, offset: 4 }),
+    flare('f1', 1700, 3300, { period: 12, warn: 4, duration: 1.2 }),
+    flare('f2', 3950, 5700, { period: 9, warn: 2.8, duration: 1.4, offset: 3 }),
+    flare('f3', 6250, 7200, { period: 8, warn: 2.2, duration: 1.5, offset: 4 }),
   ],
-  enemyWaves: [
-    wave('a1', 2500, 'swarm', 6, 450, { formation: 'v' }),
-    wave('b1', 3400, 'scout', 3, 600, { path: 'sine', formation: 'line' }),
-    wave('a2', 4300, 'swarm', 8, 350, { formation: 'line', drop: 'shield' }),
-    wave('a3', 5800, 'swarm', 8, 500, { formation: 'column' }),
-    wave('b2', 6600, 'scout', 4, 300, { path: 'swoop', formation: 'v', drop: 'repair' }),
+  checkpoints: [
+    checkpoint('cp1', 1350, 650),
+    checkpoint('cp2', 3650, 650),
+    checkpoint('cp3', 6000, 650),
   ],
-  powerUps: [powerUp('p1', 'shield', 3800, 400), powerUp('p2', 'rapid', 5000, 300)],
-  parTimeSeconds: 38,
-  minPlausibleTimeSeconds: 12.4,
+  tutorialPrompts: [
+    prompt(
+      'flare1',
+      1400,
+      2100,
+      'Flares! When the warning counts down, hide in a metal shelter’s shadow',
+    ),
+    prompt('flare2', 3700, 4300, 'Shorter warnings now: stay close to the next shadow'),
+  ],
+  parTimeSeconds: 40,
+  minPlausibleTimeSeconds: 11.8,
 };

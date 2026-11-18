@@ -157,3 +157,51 @@ export function flare(
 export function boss(id: string, x: number, y: number): BossSpawn {
   return { id, x, y };
 }
+
+/**
+ * A slowly drifting obstacle: moves back and forth by (dx, dy) from its start at `speed` px/s.
+ * Debris belts and ring bands are built from these.
+ */
+export function drift(
+  id: string,
+  x: number,
+  y: number,
+  radius: number,
+  dx: number,
+  dy: number,
+  speed: number,
+  spin = 0,
+): AsteroidSpawn {
+  return patrol(
+    id,
+    radius,
+    [
+      [x, y],
+      [x + dx, y + dy],
+    ],
+    speed,
+    { spin },
+  );
+}
+
+/**
+ * A stream of `count` drifting rocks evenly spaced from `from` to `to` (both included), each
+ * drifting by (dx, dy). Neighbours drift in opposite directions so the stream looks alive while
+ * the gaps between rocks stay roughly the same. Ids are `${prefix}1`, `${prefix}2`, …
+ */
+export function stream(
+  prefix: string,
+  from: Point,
+  to: Point,
+  count: number,
+  options: { radius?: number; dx?: number; dy?: number; speed?: number } = {},
+): AsteroidSpawn[] {
+  const { radius = 30, dx = 50, dy = 0, speed = 35 } = options;
+  return Array.from({ length: count }, (_, i) => {
+    const t = count === 1 ? 0 : i / (count - 1);
+    const x = Math.round(from[0] + (to[0] - from[0]) * t);
+    const y = Math.round(from[1] + (to[1] - from[1]) * t);
+    const sign = i % 2 === 0 ? 1 : -1;
+    return drift(`${prefix}${i + 1}`, x, y, radius, dx * sign, dy * sign, speed, 25 * sign);
+  });
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { unsavedNoteFor } from './unsavedNote';
 
-const clean = { gravityOverridden: false, devGodMode: false };
+const clean = { gravityOverridden: false, devGodMode: false, draft: false };
 
 describe('unsavedNoteFor', () => {
   it('saves a normal run', () => {
@@ -19,6 +19,12 @@ describe('unsavedNoteFor', () => {
       unsavedNoteFor({ ...clean, gravityOverridden: true }, { dev: true, isTest: false }),
     ).toMatch(/gravity override/);
     expect(unsavedNoteFor(clean, { dev: true, isTest: true })).toMatch(/Test level/);
+  });
+
+  it('Andromeda drafts are never saved', () => {
+    expect(unsavedNoteFor({ ...clean, draft: true }, { dev: true, isTest: false })).toMatch(
+      /Andromeda draft/,
+    );
   });
 
   it('production builds have no dev tools, so nothing is skipped there', () => {

@@ -6,6 +6,19 @@ import { seededRandom } from '../logic/random';
 import { hexToColour } from '../colours';
 import { ATLAS, ensureCanvasTexture, FRAMES } from '../textures';
 
+/**
+ * How much the whole background (sky, stars, sun, planets, far particles) is dimmed, so coins
+ * and obstacles stand out: a dark, slightly blue veil between the backdrop and the play layer
+ * that both darkens and desaturates. Bright gas giants fill the most sky, so they get more.
+ */
+const BACKDROP_DIM = 0.32;
+const BACKDROP_DIM_BY_PLANET: Readonly<Record<string, number>> = {
+  'sol-jupiter': 0.4,
+  'sol-saturn': 0.4,
+  'sol-uranus': 0.4,
+  'sol-neptune': 0.36,
+};
+
 /** Texture radius planets and stars are painted at (then scaled): soft, and quick to generate. */
 const PLANET_TEXTURE_R = 400;
 const STAR_TEXTURE_R = 96;
@@ -54,6 +67,16 @@ export class BackdropLayers {
         .setDepth(30);
     }
     this.createNear(spec);
+    this.createDimmer(BACKDROP_DIM_BY_PLANET[planetId] ?? BACKDROP_DIM);
+  }
+
+  /** The veil sits above every background layer (depth < −1) and below the play layer. */
+  private createDimmer(alpha: number): void {
+    this.scene.add
+      .rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x05060f, alpha)
+      .setOrigin(0)
+      .setScrollFactor(0)
+      .setDepth(-1);
   }
 
   private createStars(brightness: number): void {

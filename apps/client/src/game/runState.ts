@@ -29,8 +29,14 @@ export interface RunState {
   dust: number;
   /** Heads-up for the next hazard just ahead (e.g. "Wind ahead →"), or null. */
   warning: string | null;
-  /** Combat levels: hull, shield, heat, boss and flare state for the HUD (null elsewhere). */
+  /** Combat drafts (dev only): hull, shield, heat and boss state for the HUD (null elsewhere). */
   combat: CombatHud | null;
+  /** Seconds until a flare hits (ship near a flare zone), else null. */
+  flareWarning: number | null;
+  /** A flare is burning near the ship. */
+  flareActive: boolean;
+  /** Crashes so far in this run (each respawned the ship at a checkpoint). */
+  crashes: number;
   coinsCollected: number;
   coinsTotal: number;
   elapsedMs: number;
@@ -70,6 +76,9 @@ export function createRunState(init: {
     dust: 0,
     warning: null,
     combat: null,
+    flareWarning: null,
+    flareActive: false,
+    crashes: 0,
     coinsCollected: 0,
     elapsedMs: 0,
     ship: { x: 0, y: 0, vx: 0, vy: 0, onGround: true, thrusting: false },

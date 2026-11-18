@@ -5,7 +5,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import {
-  enemyIdsOf,
   getLevel,
   type MergeResponse,
   type ProgressResponse,
@@ -38,9 +37,8 @@ async function pilot(app: FastifyInstance): Promise<Client> {
 
 /** A valid completed run, including the combat fields for combat levels. */
 function validRun(levelId: string): RunSubmission {
-  const level = getLevel(levelId);
-  if (!level) throw new Error(levelId);
-  return { ...runFor(levelId, 'all'), destroyedEnemyIds: enemyIdsOf(level), hitsTaken: 0 };
+  if (!getLevel(levelId)) throw new Error(levelId);
+  return { ...runFor(levelId, 'all'), crashes: 0 };
 }
 
 const modes = [
@@ -97,10 +95,6 @@ describe('normally-locked levels', () => {
 });
 
 describe.each(modes)('other validation rules ($name)', ({ app }) => {
-  const kepler = getLevel('kepler90-b');
-  if (!kepler) throw new Error('no Kepler-90 b');
-  const keplerIds = enemyIdsOf(kepler);
-
   const cases: [string, RunSubmission, string][] = [
     ['unknown level', { ...validRun('sol-earth'), levelId: 'pluto' }, 'UNKNOWN_LEVEL'],
     [
@@ -119,20 +113,18 @@ describe.each(modes)('other validation rules ($name)', ({ app }) => {
       'DUPLICATE_COIN_ID',
     ],
     ['too fast', { ...validRun('sol-mars'), timeMs: 1000 }, 'TIME_TOO_FAST'],
-    ['boss too fast', { ...validRun('kepler90-b'), timeMs: 15_000 }, 'TIME_TOO_FAST'],
+    ['finale too fast', { ...validRun('kepler90-b'), timeMs: 5_000 }, 'TIME_TOO_FAST'],
     [
-      'invalid enemy id',
+      'Andromeda draft level',
+      { ...validRun('sol-earth'), levelId: 'draft-combat-kepler90-b' },
+      'UNKNOWN_LEVEL',
+    ],
+    [
+      'enemies on an exoplanet level',
       { ...validRun('hr8799-e'), destroyedEnemyIds: ['ghost-1'] },
       'INVALID_ENEMY_ID',
     ],
-    [
-      'boss not destroyed',
-      {
-        ...validRun('kepler90-b'),
-        destroyedEnemyIds: keplerIds.filter((id) => id !== kepler.boss?.id),
-      },
-      'BOSS_NOT_DEFEATED',
-    ],
+    ['hits on an exoplanet level', { ...validRun('kepler90-b'), hitsTaken: 1 }, 'INVALID_HITS'],
     ['hits on a non-combat level', { ...validRun('sol-mars'), hitsTaken: 2 }, 'INVALID_HITS'],
     [
       'enemies on a non-combat level',

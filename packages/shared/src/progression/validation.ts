@@ -26,6 +26,7 @@ export type ResultRejection =
   | 'TOO_MANY_ENEMIES'
   | 'BOSS_NOT_DEFEATED'
   | 'INVALID_HITS'
+  | 'INVALID_CRASHES'
   | 'INVALID_RECORD';
 
 export const REJECTION_MESSAGES: Readonly<Record<ResultRejection, string>> = {
@@ -42,6 +43,7 @@ export const REJECTION_MESSAGES: Readonly<Record<ResultRejection, string>> = {
   TOO_MANY_ENEMIES: 'More enemies than the level contains.',
   BOSS_NOT_DEFEATED: 'The warp gate only opens once the boss is destroyed.',
   INVALID_HITS: 'The number of hits taken is not valid.',
+  INVALID_CRASHES: 'The number of crashes is not valid.',
   INVALID_RECORD: 'The saved result is not valid.',
 };
 
@@ -56,15 +58,35 @@ export class ResultValidationError extends Error {
 /** Longest accepted run, ms (an hour; anything longer is treated as bogus input). */
 export const MAX_RUN_TIME_MS = 60 * 60 * 1000;
 
+/**
+ * Most crashes accepted in one run. A crash costs about two seconds (explosion, respawn), so
+ * even an hour-long run can't honestly reach this; anything above is treated as bogus input.
+ */
+export const MAX_CRASHES = 1000;
+
 interface PlayableLevel {
   level: LevelDefinition;
   planet: Planet;
 }
 
-function findPlayable(levelId: LevelId): PlayableLevel | ResultRejection {
-  const planet = getPlanetById(levelId);
+/**
+ * Finds the planet and level for an id. The default looks in the catalogue and level registry
+ * (so draft and other non-catalogue ids are rejected); tests pass their own lookup to exercise
+ * rules for content the catalogue doesn't have yet, such as combat levels.
+ */
+export type LevelLookup = (levelId: LevelId) => {
+  planet: Planet | undefined;
+  level: LevelDefinition | undefined;
+};
+
+const catalogueLookup: LevelLookup = (levelId) => ({
+  planet: getPlanetById(levelId),
+  level: getLevel(levelId),
+});
+
+function findPlayable(levelId: LevelId, lookup: LevelLookup): PlayableLevel | ResultRejection {
+  const { planet, level } = lookup(levelId);
   if (!planet) return 'UNKNOWN_LEVEL';
-  const level = getLevel(levelId);
   if (!planet.inMvp || !level) return 'LEVEL_NOT_PLAYABLE';
   return { level, planet };
 }
@@ -79,9 +101,12 @@ export type RunCheck =
   | (PlayableLevel & { ok: true; coinsCollected: number; stars: StarRating; score: number })
   | { ok: false; code: ResultRejection };
 
-/** Checks a completed run: level, time and coin ids. Computes stars and score. */
-export function validateCompletedRun(run: Omit<RunResult, 'completed'>): RunCheck {
-  const found = findPlayable(run.levelId);
+/** Checks a completed run: level, time, coin ids, crashes (and combat). Computes stars and score. */
+export function validateCompletedRun(
+  run: Omit<RunResult, 'completed'>,
+  lookup: LevelLookup = catalogueLookup,
+): RunCheck {
+  const found = findPlayable(run.levelId, lookup);
   if (typeof found === 'string') return { ok: false, code: found };
   const { level, planet } = found;
 
@@ -96,6 +121,12 @@ export function validateCompletedRun(run: Omit<RunResult, 'completed'>): RunChec
     if (!valid.has(id)) return { ok: false, code: 'INVALID_COIN_ID' };
     if (seen.has(id)) return { ok: false, code: 'DUPLICATE_COIN_ID' };
     seen.add(id);
+  }
+
+  // Crashes: self-reported, so only sanity-checked (see docs/ARCHITECTURE.md).
+  const crashes = run.crashes ?? 0;
+  if (!Number.isInteger(crashes) || crashes < 0 || crashes > MAX_CRASHES) {
+    return { ok: false, code: 'INVALID_CRASHES' };
   }
 
   // Enemies and hits. Non-combat levels have no enemies and every hit is a crash.
@@ -126,6 +157,7 @@ export function validateCompletedRun(run: Omit<RunResult, 'completed'>): RunChec
       coinsTotal: level.coins.length,
       timeMs: run.timeMs,
       hitsTaken,
+      crashes,
     },
     { isDemo: planet.isDemo, parTimeSeconds: level.parTimeSeconds, combat },
   );
@@ -147,8 +179,12 @@ const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isI
  * best time and best coins may come from different runs, so claimed stars and score are capped
  * at what those bests could possibly give together; they are never raised.
  */
-export function validateGuestRecord(levelId: LevelId, record: LevelRecord): RecordCheck {
-  const found = findPlayable(levelId);
+export function validateGuestRecord(
+  levelId: LevelId,
+  record: LevelRecord,
+  lookup: LevelLookup = catalogueLookup,
+): RecordCheck {
+  const found = findPlayable(levelId, lookup);
   if (typeof found === 'string') return { ok: false, code: found };
   const { level, planet } = found;
   if (

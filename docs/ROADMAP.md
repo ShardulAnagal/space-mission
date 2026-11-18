@@ -14,18 +14,18 @@
 | System           | MVP stages                                                                                                  |
 | ---------------- | ----------------------------------------------------------------------------------------------------------- |
 | Our Solar System | Mercury demo, Venus demo, Earth, Mars, Jupiter, Saturn, Uranus, Neptune (all built, with signature hazards) |
-| HR 8799          | HR 8799 e (asteroid shooting tutorial, alien scouts)                                                        |
-| 55 Cancri        | 55 Cancri e (Janssen) (lava eruptions, shooter aliens)                                                      |
-| TRAPPIST-1       | TRAPPIST-1 b (star flares, swarms)                                                                          |
-| Kepler-90        | Kepler-90 b (mixed enemies incl. kamikaze)                                                                  |
+| HR 8799          | HR 8799 e (debris belts)                                                                                    |
+| 55 Cancri        | 55 Cancri e (Janssen) (lava geysers)                                                                        |
+| TRAPPIST-1       | TRAPPIST-1 b (star flares and metal shelters)                                                               |
+| Kepler-90        | Kepler-90 b (the Milky Way finale: everything combined)                                                     |
 
-That way the **whole galaxy map works end to end**: every system can be unlocked and entered, and **basic combat** is playable.
+That way the **whole galaxy map works end to end**: every system can be unlocked and entered. The Milky Way has **no combat**; combat is kept for **Andromeda** (the Phase 5 combat levels are parked as dev-only Andromeda drafts).
 
 **Features:**
 
 - Thrust-based flight, side-scrolling camera, coins, asteroids, hazards, finish gate.
-- Basic combat: shooting, destructible asteroids, health/shields, scouts/shooters/swarms/kamikaze (simplified), 1–2 power-ups.
-- 1–3 star rating, level/system unlocking, results screen.
+- Checkpoints in every level (crash → respawn, coins kept), a small coin magnet, a gentle difficulty curve.
+- 1–3 star rating (3 stars: every coin, par, no crashes), level/system unlocking, results screen.
 - Galaxy map, system map, level intro + fact card, countdown, pause, settings.
 - **Guest play** with local save.
 - **Accounts** (secure hashing, httpOnly cookie sessions), **cloud save**, **guest → account merge**.
@@ -37,7 +37,7 @@ That way the **whole galaxy map works end to end**: every system can be unlocked
 - Remaining exoplanet levels (HR 8799 d/c/b, 55 Cancri b/c/f/d, TRAPPIST-1 c–h, Kepler-90 c–h), including the system **bosses** and the Milky Way final boss.
 - **Hangar / Shop** and ship upgrades (the data model is ready for them).
 - Bonus **Pluto** level.
-- **Andromeda** and other galaxies.
+- **Andromeda** (combat galaxy; backlog in GDD §12) and other galaxies.
 - Gamepad support, achievements, daily challenges, ghost replays.
 
 ---
@@ -109,7 +109,7 @@ Each phase ends with: typecheck, lint, tests green; docs updated; a local git co
 - [ ] Playtesting pass on hazard strengths, layouts and par times (designer)
 - [ ] Optional: swap in public-domain NASA planet imagery if a photographic look is wanted later (would need a style decision)
 
-### Phase 5: Combat + first exoplanet levels ✅
+### Phase 5: Combat + first exoplanet levels ✅ (combat now parked for Andromeda)
 
 - [x] Combat only where the catalogue says so (Solar System unchanged: no weapon, one-hit crash)
 - [x] Shooting with heat and overheat, pooled bullets/enemy bullets/fragments/particles, Auto-fire and Reduced motion settings
@@ -125,23 +125,39 @@ Each phase ends with: typecheck, lint, tests green; docs updated; a local git co
 - [ ] Playtesting pass on combat balance, waves and par times (designer)
 - [ ] **Stronger result verification:** hits taken (and to some extent which enemies were destroyed) are self-reported by the client; the server can only sanity-check them. Future options: record compact input logs and **replay them server-side** on the deterministic simulation for leaderboard-relevant runs; signed run tokens with server timestamps; statistical outlier review
 
+### Milky Way restructure ✅
+
+- [x] The Milky Way is non-combat; the four Phase 5 combat levels parked as **Andromeda drafts** (new `draft-combat-*` ids, dev menu only, never saved, rejected by the server); all combat code, art, audio, tuning, dev tools and tests kept
+- [x] Checkpoints (2–3, validated safe) in every scored level; crash → respawn with coins kept, timer running, 2 s invulnerability; crash count in the HUD and results; R restarts
+- [x] Star rules: 3 stars need zero crashes; optional `crashes` field on run submissions (validated, stored; default 0 for older clients); old results keep their stars
+- [x] Four new non-combat exoplanet levels: HR 8799 e (debris belts), 55 Cancri e (lava geysers), TRAPPIST-1 b (star flares, metal shelters), Kepler-90 b (finale); geysers and flares work without combat
+- [x] Solar System rebalance (wider gaps, slower movers, low obstacles, coins on flight paths), coin magnet, cloud-deck floors on gas giants, difficulty report + curve test
+- [x] Readability: obstacles and coins above dust with outlines, dimmed backgrounds, faint wind streaks, HUD-safe wind arrows, larger ship, centred results tabs, map paths behind cards, one-line distances, dev panel only with the debug overlay, no unlock messages in review mode, Andromeda teaser card
+- [x] Kepler-90i machine-learning fact restored (NASA, 14 December 2017); exoplanet facts re-checked
+- [ ] Playtest the new curve with casual players; revisit par times and the 10/13/16/19 star thresholds
+
 ### Phase 6: Polish
 
 - [ ] Particles, screen shake (respecting reduced motion), juice
 - [ ] Touch controls, key remapping
 - [ ] Settings (audio, controls, accessibility)
+- [ ] Accessibility pass
 - [ ] Performance pass (object pooling, texture atlases, bundle size)
+- [ ] **Playtest / tester build without dev keys** (a production-mode build for testers; no K, G, H or debug overlay)
 
-### Phase 7: Testing + release
+### Phase 7: Launch
 
 - [ ] End-to-end tests (Playwright)
-- [ ] Deployment (client static hosting, server + managed PostgreSQL)
-- [ ] Confirm PROGRESSION_LOCKS_ENABLED=true in production
+- [ ] Deployment (client static hosting, server + managed PostgreSQL) with **PROGRESSION_LOCKS_ENABLED=true**
 - [ ] README polish, screenshots, demo video
 
-### Phase 8: Post-MVP
+### Then: Andromeda
 
-- [ ] Remaining exoplanet levels + bosses
+- [ ] Fictional star systems (labelled as fictional), combat built from the Andromeda drafts
+- [ ] Backlog from player feedback (GDD §12): ground contact damage, impact-speed landing damage, limited earned missiles
+
+### Post-MVP (any time after launch)
+
+- [ ] Remaining Milky Way exoplanet levels
 - [ ] Hangar / Shop and upgrades
 - [ ] Bonus Pluto level
-- [ ] More galaxies (Andromeda, ...)

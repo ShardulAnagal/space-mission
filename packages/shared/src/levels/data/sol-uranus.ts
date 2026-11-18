@@ -1,10 +1,15 @@
-import { asKind, coins, patrol, rock } from '../builders.js';
+import { asKind, checkpoint, coins, patrol, rock } from '../builders.js';
 import { DEFAULT_LEVEL_START, type LevelDefinition } from '../levelTypes.js';
 
 /**
- * Uranus (level 5): a tilted world. Most hazards (icy chunks) move on diagonal paths, echoing
- * the planet's 98° axial tilt: a diagonal sweeper, a crossing "X" of two patrols, a looping
- * triangle, and a final crossing pair at different speeds, all in a cold blue-green haze.
+ * Uranus (level 5, medium): a tilted world. Icy chunks move on slow diagonal paths, echoing the
+ * planet's 98° axial tilt: one diagonal sweeper, a crossing "X" of two patrols, a looping
+ * triangle and a final diagonal, with static rocks and low chunks in between. Every mover is
+ * slow enough to watch once and then slip past. Uranus has no surface: the floor is a glowing
+ * cloud deck, under a cold blue-green haze.
+ *
+ * Sections: warm-up → checkpoint → sweeper, rock → checkpoint → the X and a gap → checkpoint →
+ * loop, big rock, final diagonal → the gate.
  */
 export const uranus: LevelDefinition = {
   id: 'sol-uranus',
@@ -13,20 +18,20 @@ export const uranus: LevelDefinition = {
   finish: { x: 6550, width: 60 },
   coins: coins([
     [550, 650],
-    [850, 450],
-    [1300, 250],
-    [1500, 750],
-    [1900, 560],
-    [2150, 450],
-    [2600, 450],
-    [3100, 350],
-    [3400, 370],
-    [3750, 700],
-    [4300, 420],
-    [5000, 200],
-    [5000, 720],
-    [5800, 425],
-    [6250, 500],
+    [850, 480],
+    [1150, 450],
+    [1450, 720],
+    [1950, 500],
+    [2200, 620],
+    [2650, 500],
+    [3450, 420],
+    [3700, 390],
+    [4150, 500],
+    [4300, 350],
+    [5150, 250],
+    [5450, 620],
+    [5900, 700],
+    [6300, 450],
   ]),
   asteroids: [
     ...asKind(
@@ -35,83 +40,74 @@ export const uranus: LevelDefinition = {
         'a1',
         50,
         [
-          [1100, 150],
-          [1500, 650],
+          [1250, 150],
+          [1550, 550],
         ],
-        150,
+        100,
         { spin: 25 },
       ),
     ),
-    rock('a2', 1900, 300, 90, -8),
+    rock('a2', 1950, 280, 85, -8),
+    ...asKind('ice', rock('L1', 2200, 780, 45, 15)),
     ...asKind(
       'ice',
       patrol(
         'a3',
         50,
         [
-          [2300, 700],
-          [2700, 200],
+          [2950, 700],
+          [3250, 250],
         ],
-        160,
+        100,
         { spin: -30 },
       ),
-    ),
-    ...asKind(
-      'ice',
       patrol(
         'a4',
         45,
         [
-          [2500, 200],
-          [2900, 700],
+          [3100, 250],
+          [3400, 700],
         ],
-        160,
+        90,
         { spin: 35 },
       ),
     ),
-    rock('a5', 3400, 620, 100, 6),
-    rock('a6', 3400, 150, 70, -10),
+    rock('a5', 3700, 640, 90, 6),
+    rock('a6', 3700, 160, 65, -10),
     ...asKind(
       'ice',
       patrol(
         'a7',
         45,
         [
-          [4100, 250],
-          [4500, 550],
-          [3950, 620],
+          [4550, 250],
+          [4850, 550],
+          [4400, 620],
         ],
-        170,
+        110,
         { spin: 40, mode: 'loop' },
       ),
     ),
-    rock('a8', 5000, 450, 110, -5),
+    rock('a8', 5150, 450, 100, -5),
+    ...asKind('ice', rock('L2', 5450, 785, 40, -15)),
     ...asKind(
       'ice',
       patrol(
         'a9',
         50,
         [
-          [5600, 150],
-          [6000, 700],
+          [5750, 150],
+          [6100, 650],
         ],
-        190,
+        110,
         { spin: 30 },
       ),
     ),
-    ...asKind(
-      'ice',
-      patrol(
-        'a10',
-        45,
-        [
-          [6000, 150],
-          [5600, 700],
-        ],
-        150,
-        { spin: -35 },
-      ),
-    ),
+  ],
+  checkpoints: [
+    checkpoint('cp1', 900, 650),
+    checkpoint('cp2', 2650, 650),
+    checkpoint('cp3', 4150, 650),
   ],
   parTimeSeconds: 32,
   minPlausibleTimeSeconds: 10.1,

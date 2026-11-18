@@ -1,8 +1,10 @@
 # Space Mission
 
-A full-stack 2D space game. Fly a spaceship across the Milky Way, one planet at a time, using each planet's real gravity. Earn 1–3 stars per level, unlock the next planet, and gather enough stars to jump to the next star system. Our Solar System teaches you to fly; real exoplanet systems beyond it bring combat.
+A full-stack 2D space game. Fly a spaceship across the Milky Way, one planet at a time, using each planet's real gravity. Earn 1–3 stars per level, unlock the next planet, and gather enough stars to jump to the next star system.
 
-> **Status:** Phase 1: core flight prototype (one test level with placeholder shapes).
+**The plan:** the **Milky Way** (this game) has no combat: flying, coins, dodging and planet hazards, with checkpoints and a gentle difficulty curve, from our Solar System out to four real exoplanet systems. Combat (weapons, enemies, bosses) is saved for the next galaxy, **Andromeda**, whose star systems will be fictional. The Phase 5 combat levels are kept as dev-only "Andromeda drafts".
+
+> **Status:** Milky Way restructure done (12 non-combat MVP stages). Next: Phase 6 polish, Phase 7 launch, then Andromeda. See the [roadmap](docs/ROADMAP.md).
 
 ## Screenshots
 
@@ -49,35 +51,38 @@ The skeleton runs without a database.
 
 ## How to play
 
-Press **Play** on the title screen, pick a star system on the galaxy map, then a planet on the system map, read its fact card and press **Launch** (or Enter). After the 3-2-1-GO countdown, fly to the finish gate, collecting coins and avoiding asteroids.
+Press **Play** on the title screen, pick a star system on the galaxy map, then a planet on the system map, read its fact card and press **Launch** (or Enter). After the 3-2-1-GO countdown, fly to the finish gate, collecting coins and avoiding obstacles and hazards. Crashing isn't game over: you respawn at the last checkpoint beacon you passed.
 
-| Key                  | Action                                         |
-| -------------------- | ---------------------------------------------- |
-| ↑ / W / Space (hold) | Thrust upwards                                 |
-| ← → / A D            | Steer (acceleration, drag, capped speed)       |
-| P / Esc              | Pause / resume                                 |
-| R                    | Restart (also Retry on the results screen)     |
-| M                    | Mute / unmute (also the 🔊 button during play) |
-| X / J (hold)         | Fire (combat levels in the exoplanet systems)  |
-| Enter / Esc on menus | Confirm / go back                              |
+| Key                  | Action                                          |
+| -------------------- | ----------------------------------------------- |
+| ↑ / W / Space (hold) | Thrust upwards                                  |
+| ← → / A D            | Steer (acceleration, drag, capped speed)        |
+| P / Esc              | Pause / resume                                  |
+| R                    | Restart the whole level (also Retry on results) |
+| M                    | Mute / unmute (also the 🔊 button during play)  |
+| X / J (hold)         | Fire (Andromeda drafts only, dev builds)        |
+| Enter / Esc on menus | Confirm / go back                               |
 
-- **Stars:** ★ finish, ★★ at least 70% of the coins, ★★★ every coin at or under the par time. The Mercury and Venus training levels give no stars but unlock Earth.
+- **Checkpoints:** every level has 2–3 checkpoint beacons. If you crash, the ship respawns at the last one you passed (or the start) about a second later, blinking and safe for 2 seconds. Coins you already collected stay collected, and the timer keeps running. The HUD counts your crashes.
+- **Stars:** ★ finish, ★★ at least 70% of the coins, ★★★ every coin, at or under the par time, **without crashing**. The results screen says what's missing for the next star. The Mercury and Venus training levels give no stars but unlock Earth.
+- **Coin magnet:** coins very close to the ship drift into it, so near-misses still count.
 - **Unlocking:** finishing a level opens the next one. A new star system needs a total number of stars (shown on the galaxy map) and every level of the previous system completed.
 - **Saving:** as a guest, progress is saved in your browser (Settings → Reset progress wipes it). **Create account** on the title screen to save it to the cloud and appear on leaderboards: your guest progress is added to the account. Accounts need only a username and password; there is no password reset yet. Settings → Delete account removes the account and all its data (password required).
-- **Planets:** each Solar System planet has its own hazard. Earth has satellites and debris, Mars has dust storms, Jupiter and Neptune have wind zones (shown by streaks, with a warning before each), Saturn has icy ring bands, and Uranus has diagonal hazards. Mercury and Venus are training levels: prompts appear one step at a time, and a crash just sends you back to the last checkpoint.
-- **Combat** (HR 8799, 55 Cancri, TRAPPIST-1, Kepler-90): hold X or J to fire, and watch the heat bar (overheating locks the gun briefly). The ship has 3 hull points and a shield that recharges after a few seconds without damage. Big rocks split, and shiny metal rocks can't be broken. Power-ups: repair, shield, rapid fire. Kepler-90 b ends with a mothership that keeps the warp gate locked until you destroy it. Settings has **Auto-fire** and **Reduced motion**.
+- **Planets:** each planet has its own hazard. Earth has satellites and debris, Mars has dust storms, Jupiter and Neptune have wind zones (shown by faint streaks, with a warning before each), Saturn has icy ring bands, and Uranus has diagonal hazards. HR 8799 e has drifting debris belts, 55 Cancri e has lava geysers (the vent bubbles and glows before each eruption), TRAPPIST-1 b has star flares (hide in the shadow of a metal shelter when the countdown ends), and Kepler-90 b, the Milky Way finale, combines them all. Mercury and Venus are training levels: prompts appear one step at a time.
+- **Settings** has **Reduced motion** (no screen shake, fewer particles) and Auto-fire (used by the combat drafts).
 - **Sound:** music and effects are generated live and start after your first click or key press. Volumes and mute are in Settings.
 - **Coins:** you bank coins when you beat your best coin count on a level (only the extra coins), so replays can't farm them. The shop comes later.
 - **Score:** coins × 100 + 50 per second under par. Leaderboards rank fastest time and best score per level, and total stars overall.
 
 ### Dev tools (development builds only)
 
-- **Title → Dev tools** (`/dev`): unlock everything (a switch that doesn't touch your save), reset progress, and a level jump list for all 12 levels plus the Phase 1 flight test level.
-- Inside a level: **1–8** replays the level with a Solar System planet's gravity (results aren't saved); **0** restores the level's own gravity. **\`** (backtick) toggles the debug overlay, and **◂ Tuning (dev)** (top right) changes the flight feel live. All tuning values live in [`apps/client/src/game/tuning.ts`](apps/client/src/game/tuning.ts).
+- **Title → Dev tools** (`/dev`): unlock everything (a switch that doesn't touch your save), reset progress, a level jump list for all 12 levels plus the Phase 1 flight test level, and **Andromeda drafts (combat, dev only, not saved)**: the four Phase 5 combat levels (weapons, enemies, hull, power-ups, the mini-boss), kept for the future Andromeda galaxy. Draft runs are never saved or sent to the server.
+- Inside a level: **1–8** replays the level with a Solar System planet's gravity (results aren't saved); **0** restores the level's own gravity. **\`** (backtick) toggles the debug overlay (hitboxes, stats, plus the gravity list and key help, which are hidden otherwise), and **◂ Tuning (dev)** (top right) changes the flight feel live. All tuning values live in [`apps/client/src/game/tuning.ts`](apps/client/src/game/tuning.ts).
 - Levels live in [`packages/shared/src/levels/data/`](packages/shared/src/levels/data/), one file each (including their hazards and checkpoints), and are validated by the tests.
 - Add `&clean` to a level URL to hide the dev HUD (for screenshots).
 - **G** god mode in **every** level (development builds only): the ship can't crash, and in combat levels it takes no damage. It stays on across restarts of the level until you press G again, and the HUD shows "(god mode)". Runs with god mode on at any point are **not saved**, and the results screen says so.
-- Combat levels: **H** refill hull and shield, **K** skip to the boss, and the dev HUD's `+scout` / `+shooter` / `+kamikaze` / `+swarm` buttons spawn enemies.
+- Andromeda drafts only: **H** refill hull and shield, **K** skip to the boss, and the debug panel's `+scout` / `+shooter` / `+kamikaze` / `+swarm` buttons spawn enemies. These keys do nothing in Milky Way levels.
+- `npm run report:difficulty` prints each level's difficulty numbers (obstacles, moving obstacles, narrowest gap, hazards, checkpoints, par, a composite score); a unit test checks the difficulty curve.
 
 ### Review mode (all levels unlocked)
 
@@ -88,25 +93,26 @@ During development every built level can be opened without earning stars. One se
 | `apps/server/.env` | `PROGRESSION_LOCKS_ENABLED`      | `true`               | `false`     |
 | `apps/client/.env` | `VITE_PROGRESSION_LOCKS_ENABLED` | `true`               | `false`     |
 
-- With locks off, all 12 MVP levels and every star system are open for guests and accounts, the galaxy map shows **"Review mode: all levels unlocked"**, and planets without a level stay "Coming soon". Stars, bests, coins and leaderboards still work, and the server still runs every validation rule except "is this level unlocked".
+- With locks off, all 12 MVP levels and every star system are open for guests and accounts, the galaxy map shows **"Review mode: all levels unlocked"**, planets without a level stay "Coming soon", and the results screen shows no "unlocked" messages. Stars, bests, coins and leaderboards still work, and the server still runs every validation rule except "is this level unlocked".
 - **To turn locks back on:** set both variables to `true` and restart `npm run dev`. If the two disagree, the server's value wins, and a warning appears on the galaxy map in development.
 - A missing value means `true`. The `.env.example` templates say `true`, and production builds (`npm run build`) ignore `apps/client/.env` for this setting and default to `true`.
 - ⚠️ **`PROGRESSION_LOCKS_ENABLED` must be `true` (or unset) before any deployment.** A server running with `false` logs a warning at startup (an error with `NODE_ENV=production`).
 
 ## Scripts (from the repo root)
 
-| Script                      | What it does                                                                                                                                                                                                              |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`               | Start the server (tsx watch) and the client (Vite) together                                                                                                                                                               |
-| `npm run build`             | Build shared → server → client                                                                                                                                                                                            |
-| `npm run typecheck`         | Type-check every workspace                                                                                                                                                                                                |
-| `npm run lint`              | ESLint over the whole repo                                                                                                                                                                                                |
-| `npm run test`              | Run Vitest in every workspace                                                                                                                                                                                             |
-| `npm run format`            | Format with Prettier (`format:check` to verify only)                                                                                                                                                                      |
-| `npm run check:credits`     | Fail if a file in `apps/client/public/assets/` has no CREDITS.md entry                                                                                                                                                    |
-| `npm run check`             | typecheck + lint + format check + credits check + tests                                                                                                                                                                   |
-| `npm run smoke`             | Browser smoke test against a running `npm run dev` (uses your installed Google Chrome; `-- --play` plays as a guest, creates an account, checks the leaderboard, logs out and in, then the dev tools; needs the database) |
-| `npm run db:up` / `db:down` | Start / stop the local PostgreSQL container                                                                                                                                                                               |
+| Script                      | What it does                                                                                                                                                                                                                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`               | Start the server (tsx watch) and the client (Vite) together                                                                                                                                                                                                                                       |
+| `npm run build`             | Build shared → server → client                                                                                                                                                                                                                                                                    |
+| `npm run typecheck`         | Type-check every workspace                                                                                                                                                                                                                                                                        |
+| `npm run lint`              | ESLint over the whole repo                                                                                                                                                                                                                                                                        |
+| `npm run test`              | Run Vitest in every workspace                                                                                                                                                                                                                                                                     |
+| `npm run format`            | Format with Prettier (`format:check` to verify only)                                                                                                                                                                                                                                              |
+| `npm run check:credits`     | Fail if a file in `apps/client/public/assets/` has no CREDITS.md entry                                                                                                                                                                                                                            |
+| `npm run report:difficulty` | Print the difficulty report table for every Milky Way level                                                                                                                                                                                                                                       |
+| `npm run check`             | typecheck + lint + format check + credits check + tests                                                                                                                                                                                                                                           |
+| `npm run smoke`             | Browser smoke test against a running `npm run dev` (uses your installed Google Chrome; `-- --play` plays as a guest, creates an account, checks the leaderboard, logs out and in, plays every level, checks checkpoint respawns and the Andromeda drafts, then the dev tools; needs the database) |
+| `npm run db:up` / `db:down` | Start / stop the local PostgreSQL container                                                                                                                                                                                                                                                       |
 
 Server-only database scripts (run with `-w @space-mission/server`): `db:validate`, `db:generate`, `db:migrate`, `db:studio`.
 

@@ -1,10 +1,14 @@
-import { asKind, coins, patrol, rock } from '../builders.js';
+import { asKind, checkpoint, coins, patrol, rock } from '../builders.js';
 import { DEFAULT_LEVEL_START, type LevelDefinition } from '../levelTypes.js';
 
 /**
- * Earth (level 1, easy): low Earth orbit. No special hazard: satellites cruise along their
- * orbits (slow sideways patrols) and bits of space debris tumble in place, with wide gaps.
- * Earth fills the horizon and the Moon hangs in the sky.
+ * Earth (level 1, very easy): low Earth orbit. No special hazard: a few satellites cruise slowly
+ * along their orbits and bits of space debris tumble in place, with wide gaps everywhere. A
+ * little debris also rests near the ground, so hugging the floor isn't automatically the safe
+ * route. Coins follow gentle arcs. Earth fills the horizon and the Moon hangs in the sky.
+ *
+ * Sections: warm-up (one low rock to hop) → checkpoint → two slow satellites → checkpoint →
+ * a rock, a debris pair and a last satellite before the gate.
  */
 export const earth: LevelDefinition = {
   id: 'sol-earth',
@@ -13,59 +17,60 @@ export const earth: LevelDefinition = {
   finish: { x: 5550, width: 60 },
   coins: coins([
     [550, 690],
-    [800, 580],
-    [1050, 500],
-    [1250, 520],
-    [1550, 380],
-    [1925, 420],
-    [2250, 520],
-    [2500, 420],
-    [2800, 460],
-    [3225, 480],
-    [3700, 560],
-    [3950, 220],
-    [4475, 440],
-    [5075, 250],
-    [5350, 600],
+    [800, 600],
+    [1050, 540],
+    [1250, 620],
+    [1500, 560],
+    [1800, 520],
+    [2100, 470],
+    [2350, 450],
+    [2600, 600],
+    [2950, 420],
+    [3300, 480],
+    [3950, 600],
+    [4400, 500],
+    [4800, 300],
+    [5300, 560],
   ]),
   asteroids: [
-    ...asKind('debris', rock('d1', 1250, 260, 70, 25), rock('d2', 2500, 640, 80, -20)),
+    ...asKind('debris', rock('d1', 1250, 770, 50, 25), rock('d2', 2600, 770, 55, -20)),
     ...asKind(
       'satellite',
       patrol(
         's1',
-        60,
+        55,
         [
-          [1700, 600],
-          [2150, 600],
+          [2000, 620],
+          [2350, 620],
         ],
-        120,
+        80,
         { spin: 8 },
       ),
       patrol(
         's2',
-        60,
+        55,
         [
-          [3000, 260],
-          [3450, 260],
+          [2800, 250],
+          [3150, 250],
         ],
-        140,
+        90,
         { spin: -8 },
       ),
       patrol(
         's3',
-        55,
+        50,
         [
-          [4900, 450],
-          [5250, 450],
+          [4850, 450],
+          [5150, 450],
         ],
-        130,
+        85,
         { spin: 10 },
       ),
     ),
-    rock('a1', 3950, 420, 80, 10),
-    ...asKind('debris', rock('d3', 4400, 230, 45, 40), rock('d4', 4550, 650, 45, -35)),
+    rock('a1', 3950, 400, 70, 10),
+    ...asKind('debris', rock('d3', 4400, 200, 45, 40), rock('d4', 4400, 775, 45, -35)),
   ],
-  parTimeSeconds: 23,
+  checkpoints: [checkpoint('cp1', 1700, 650), checkpoint('cp2', 3500, 650)],
+  parTimeSeconds: 24,
   minPlausibleTimeSeconds: 8.5,
 };

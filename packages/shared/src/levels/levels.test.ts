@@ -13,7 +13,10 @@ import {
   wave,
   wind,
 } from './builders.js';
-import { DEFAULT_LEVEL_START, type LevelDefinition } from './levelTypes.js';
+import { difficultyReport } from './difficulty.js';
+import { ANDROMEDA_DRAFTS, isDraftLevelId } from './drafts/andromeda/index.js';
+import { flarePhase, geyserHeightAt, inGeyser, isShadowed } from './hazards.js';
+import { DEFAULT_LEVEL_START, LEVEL_GROUND_Y, type LevelDefinition } from './levelTypes.js';
 import { getAllLevels, getLevel, LEVELS } from './registry.js';
 import { validateLevel } from './validateLevel.js';
 
@@ -63,6 +66,148 @@ describe('level registry', () => {
     const widths = [...ids, 'kepler90-b'].map((id) => getLevel(id)?.width ?? 0);
     expect([...hazards].sort((a, b) => a - b)).toEqual(hazards);
     expect([...widths].sort((a, b) => a - b)).toEqual(widths);
+  });
+});
+
+const scored = getAllLevels().filter((l) => !getPlanetById(l.id)?.isDemo);
+
+describe('Milky Way levels', () => {
+  it.each(scored.map((level) => [level.id, level] as const))(
+    '%s has 2–3 checkpoints, left to right, each before the gate',
+    (_id, level) => {
+      const cps = level.checkpoints ?? [];
+      expect(cps.length).toBeGreaterThanOrEqual(2);
+      expect(cps.length).toBeLessThanOrEqual(3);
+      // Safety (clear of rock paths and hazards) is enforced by validateLevel, run above.
+    },
+  );
+
+  it('keeps every level about as long as the Solar System levels', () => {
+    for (const level of scored) {
+      expect(level.width, level.id).toBeGreaterThanOrEqual(5800);
+      expect(level.width, level.id).toBeLessThanOrEqual(8600);
+    }
+  });
+
+  it('puts obstacles or hazards near the ground in every level (no free low route)', () => {
+    for (const level of scored) {
+      const low = level.asteroids.some((a) => {
+        const lowest = Math.max(a.y, ...(a.patrol?.points.map((p) => p.y) ?? []));
+        return lowest + a.radius > LEVEL_GROUND_Y - 150;
+      });
+      const geysers = (level.hazards ?? []).some((h) => h.type === 'geyser');
+      expect(low || geysers, level.id).toBe(true);
+    }
+  });
+
+  it('builds each new exoplanet level around its signature hazard, with no weapons', () => {
+    const kinds = (id: string) => new Set((getLevel(id)?.hazards ?? []).map((h) => h.type));
+    const hr = getLevel('hr8799-e');
+    expect(hr?.asteroids.filter((a) => a.patrol).length).toBeGreaterThanOrEqual(20);
+    expect(kinds('hr8799-e').size).toBe(0);
+    expect([...kinds('55cnc-e')]).toEqual(['geyser']);
+    expect([...kinds('trappist1-b')]).toEqual(['flare']);
+    expect(kinds('kepler90-b')).toEqual(new Set(['geyser', 'flare', 'wind']));
+    // TRAPPIST-1 b's shelters are the distinct metal kind.
+    expect(getLevel('trappist1-b')?.asteroids.filter((a) => a.kind === 'metal').length).toBe(8);
+  });
+
+  it('gives every flare zone shelter that actually shades the ground below it', () => {
+    for (const level of scored) {
+      for (const zone of level.hazards ?? []) {
+        if (zone.type !== 'flare') continue;
+        // Shelters: static obstacles hanging well above the ground (the validator's rule).
+        const shelters = level.asteroids.filter(
+          (a) =>
+            !a.patrol &&
+            a.x >= zone.fromX &&
+            a.x <= zone.toX &&
+            a.y + a.radius < LEVEL_GROUND_Y - 60,
+        );
+        expect(shelters.length, zone.id).toBeGreaterThan(0);
+        for (const s of shelters) {
+          expect(isShadowed(s.x, LEVEL_GROUND_Y - 100, [s]), s.id).toBe(true);
+        }
+        // No flare is already burning when a run starts.
+        expect(flarePhase(zone, 0).state, zone.id).not.toBe('active');
+      }
+    }
+  });
+
+  it('teaches flares with long warnings first, then shorter ones', () => {
+    const warnings = (getLevel('trappist1-b')?.hazards ?? []).map((h) =>
+      h.type === 'flare' ? h.warnSeconds : 0,
+    );
+    expect(warnings[0]).toBeGreaterThanOrEqual(4);
+    expect([...warnings].sort((a, b) => b - a)).toEqual(warnings);
+  });
+
+  it('never erupts a geyser at the start of its level (hazards begin calm)', () => {
+    for (const level of scored) {
+      for (const zone of level.hazards ?? []) {
+        if (zone.type !== 'geyser') continue;
+        expect(geyserHeightAt(zone, 0), zone.id).toBe(0);
+        // A coin is never inside an eruption, at any time in a cycle.
+        for (const coin of level.coins) {
+          for (let t = 0; t < zone.periodSeconds; t += 0.1) {
+            expect(inGeyser(zone, t, coin.x, coin.y, 1), `${zone.id} ${coin.id}`).toBe(false);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe('difficulty curve', () => {
+  const score = (id: string) => difficultyReport(getLevel(id)!).score;
+  const sol = ['sol-earth', 'sol-mars', 'sol-jupiter', 'sol-saturn', 'sol-uranus', 'sol-neptune'];
+  const exo = ['hr8799-e', '55cnc-e', 'trappist1-b', 'kepler90-b'];
+
+  it('ramps up gently through the Solar System, with Saturn as a breather', () => {
+    expect(score('sol-earth')).toBeLessThan(score('sol-mars'));
+    expect(score('sol-mars')).toBeLessThan(score('sol-jupiter'));
+    // After heavy Jupiter, Saturn is easier; then Uranus and Neptune climb again.
+    expect(score('sol-saturn')).toBeLessThan(score('sol-jupiter'));
+    expect(score('sol-saturn')).toBeLessThan(score('sol-uranus'));
+    expect(score('sol-uranus')).toBeLessThan(score('sol-neptune'));
+    // Earth is the easiest scored level; Neptune is the Solar System finale.
+    expect(Math.min(...scored.map((l) => difficultyReport(l).score))).toBe(score('sol-earth'));
+    expect(Math.max(...sol.map(score))).toBe(score('sol-neptune'));
+  });
+
+  it('welcomes the player to a new star system, then climbs to the Kepler-90 b finale', () => {
+    // HR 8799 e, the first world outside the Solar System, is easier than Neptune before it.
+    expect(score('hr8799-e')).toBeLessThan(score('sol-neptune'));
+    for (let i = 1; i < exo.length; i++) {
+      expect(score(exo[i - 1]!), exo[i]).toBeLessThan(score(exo[i]!));
+    }
+    expect(Math.max(...scored.map((l) => difficultyReport(l).score))).toBe(score('kepler90-b'));
+  });
+
+  it('reports the numbers the table needs', () => {
+    const report = difficultyReport(getLevel('sol-earth')!);
+    expect(report).toMatchObject({ id: 'sol-earth', checkpoints: 2, coins: 15, parSeconds: 24 });
+    expect(report.narrowestGap).toBeGreaterThan(0);
+  });
+});
+
+describe('Andromeda drafts', () => {
+  it.each(ANDROMEDA_DRAFTS.map((d) => [d.id, d] as const))(
+    '%s stays valid while parked',
+    (_id, draft) => {
+      expect(validateLevel(draft.level)).toEqual([]);
+    },
+  );
+
+  it('are not playable catalogue levels and never clash with planet ids', () => {
+    for (const draft of ANDROMEDA_DRAFTS) {
+      expect(isDraftLevelId(draft.id)).toBe(true);
+      expect(draft.level.id).toBe(draft.id);
+      expect(getLevel(draft.id)).toBeUndefined();
+      expect(getPlanetById(draft.id)).toBeUndefined();
+      expect(getPlanetById(draft.basePlanetId)?.inMvp).toBe(true);
+    }
+    expect(getAllLevels().some((l) => isDraftLevelId(l.id))).toBe(false);
   });
 });
 
@@ -246,8 +391,8 @@ describe('validateLevel: hazards, checkpoints and prompts', () => {
     expect(
       check({
         hazards: [
-          wind('w1', 1000, 1800, 400, 0, { gust: { periodSeconds: 4, minFactor: 0.3 } }),
-          dust('d1', 2000, 2800, 0.6, { push: { x: -200, y: 0 } }),
+          wind('w1', 1500, 2200, 400, 0, { gust: { periodSeconds: 4, minFactor: 0.3 } }),
+          dust('d1', 2300, 2900, 0.6, { push: { x: -200, y: 0 } }),
         ],
         checkpoints: [checkpoint('cp1', 1200, 700), checkpoint('cp2', 3200, 700)],
       }),
@@ -287,6 +432,31 @@ describe('validateLevel: hazards, checkpoints and prompts', () => {
     expect(check({ checkpoints: [checkpoint('cp1', 3800, 700)] }).join()).toContain(
       'beyond the finish',
     );
+  });
+
+  it('rejects checkpoints inside or right next to a hazard (respawns must be safe)', () => {
+    const inWind = check({
+      hazards: [wind('w1', 1000, 1800, 300)],
+      checkpoints: [checkpoint('cp1', 1200, 700)],
+    });
+    expect(inWind.join()).toContain('checkpoint cp1 is too close to wind zone w1');
+    const nextToGeyser = check({
+      hazards: [geyser('g1', 1500, 300)],
+      checkpoints: [checkpoint('cp1', 1300, 700)],
+    });
+    expect(nextToGeyser.join()).toContain('too close to geyser zone g1');
+    const clear = check({
+      hazards: [geyser('g1', 1500, 300)],
+      checkpoints: [checkpoint('cp1', 1200, 700)],
+    });
+    expect(clear).toEqual([]);
+  });
+
+  it('rejects coins inside a geyser eruption column', () => {
+    const lava = check({ hazards: [geyser('g1', 1500, 300)], coins: coins([[1500, 700]]) });
+    expect(lava.join()).toContain('inside geyser g1');
+    const above = check({ hazards: [geyser('g1', 1500, 300)], coins: coins([[1500, 450]]) });
+    expect(above).toEqual([]);
   });
 
   it('rejects unknown prompt actions and duplicate hazard ids', () => {

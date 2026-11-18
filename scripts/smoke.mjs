@@ -5,7 +5,10 @@
 //   (no flag)  loads the title screen only.
 //   --play     clicks through title > galaxy > Solar System > Mercury demo > play > results >
 //              back to map as a guest; creates an account (guest progress carries over); plays
-//              Venus; checks the leaderboard; logs out and back in; then exercises the dev tools.
+//              Venus; checks the leaderboard; logs out and back in; plays every Milky Way level
+//              briefly (no weapon anywhere); crashes after a checkpoint and checks the respawn;
+//              runs the combat checks on the Andromeda drafts from the dev menu; then exercises
+//              the dev tools.
 //              Works in both progression modes: it asks the server (GET /api/config) whether
 //              review mode is on (PROGRESSION_LOCKS_ENABLED=false) and checks the maps accordingly.
 // Needs `npm run dev` running with the database up (`npm run db:up`), since accounts are real.
@@ -168,7 +171,21 @@ try {
         `only the Solar System should start open (locked: ${lockedSystems})`,
       );
     }
+    // ── Andromeda teaser: shown after Kepler-90, locked, not clickable ──
+    const teaser = await page.$('[data-testid="andromeda-teaser"]');
+    expect(teaser !== null, 'the galaxy map should show the Andromeda teaser');
+    const teaserText = await teaser.innerText();
+    expect(
+      teaserText.includes('Andromeda: coming soon') && teaserText.includes('Weapons unlock'),
+      `teaser text: ${teaserText}`,
+    );
+    const teaserTag = await teaser.evaluate((el) => [el.tagName, el.querySelector('button, a')]);
+    expect(teaserTag[0] !== 'BUTTON' && teaserTag[1] === null, 'the teaser must not be clickable');
+    await teaser.click({ force: true });
+    await page.waitForTimeout(300);
+    expect(pathname() === '/galaxy', 'clicking the teaser must not navigate');
     await shot('galaxy');
+    console.log('Andromeda teaser shown, not clickable');
     await page.click('[data-testid="system-sol"]');
     await page.waitForSelector('[data-testid="planet-sol-mercury-demo"]');
     expect(pathname() === '/system/sol', `expected /system/sol, got ${pathname()}`);
@@ -308,8 +325,8 @@ try {
     await shot('title-account');
     console.log('logout and login OK');
 
-    // ── Every Solar System level renders (art, hazards) without console errors ──
-    for (const id of [
+    // ── Every Milky Way level plays without console errors, and none has a weapon ──
+    const milkyWay = [
       'sol-mercury-demo',
       'sol-venus-demo',
       'sol-earth',
@@ -318,29 +335,30 @@ try {
       'sol-saturn',
       'sol-uranus',
       'sol-neptune',
-    ]) {
+      'hr8799-e',
+      '55cnc-e',
+      'trappist1-b',
+      'kepler90-b',
+    ];
+    for (const id of milkyWay) {
       await page.goto(`${url}/play/${id}?dev=1`, { waitUntil: 'networkidle' });
       await waitForGame();
       await waitForStatus('playing');
-      await page.evaluate(() => window.__SPACE_MISSION_DEBUG__.teleport(2400, 300));
-      await page.waitForTimeout(600);
+      // Start from the first checkpoint: level validation guarantees it is a safe spot.
+      const { checkpoints } = await page.evaluate(() => window.__SPACE_MISSION_DEBUG__.layout());
+      const cp = checkpoints[0];
+      await page.evaluate(([x, y]) => window.__SPACE_MISSION_DEBUG__.teleport(x, y), [cp.x, cp.y]);
+      await page.keyboard.down('KeyX'); // no weapon: firing must do nothing
+      await page.keyboard.down('ArrowRight');
+      await page.waitForTimeout(900);
+      await page.keyboard.up('ArrowRight');
+      await page.keyboard.up('KeyX');
+      const snap = await debug();
+      expect(snap.combat === null, `${id}: Milky Way levels must have no combat`);
+      expect(snap.status === 'playing', `${id}: expected to keep playing, got ${snap.status}`);
       await shot(`level-${id}`);
     }
-    console.log('all 8 Solar System levels rendered');
-
-    // ── Solar System levels stay combat-free: no weapon, one hit = crash ──
-    await page.goto(`${url}/play/sol-earth?dev=1`, { waitUntil: 'networkidle' });
-    await waitForGame();
-    await waitForStatus('playing');
-    await page.keyboard.down('KeyX');
-    await page.waitForTimeout(400);
-    await page.keyboard.up('KeyX');
-    expect((await debug()).combat === null, 'Earth must have no combat');
-    await page.evaluate(() => window.__SPACE_MISSION_DEBUG__.teleport(3950, 420)); // into a rock
-    await page.waitForSelector('[data-testid="results"][data-outcome="crashed"]', {
-      timeout: 5000,
-    });
-    console.log('Solar System unchanged: no weapon, one hit crashes');
+    console.log('all 12 Milky Way levels played; no weapon in any of them');
 
     // ── Dev god mode in a Solar System level: no crash, and the result is not saved ──
     await page.goto(`${url}/play/sol-earth?dev=1`, { waitUntil: 'networkidle' });
@@ -359,17 +377,81 @@ try {
     expect((await status('sol-earth')) === 'unlocked', 'a god mode run must not be saved');
     console.log('god mode: Solar level survived a rock; result not saved');
 
-    // ── Combat levels: fire, break a rock, take a hit ──
+    // ── Checkpoints: crash after a checkpoint, respawn there with the coins kept ──
+    await page.goto(`${url}/play/sol-earth?dev=1`, { waitUntil: 'networkidle' });
+    await waitForGame();
+    await waitForStatus('playing');
+    const earthLayout = await page.evaluate(() => window.__SPACE_MISSION_DEBUG__.layout());
+    const teleport = (x, y) =>
+      page.evaluate(([px, py]) => window.__SPACE_MISSION_DEBUG__.teleport(px, py), [x, y]);
+    // Collect two coins, then fly past the second checkpoint.
+    for (const coin of earthLayout.coins.slice(0, 2)) {
+      await teleport(coin.x, coin.y);
+      await page.waitForTimeout(150);
+    }
+    const cp2 = earthLayout.checkpoints[1];
+    await teleport(cp2.x + 60, cp2.y);
+    await page.waitForTimeout(400);
+    const beforeCrash = await debug();
+    expect(beforeCrash.coins === 2, `expected 2 coins before the crash, got ${beforeCrash.coins}`);
+    const rock = earthLayout.asteroids.find((a) => a.id === 'a1');
+    await teleport(rock.x, rock.y); // straight into a rock past the checkpoint
+    await page.waitForFunction(() => window.__SPACE_MISSION_DEBUG__.snapshot().respawning, null, {
+      timeout: 3000,
+    });
+    await shot('checkpoint-crash');
+    await page.waitForFunction(
+      () => {
+        const s = window.__SPACE_MISSION_DEBUG__.snapshot();
+        return !s.respawning && s.crashes === 1;
+      },
+      null,
+      { timeout: 4000 },
+    );
+    const respawned = await debug();
+    expect(respawned.status === 'playing', `after a crash the run continues (${respawned.status})`);
+    expect(
+      Math.abs(respawned.x - cp2.x) < 40,
+      `respawned at x=${respawned.x.toFixed(0)}, checkpoint at ${cp2.x}`,
+    );
+    expect(respawned.invulnerable, 'the ship should blink (invulnerable) after the respawn');
+    expect(respawned.coins === 2, `coins kept through the crash: ${respawned.coins}`);
+    expect(respawned.elapsedMs > beforeCrash.elapsedMs + 900, 'the timer keeps running');
+    await shot('checkpoint-respawn');
+    // Finish with that crash on record: crashes shown, and the hint says what is missing.
+    await finishLevel();
+    const crashesText = await page.innerText('[data-testid="results-crashes"]');
+    expect(crashesText.startsWith('1'), `results crashes: ${crashesText}`);
+    const hint = await page.innerText('[data-testid="results"] .results-hint');
+    expect(hint.includes('Finish without crashing for ★★★'), `results hint: ${hint}`);
+    const resultsText = await page.innerText('[data-testid="results"]');
+    if (review) {
+      expect(!resultsText.includes('unlocked'), 'review mode: no "unlocked" messages on results');
+    }
+    await shot('results-crash');
+    console.log('checkpoint respawn: back at the checkpoint, coins kept, crash counted and shown');
+
+    // ── Andromeda drafts (dev menu): fire, break a rock, take a hit ──
+    await page.goto(`${url}/dev`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-testid="andromeda-drafts"]');
+    const draftsHeading = await page.innerText('[data-testid="andromeda-drafts"] h2');
+    expect(
+      draftsHeading === 'Andromeda drafts (combat, dev only, not saved)',
+      `drafts heading: ${draftsHeading}`,
+    );
+    await shot('dev-menu-drafts');
     const combatChecks = [
-      { id: 'hr8799-e', target: [1000, 790], metal: [3000, 230] },
-      { id: '55cnc-e', target: [1650, 320], metal: [2700, 250] },
-      { id: 'trappist1-b', target: [1050, 600], metal: [2000, 280] },
-      { id: 'kepler90-b', target: [950, 550], metal: [2700, 600] },
+      { id: 'draft-combat-hr8799-e', target: [1000, 790], metal: [3000, 230] },
+      { id: 'draft-combat-55cnc-e', target: [1650, 320], metal: [2700, 250] },
+      { id: 'draft-combat-trappist1-b', target: [1050, 600], metal: [2000, 280] },
+      { id: 'draft-combat-kepler90-b', target: [950, 550], metal: [2700, 600] },
     ];
     for (const { id, target, metal } of combatChecks) {
-      await page.goto(`${url}/play/${id}?dev=1`, { waitUntil: 'networkidle' });
+      await page.goto(`${url}/dev`, { waitUntil: 'networkidle' });
+      await page.click(`[data-testid="dev-play-${id}"]`);
       await waitForGame();
       await waitForStatus('playing');
+      expect(pathname() === `/play/${id}`, `draft URL: ${pathname()}`);
       await page.keyboard.down('KeyX');
       // Hold position level with the target while firing (gravity would pull the ship down).
       for (let i = 0; i < 24; i++) {
@@ -378,6 +460,7 @@ try {
       }
       await page.keyboard.up('KeyX');
       const fired = (await debug()).combat;
+      expect(fired !== null, `${id}: drafts must have combat`);
       expect(fired.shotsFired > 0, `${id}: no shots fired`);
       expect(fired.rocksDestroyed >= 1, `${id}: no rock destroyed`);
       await shot(`combat-${id}`);
@@ -392,10 +475,10 @@ try {
       const hit = (await debug()).combat;
       expect(hit.shield === false || hit.hull < 3, `${id}: the hit did no damage`);
     }
-    console.log('all 4 combat levels: fired, broke a rock, took a hit');
+    console.log('all 4 Andromeda drafts: fired, broke a rock, took a hit');
 
-    // ── The Kepler-90 b mini-boss: the gate opens only when it is destroyed ──
-    await page.goto(`${url}/play/kepler90-b?dev=1`, { waitUntil: 'networkidle' });
+    // ── The draft mini-boss: the gate opens only when it is destroyed ──
+    await page.goto(`${url}/play/draft-combat-kepler90-b`, { waitUntil: 'networkidle' });
     await waitForGame();
     await waitForStatus('playing');
     await page.evaluate(() => {
@@ -427,7 +510,18 @@ try {
     expect(afterBoss.enemiesDestroyed >= 1 && !afterBoss.bossAlive, 'the boss should be destroyed');
     await page.waitForTimeout(800);
     await shot('gate-open');
-    console.log('mini-boss destroyed; warp gate opened');
+    // A draft run is never saved, even after the boss: finish and check the note.
+    const draftLayout = await page.evaluate(() => window.__SPACE_MISSION_DEBUG__.layout());
+    await page.evaluate(
+      (x) => window.__SPACE_MISSION_DEBUG__.teleport(x, 450),
+      draftLayout.finish.x + draftLayout.finish.width / 2,
+    );
+    await page.waitForSelector('[data-testid="results"][data-outcome="complete"]', {
+      timeout: 5000,
+    });
+    const draftNote = await page.innerText('[data-testid="results"]');
+    expect(draftNote.includes('not saved'), `draft results must say not saved: ${draftNote}`);
+    console.log('draft mini-boss destroyed; warp gate opened; draft run not saved');
 
     // ── Dev tools on the Phase 1 test level ──
     await page.goto(`${url}/dev`, { waitUntil: 'networkidle' });
@@ -467,16 +561,27 @@ try {
     await page.waitForTimeout(200);
     expect((await debug()).coins === 1, 'expected 1 coin');
     await page.evaluate(() => window.__SPACE_MISSION_DEBUG__.teleport(1750, 220)); // asteroid a1
-    await page.waitForSelector('[data-testid="results"][data-outcome="crashed"]', {
+    // No checkpoints on the test level: the crash respawns the ship at the start.
+    await page.waitForFunction(
+      () => window.__SPACE_MISSION_DEBUG__.snapshot().crashes === 1,
+      null,
+      {
+        timeout: 5000,
+      },
+    );
+    await page.waitForFunction(() => !window.__SPACE_MISSION_DEBUG__.snapshot().respawning, null, {
       timeout: 5000,
     });
-    await page.waitForTimeout(600); // results fade in
+    const atStart = await debug();
+    expect(atStart.x < 260 && atStart.coins === 1, `respawn at the start with the coin kept`);
     await shot('crashed');
-    await page.keyboard.press('KeyR'); // retry from the results screen
-    await page.waitForSelector('[data-testid="results"]', { state: 'detached' });
+    await page.keyboard.press('KeyR'); // R restarts the whole level from scratch
     await waitForStatus('countdown'); // Phaser restarts the scene on its next frame
     const retried = await debug();
-    expect(retried.status === 'countdown' && retried.coins === 0, 'retry did not reset');
+    expect(
+      retried.status === 'countdown' && retried.coins === 0 && retried.crashes === 0,
+      'R did not restart the level',
+    );
 
     await page.click('text=Tuning (dev)');
     const thrust = page.locator('.tuning-row', { hasText: 'Thrust' }).locator('input');
@@ -488,7 +593,7 @@ try {
       .innerText();
     expect(shown === '3000', `tuning slider did not update (shows ${shown})`);
     await shot('tuning');
-    console.log('dev tools OK (debug, pause, gravity override, crash, retry, tuning)');
+    console.log('dev tools OK (debug, pause, gravity override, crash and respawn, R, tuning)');
     console.log(`screenshots -> ${outDir}`);
   }
 } catch (error) {

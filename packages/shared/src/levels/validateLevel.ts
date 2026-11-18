@@ -31,6 +31,11 @@ export const LEVEL_RULES = {
   /** Sampling step for the passage check. */
   passageSampleStep: 10,
   maxAsteroidRadius: 300,
+  /**
+   * Checkpoints (respawn points) must be this far, horizontally, from any hazard zone (wind,
+   * dust, flare) or geyser column, so a respawn never lands the ship inside a hazard.
+   */
+  checkpointHazardClearance: 250,
 } as const;
 
 const SHIP_RADIUS = 14;
@@ -46,12 +51,12 @@ function distanceToSegment(p: Vec2, a: Vec2, b: Vec2): number {
 }
 
 /** Points an asteroid can occupy: its patrol waypoints, or just its position. */
-function pathPoints(asteroid: AsteroidSpawn): readonly Vec2[] {
+export function pathPoints(asteroid: AsteroidSpawn): readonly Vec2[] {
   return asteroid.patrol?.points ?? [{ x: asteroid.x, y: asteroid.y }];
 }
 
 /** Closest the asteroid's centre ever gets to p (along every patrol segment, including a loop's closing one). */
-function closestApproach(asteroid: AsteroidSpawn, p: Vec2): number {
+export function closestApproach(asteroid: AsteroidSpawn, p: Vec2): number {
   const points = pathPoints(asteroid);
   const first = points[0];
   if (!first) return Infinity;
@@ -67,7 +72,7 @@ function closestApproach(asteroid: AsteroidSpawn, p: Vec2): number {
 }
 
 /** Largest free vertical gap at column x, given the static rocks (by visual radius). */
-function largestGapAt(x: number, rocks: readonly AsteroidSpawn[]): number {
+export function largestGapAt(x: number, rocks: readonly AsteroidSpawn[]): number {
   const blocked = rocks
     .filter((r) => Math.abs(r.x - x) < r.radius)
     .map((r) => {
@@ -164,6 +169,17 @@ export function validateLevel(level: LevelDefinition): string[] {
       const gap = Math.hypot(coin.x - rockSpawn.x, coin.y - rockSpawn.y);
       if (gap < rockSpawn.radius + R.coinRockClearance) {
         errors.push(`coin ${coin.id} is too close to static asteroid ${rockSpawn.id}`);
+      }
+    }
+  }
+
+  // Coins must never sit inside a geyser's eruption column (no forced near-misses into lava).
+  for (const zone of level.hazards ?? []) {
+    if (zone.type !== 'geyser') continue;
+    for (const coin of level.coins) {
+      const insideX = Math.abs(coin.x - zone.x) < zone.width / 2 + COIN_RADIUS + 10;
+      if (insideX && coin.y > LEVEL_GROUND_Y - zone.height - COIN_RADIUS - 10) {
+        errors.push(`coin ${coin.id} is inside geyser ${zone.id}'s eruption column`);
       }
     }
   }
@@ -355,6 +371,17 @@ export function validateLevel(level: LevelDefinition): string[] {
       // A respawn point must be clear of every rock's whole path, with room to react.
       if (closestApproach(asteroid, cp) < asteroid.radius + R.startClearance) {
         errors.push(`checkpoint ${cp.id} is too close to asteroid ${asteroid.id}`);
+      }
+    }
+    // …and well away from every hazard, so a respawn never starts inside wind, dust, a flare
+    // zone or a geyser column.
+    for (const zone of level.hazards ?? []) {
+      const [fromX, toX] =
+        zone.type === 'geyser'
+          ? [zone.x - zone.width / 2, zone.x + zone.width / 2]
+          : [zone.fromX, zone.toX];
+      if (cp.x > fromX - R.checkpointHazardClearance && cp.x < toX + R.checkpointHazardClearance) {
+        errors.push(`checkpoint ${cp.id} is too close to ${zone.type} zone ${zone.id}`);
       }
     }
   }

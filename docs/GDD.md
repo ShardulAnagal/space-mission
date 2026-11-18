@@ -17,12 +17,12 @@
 | **Session length** | 1–3 minutes per level                                                                    |
 | **Audience**       | Casual players and space enthusiasts; easy to pick up, with stars to chase for mastery   |
 
-**Pitch:** Fly a small spaceship across our galaxy, one planet at a time. Every planet is a short level with its own real-world gravity and a signature hazard. Earn 1–3 stars per level, unlock the next planet, and gather enough stars to jump to the next star system. Our Solar System teaches you to fly; beyond it, real exoplanet systems bring combat, aliens and bosses.
+**Pitch:** Fly a small spaceship across our galaxy, one planet at a time. Every planet is a short level with its own real-world gravity and a signature hazard. Earn 1–3 stars per level, unlock the next planet, and gather enough stars to jump to the next star system. The **Milky Way** is all flying, coins, dodging and planet hazards, with no combat: our Solar System teaches you to fly, and real exoplanet systems bring debris belts, lava geysers and star flares. Combat (weapons, aliens, bosses) is saved for the next galaxy, **Andromeda**.
 
 ### Design pillars
 
 1. **Feel the planet.** Gravity, hazards and colour palette make each planet feel different. Jupiter is heavy, Mars is light.
-2. **Short, replayable levels.** Easy to finish, harder to master. Stars reward collecting everything quickly and cleanly.
+2. **Short, replayable levels.** Easy to finish, harder to master. Checkpoints keep failure cheap; stars reward collecting everything quickly and without crashing.
 3. **Real astronomy, lightly worn.** Real systems and planets with a short fact card each. Facts season the game; they never slow it down.
 4. **Play instantly.** No sign-up wall. Guests play right away; accounts are optional extras (cloud save, leaderboards).
 
@@ -37,23 +37,30 @@ Universe
         └── Planet    (each planet = exactly one level or demo stage)
 ```
 
-- **Galaxy.** Only the **Milky Way** is in scope. **Andromeda** and other galaxies are listed for future expansion only (see §11).
-- **Star system.** An ordered group of planets with a shared colour palette, enemy roster and theme. You need a star threshold to enter.
+- **Galaxy.** Only the **Milky Way** is in scope. **Andromeda** is the planned next galaxy (combat; §3.0 and §12); others are listed for future expansion only (§11).
+- **Star system.** An ordered group of planets with a shared colour palette, signature hazards and theme. You need a star threshold to enter.
 - **Planet / level.** One playable stage. Planets are played in order within a system (demos first, then outwards from the star).
 
 ---
 
 ## 3. The Milky Way: star systems and planets
 
+### 3.0 The galaxy plan
+
+- **Milky Way (this game, the MVP): no combat anywhere.** Flying, coins, dodging and planet hazards. Casual and welcoming: checkpoints in every level (§5.3) and a slow, steady Angry Birds-style difficulty curve (§5.10). The system order and the 12-stage MVP are unchanged.
+- **Andromeda (a future galaxy, not built yet): combat.** Shooting, enemies and bosses, plus new features from player feedback (§12). All Phase 5 combat code, art, audio, tuning and tests are kept for it. The four Phase 5 combat levels are parked as **Andromeda drafts**, playable only from the dev menu in development builds and never saved (ARCHITECTURE "Andromeda drafts").
+- Andromeda's star systems will have to be **fictional** (essentially no confirmed planets are known in another galaxy), and the game will label them as such.
+- The galaxy map shows a small locked teaser after Kepler-90: "Andromeda: coming soon. Weapons unlock in the next galaxy." It is not clickable and not counted anywhere.
+
 Star systems are played in this order. After our own system, each one has more planets than the last.
 
-| #   | System           | Planets            | Combat            | Theme                                                    |
-| --- | ---------------- | ------------------ | ----------------- | -------------------------------------------------------- |
-| 1   | Our Solar System | 2 demos + 6 levels | No                | Learn to fly: coins, asteroids, planet hazards           |
-| 2   | HR 8799          | 4                  | Yes (starts here) | Young system, four huge glowing giants, two debris belts |
-| 3   | 55 Cancri        | 5                  | Yes               | Binary star system, orange/pink lava                     |
-| 4   | TRAPPIST-1       | 7                  | Yes               | Dim red dwarf, Earth-sized worlds close together         |
-| 5   | Kepler-90        | 8                  | Yes               | Sun-like star, "mirror of our Solar System", final boss  |
+| #   | System           | Planets            | Combat | Theme                                                             |
+| --- | ---------------- | ------------------ | ------ | ----------------------------------------------------------------- |
+| 1   | Our Solar System | 2 demos + 6 levels | No     | Learn to fly: coins, asteroids, planet hazards                    |
+| 2   | HR 8799          | 4                  | No     | Young system, four huge glowing giants, two debris belts          |
+| 3   | 55 Cancri        | 5                  | No     | Binary star system, orange/pink lava, geysers                     |
+| 4   | TRAPPIST-1       | 7                  | No     | Dim, flaring red dwarf, Earth-sized worlds close together         |
+| 5   | Kepler-90        | 8                  | No     | Sun-like star, "mirror of our Solar System", the Milky Way finale |
 
 ### 3.1 Our Solar System (no combat)
 
@@ -72,20 +79,19 @@ Goal: collect coins, dodge asteroids and planet hazards, reach the finish gate.
 | ----- | ------- | ----------------- | --------------------------------------- |
 | 1     | Earth   | 1.00              | None special. The gentle first level.   |
 | 2     | Mars    | 0.38              | Dust storms (reduced visibility)        |
-| 3     | Jupiter | 2.53              | Storm bands that push the ship sideways |
-| 4     | Saturn  | 1.07              | Ring debris fields                      |
+| 3     | Jupiter | 2.36              | Storm bands that push the ship sideways |
+| 4     | Saturn  | 0.92              | Ring debris fields                      |
 | 5     | Uranus  | 0.89              | Tilted / icy hazard lanes               |
-| 6     | Neptune | 1.14              | Strong winds                            |
+| 6     | Neptune | 1.12              | Strong winds                            |
 
 **Gravity rule:** each planet uses its real surface gravity relative to Earth as a multiplier. The physics layer may apply one global scale factor for playability, but **relative values must be kept** (Jupiter must feel heavy, Mars light). See §5.2.
 
-### 3.2 HR 8799 (4 levels, combat begins)
+### 3.2 HR 8799 (4 levels)
 
-Planets from the star outwards: **e, d, c, b**. A young system with four huge, glowing giant planets and two debris belts.
+Planets from the star outwards: **e, d, c, b**. A young system with four huge, glowing giant planets and two debris belts (an inner and an outer one, as Spitzer found).
 
-- New mechanics: **shooting**, **destructible asteroids** (asteroid-shooting tutorial in level e), **ship health**.
-- Enemies: **alien scouts** (first appearance).
-- Boss: at the end of the system (planet b).
+- Signature hazard: **debris belts**, streams of small drifting rocks with clear lanes (level e, §5.11).
+- The first world outside the Solar System, so level e starts gentler than Neptune.
 
 ### 3.3 55 Cancri (5 levels)
 
@@ -99,23 +105,20 @@ Binary star system. Planets from the star outwards:
 | f      | Harriot   |                          |
 | d      | Lipperhey | System boss              |
 
-- Theme: orange/pink lava palette.
-- Enemies: **shooter aliens** (new) + scouts.
-- Hazards: **lava eruptions**.
+- Theme: orange/pink lava palette, two suns in the sky.
+- Hazards: **lava geysers**, always announced by a bubbling glow and a warning sound (level e, §5.11).
 
 ### 3.4 TRAPPIST-1 (7 levels)
 
 Planets **b, c, d, e, f, g, h**. A dim red dwarf with Earth-sized rocky worlds packed closely together.
 
-- Hazards: **star flares** (periodic screen-wide danger moments).
-- Enemies: **alien swarms** (new) + previous types.
+- Hazards: **star flares** (periodic screen-wide danger moments; hide in the shadow of a metal shelter, level b, §5.11).
 
 ### 3.5 Kepler-90 (8 levels)
 
 Planets from the star outwards: **b, c, i, d, e, f, g, h**. A Sun-like star, a "mirror of our Solar System".
 
-- Enemies: **all types**, including **kamikaze** aliens.
-- **Final boss of the Milky Way** on planet h.
+- Level b is the **Milky Way finale**: every hazard learned so far in short, readable sections (§5.11).
 
 ### 3.6 Presentation per system
 
@@ -175,26 +178,36 @@ Title
 
 Thrust-based flight against planet gravity. All physics is **delta-time based** (frame-rate independent).
 
-| Input                                         | Action                                         |
-| --------------------------------------------- | ---------------------------------------------- |
-| Up / W / Space                                | Thrust upwards (against gravity)               |
-| Left / A, Right / D                           | Horizontal movement with acceleration and drag |
-| Fire (combat systems; e.g. J / Enter / mouse) | Shoot (tuned in Phase 5)                       |
-| Esc / P                                       | Pause                                          |
+| Input                         | Action                                         |
+| ----------------------------- | ---------------------------------------------- |
+| Up / W / Space                | Thrust upwards (against gravity)               |
+| Left / A, Right / D           | Horizontal movement with acceleration and drag |
+| X / J (Andromeda drafts only) | Shoot (no weapon anywhere in the Milky Way)    |
+| Esc / P                       | Pause                                          |
 
 - Vertical: `dv/dt = gravity − thrust − verticalDamping × v`, where `gravity = baseGravity × planetMultiplier ^ gravityExponent`, clamped to a max rise and max fall speed. Light gravity therefore means slow, floaty falls (Mars); heavy gravity means fast falls and slow climbs (Jupiter).
 - Horizontal: constant acceleration while held (boosted when steering against the motion), exponential drag when released (stronger on the ground), max speed clamp.
 - The equations are solved exactly each frame, so the ship flies identically at any frame rate.
-- Phase 1: the ceiling and side walls block the ship; the ground can be landed on safely. Ground and ceiling damage or crashes may come in later systems.
+- The ceiling and side walls block the ship; the ground can be landed on safely everywhere in the Milky Way. Ground contact damage is an Andromeda feature (§12). Levels stop hugging the ground from being a free route by placing obstacles and hazards near the ground too (§5.10).
+- The ship is drawn 1.2× larger (with a dark outline, for contrast on blue skies) but its hitbox keeps its size.
 - All values live in `apps/client/src/game/tuning.ts` (first-pass defaults; to be tuned by playing).
 
-### 5.3 Solar System loop (no combat)
+### 5.3 The Milky Way loop: checkpoints, no combat
 
-Collect coins → avoid asteroids and the planet's signature hazard → reach the finish gate. Hitting an asteroid ends the run (explosion, then the crash screen with an instant Retry). Retrying is fast, so levels stay short; the Solar System is forgiving through wide gaps and slow hazards rather than extra lives. Each planet adds its signature hazard (§5.8, §9.1); the training levels respawn at checkpoints instead of ending the run (§5.9).
+Collect coins → avoid obstacles and the planet's signature hazard → reach the finish gate. One hit (an obstacle, a geyser eruption, a flare outside shade) is a crash, but **a crash never ends the run**:
 
-### 5.4 Combat (the four exoplanet systems; Phase 5)
+- Every scored level has **2–3 checkpoint beacons** (the training levels' beacons), each placed just before a harder section, in a safe spot. Level validation enforces that no obstacle path comes within its radius + 150 px and no hazard zone or geyser within 250 px (horizontally), so a respawn never lands inside a hazard.
+- On a crash: the explosion plays (unchanged), and about **1 s later** the ship respawns at the last checkpoint passed (or the level start), blinking and **invulnerable for 2 s**.
+- **Coins already collected stay collected.** The timer keeps running. Moving obstacles and hazards keep their normal timing (the world is never rewound).
+- Crashes are **counted** and shown small in the HUD ("No crashes", "2 crashes") and on the results screen. 3 stars need zero crashes (§5.5).
+- **R** still restarts the whole level from scratch.
+- A small **coin magnet** pulls coins within 70 px of the ship towards it (faster when closer), so near-misses still count. The radius is modest and lives in the tuning file (`coinMagnetRadius`, `coinMagnetSpeed`).
 
-The Solar System stays combat-free: no weapon, and one hit is a crash. In the exoplanet systems (the catalogue's `combatEnabled` flag), everything above applies plus:
+### 5.4 Combat (kept for Andromeda; Andromeda drafts only)
+
+> **Parked.** The whole Milky Way is combat-free. This section describes the Phase 5 combat design, kept for the future Andromeda galaxy and playable today only in the **Andromeda drafts** (dev menu, development builds, never saved). In a draft, a crash still ends the run as in Phase 5.
+
+In a combat level, everything above applies plus:
 
 - **Shooting:** hold **X** or **J** to fire straight ahead from the ship's nose (7 shots/s). Each shot adds heat (9 of 100). The gun cools all the time, and twice as fast once you stop firing.
   - Sustained fire overheats it after about 5 seconds. The gun then locks for at least 1.2 s and until it has cooled to 40%.
@@ -243,9 +256,9 @@ The warp gate at the end of Kepler-90 b is sealed by a red energy barrier until 
 - **Destroyed:** a big explosion, the barrier dissolves, the gate flashes, the "gate unlock" chime plays and "Warp gate open!" appears.
 - **Score:** worth a 3,000-point bonus.
 
-#### 5.4.3 Exoplanet levels
+#### 5.4.3 The Andromeda drafts (the Phase 5 combat levels)
 
-Difficulty rises in order:
+Kept exactly as built in Phase 5, under new ids (`draft-combat-hr8799-e`, `draft-combat-55cnc-e`, `draft-combat-trappist1-b`, `draft-combat-kepler90-b`); each borrows the art and gravity of the planet it was made for. Difficulty rises in order:
 
 | Level        | Theme and hazard                                                                                                                                                                                                                                                             | Layout idea                                                                                                                                             |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -258,17 +271,19 @@ Difficulty rises in order:
 
 Every scored (non-demo) level awards **0–3 stars**. The best rating is kept.
 
-| Stars | Rule (implemented in `packages/shared/src/progression/stars.ts`)                                                 |
-| ----- | ---------------------------------------------------------------------------------------------------------------- |
-| ★     | Complete the level (reach the finish gate)                                                                       |
-| ★★    | Complete with **at least 70%** of the coins (`coins × 100 ≥ total × 70`, so exactly 70% counts)                  |
-| ★★★   | **All** coins **and** a time **at or under par**; on combat levels also **at most 1 hit taken** (shield or hull) |
+| Stars | Rule (implemented in `packages/shared/src/progression/stars.ts`)                                                                 |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------- |
+| ★     | Complete the level (reach the finish gate)                                                                                       |
+| ★★    | Complete with **at least 70%** of the coins (`coins × 100 ≥ total × 70`, so exactly 70% counts)                                  |
+| ★★★   | **All** coins **and** a time **at or under par** **and zero crashes**; on combat levels (Andromeda) also **at most 1 hit taken** |
 
-- Thresholds live in one config (`STAR_RULES`: `twoStarCoinPercent: 70`, `threeStarCoinPercent: 100`).
+- Thresholds live in one config (`STAR_RULES`: `twoStarCoinPercent: 70`, `threeStarCoinPercent: 100`, `threeStarMaxCrashes: 0`, `threeStarMaxHits: 1`).
+- The results screen says what is missing, e.g. "Finish without crashing for ★★★" or "Collect all 15 coins, beat par (0:30.0) and finish without crashing for ★★★".
 - Each level defines `parTimeSeconds` and `minPlausibleTimeSeconds` (the fastest humanly possible time, for Phase 3 anti-cheat) in its level data; the coin total is the number of coins in the level.
-- The timer runs from "GO" to the finish gate.
+- The timer runs from "GO" to the finish gate, through any respawns.
 - Bests are kept **separately** per level: best stars (only ever go up), best time, and best coin count. A slower run with more coins still raises the best coin count.
-- Crashes are not recorded.
+- Crashes are counted per run and sent with the result (self-reported, like hits; ARCHITECTURE §9). Results saved before checkpoints existed keep their stars; they are never recomputed.
+- No score penalty for crashes beyond the time they cost.
 - **Score** (for leaderboards): see §6.1. On combat levels it includes points for every enemy shot down and the boss bonus.
 - Training levels (the Mercury and Venus demos) award **no stars** but must be completed once: Mercury unlocks Venus, Venus unlocks Earth. They can be replayed at any time.
 
@@ -304,23 +319,53 @@ Every scored (non-demo) level awards **0–3 stars**. The best rating is kept.
 
 Hazards are data in the level files (ARCHITECTURE "Level format"), so later levels can reuse them.
 
+- **Geysers and flares** (introduced for combat in Phase 5) work in every level, combat or not: in the Milky Way, an eruption or an unshaded flare is a crash and a checkpoint respawn.
 - **Wind zones** push the ship with a set force inside a region (optionally only a horizontal band of the sky). Their strength can change smoothly over time ("gusts": a slow sine wave between a minimum and full strength; a negative minimum briefly reverses the wind).
   - The push adds a separate **drift** to the ship's own motion: it settles at force ÷ 2 px/s, so a 600 px/s² wind drifts the ship at up to 300 px/s, which steering can always beat.
   - Limits keep winds fair: sideways at most 900, vertical at most 350 px/s².
-- **Dust storms** reduce visibility (the dust closes in around the ship, which stays visible) and may push in gusts.
+- **Dust storms** hide the background (the dust closes in around the ship) and may push in gusts. Obstacles, coins and checkpoint beacons are always drawn **above** the dust, with a subtle dark outline, so storms never hide what you dodge or collect.
 - **Readability rules** (enforced by the level validator where possible):
   - every zone starts at least 700 px into the level, so it scrolls into view before it acts;
   - strength ramps up over 160 px at each edge;
   - gusts change no faster than every 2 s;
-  - wind zones always show streaks moving with the wind (speed and opacity follow the gusts) and pulsing chevrons at the entry edge;
+  - wind zones show faint streaks moving with the wind, only inside the zone (speed and opacity follow the gusts), and pulsing chevrons at the entry edge, kept below the HUD band so they never cover the coin counter;
   - dust storms show a visible wall of dust ahead;
   - the HUD warns "Wind ahead →", "Gusty wind ahead" or "Dust storm ahead" up to 1,100 px before a zone.
-- **Obstacle kinds** (rock, ice, satellite, debris) are visual only: every obstacle has the same fair circular hitbox.
+- **Obstacle kinds** (rock, ice, satellite, debris, metal) are visual only: every obstacle has the same fair circular hitbox, and touching any of them is a crash.
+- **Backgrounds** are dimmed by about 30–40% (a dark veil between the backdrop and the play layer; strongest on the bright gas giants) so coins and obstacles stand out.
+- **Gas giants** (Jupiter, Saturn, Uranus, Neptune, and HR 8799 e) have no surface: their floor is drawn as a glowing **cloud deck** instead of solid ground. Gameplay is the same: it is still the safe floor.
+
+### 5.10 Difficulty curve (Angry Birds-style)
+
+Principles:
+
+- **One new thing at a time:** a new hazard first appears in a safe, easy section, with a short prompt.
+- **Then combine** it with what the player already knows.
+- **The first level of a new star system is welcoming:** HR 8799 e is easier than Neptune before it. (Each exoplanet system has one MVP level, so 55 Cancri e, TRAPPIST-1 b and Kepler-90 b each open gently and then build up; the overall curve still rises to the finale.)
+- **Finishing is for everyone; 3 stars is a real challenge.** Checkpoints make finishing achievable for casual players; 3 stars needs every coin, par and no crashes.
+- **Breathers after hard levels:** Saturn is easier than Jupiter.
+
+Target curve: Earth very easy → Mars easy → Jupiter medium (heavy gravity is its challenge, so the layout stays simple) → Saturn a breather → Uranus medium → Neptune medium-hard (the Solar System finale) → HR 8799 e easier than Neptune → 55 Cancri e → TRAPPIST-1 b → Kepler-90 b, the hardest.
+
+The rebalance (from a non-gamer playtest: mostly 1 star; best coins Earth 13/15, Mars 15/16, Jupiter 5/15, Saturn 9/15, Uranus 4/15, Neptune 7/18) widened gaps, slowed moving obstacles, removed forced near-misses, put coins on natural flight paths, softened winds and dust, and added low obstacles so the floor is not a free route.
+
+A **difficulty report** (`npm run report:difficulty`, `packages/shared/src/levels/difficulty.ts`) gives each level's length, obstacles, moving obstacles, fastest mover, low obstacles, hazards, narrowest static gap, checkpoints, coins, par and gravity, plus a composite score. A unit test checks that the scores follow the curve above, breathers included.
+
+### 5.11 The four Milky Way exoplanet levels
+
+No weapons, no enemies, no hull: one hit is a crash and a checkpoint respawn. Each is built around one signature hazard, about as long as the Solar System levels, with coins on sensible flight paths (never inside a geyser column; validated).
+
+| Level        | Signature hazard                                                                                                                                                          | Layout (sections, each after a checkpoint)                                                                                                                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HR 8799 e    | **Debris belts:** streams of small rocks drifting slowly in bands, always with a clear lane. The inner and outer belts of the real system                                 | Inner belt, sparse (one thin stream, wide gaps) → inner belt, dense (streams above and below an obvious lane) → outer belt (two streams crossing in an X, clear in the middle)                                                    |
+| 55 Cancri e  | **Lava geysers** erupting from below, always announced by a bubbling, brightening vent glow and a warning sound. Vents are visible even when calm. Two suns in the sky    | Single geysers with long warnings → timed pairs (neighbours take turns, so one vent is always calm) → geysers with slow moving rocks. Heavy gravity (2.27 g) makes flying over costly                                             |
+| TRAPPIST-1 b | **Star flares:** screen tint, HUD "☀ Flare incoming!" with a countdown, then a flare that crashes the ship unless it is in the visible shadow of a **metal shelter** rock | Long warnings (4 s) and big shelters close together → shorter warnings, smaller shelters, drifting rocks → short warnings, small shelters. Shelters hang high, so the shade below is roomy; touching one still crashes (one rule) |
+| Kepler-90 b  | **The finale:** everything learned, in short readable sections                                                                                                            | Debris streams with a slow elevator → geyser pairs and a moving rock → flares with shelters and drifting rocks → a headwind through a sparse stream → a calm final stretch to the gate                                            |
 
 ### 5.9 Training levels (tutorial design)
 
 - **Prompts appear at the right moment, one at a time.** A prompt can wait for an action (thrust, steer, collect a coin). Until the player does it, later prompts don't appear, and a short "✓ Nice!" confirms each step. Prompts can also be tied to a stretch of the level ("Fly over this one").
-- **Impossible to fail badly:** in the training levels a crash never ends the run. After the explosion the ship respawns at the last checkpoint passed (beacons light up green, with a chime), blinking and safe for 1.5 s. Coins and the timer carry on.
+- **Impossible to fail badly:** a crash never ends the run (now true in every Milky Way level, §5.3). After the explosion the ship respawns at the last checkpoint passed (beacons light up green, with a chime), blinking and safe for 2 s. Coins and the timer carry on.
 - Training levels award no stars; finishing Mercury unlocks Venus, and Venus unlocks Earth.
 
 ---
@@ -344,9 +389,9 @@ Hazards are data in the level files (ARCHITECTURE "Level format"), so later leve
 score = coins × 100 + round(max(0, par − time) × 50)      (par and time in seconds)
 ```
 
-Every coin is worth 100 points, and every second under par adds 50 (no bonus at or over par). Example: all 15 Earth coins in 20 s against a 23 s par gives 1500 + 150 = 1650.
+Every coin is worth 100 points, and every second under par adds 50 (no bonus at or over par). Example: all 15 Earth coins in 20 s against a 24 s par gives 1500 + 200 = 1700. Crashes cost only the time they take.
 
-**Combat levels** add points for each enemy shot down (scout 100, shooter 250, kamikaze 150, swarm drone 50) and a **3,000-point boss bonus**:
+**Combat levels** (Andromeda) add points for each enemy shot down (scout 100, shooter 250, kamikaze 150, swarm drone 50) and a **3,000-point boss bonus**:
 
 ```
 score = coins × 100 + round(max(0, par − time) × 50) + Σ enemy points
@@ -390,35 +435,36 @@ Points are defined once in the shared package (`calculateScore`, `ENEMY_STATS`),
 12 stages in total (see [ROADMAP.md](ROADMAP.md)):
 
 - Mercury and Venus demos + the 6 Solar System levels (8 stages).
-- The first planet of each exoplanet system: **HR 8799 e**, **55 Cancri e (Janssen)**, **TRAPPIST-1 b**, **Kepler-90 b** (4 stages). This makes the whole galaxy map work end to end, including basic combat.
+- The first planet of each exoplanet system: **HR 8799 e**, **55 Cancri e (Janssen)**, **TRAPPIST-1 b**, **Kepler-90 b** (4 stages, non-combat since the Milky Way restructure). This makes the whole galaxy map work end to end.
 
 ---
 
 ### 9.1 MVP level layouts
 
-All levels are one screen tall and 3,400–8,200 px wide. The Solar System levels (Phase 4) are each built around one signature mechanic, introduced gently and always visible before it acts (§5.8). Difficulty rises from Earth to Neptune.
+All levels are one screen tall; scored levels are 5,800–8,600 px wide. Each is built around one signature mechanic, introduced gently and always visible before it acts (§5.8), with 2–3 checkpoints. The difficulty curve is in §5.10; the exoplanet levels in §5.11.
 
-| Level              | Gravity | Mechanic and layout                                                                                                                                                                            |
-| ------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Mercury (training) | 0.38 g  | Step-by-step tutorial under a huge Sun: thrust → steer → collect a coin → warp gate, each prompt waiting for the player                                                                        |
-| Venus (training)   | 0.91 g  | Dodging in three steps under thick yellow clouds: one static rock, then two slow movers, then a gap guarded by a moving rock to time. Checkpoints                                              |
-| Earth              | 1.00 g  | Low Earth orbit: satellites cruising along their orbits and tumbling space debris, wide gaps. Earth and the Moon behind                                                                        |
-| Mars               | 0.38 g  | **Dust storms:** two storms over a canyon of rocks. Visibility closes in and gusts push back (the second is thicker, gustier, and also pushes down). Phobos in the sky                         |
-| Jupiter            | 2.36 g  | **Storm gusts:** a gusty tailwind, a headwind, then a fierce jet stream only in the upper sky (stay low), plus the heaviest gravity. Great Red Spot behind                                     |
-| Saturn             | 0.92 g  | **Ring debris:** bands of icy fragments with clear lanes: a still band with a gap, two slowly drifting bands around a safe middle lane, a tilted band, two fast chunks. The rings fill the sky |
-| Uranus             | 0.89 g  | **Tilted world:** icy chunks moving on diagonal paths (a sweeper, a crossing X, a looping triangle, a crossing pair) in a cold blue-green haze                                                 |
-| Neptune            | 1.12 g  | **Supersonic winds:** a gusty tailwind through fast elevators, a headwind that briefly reverses around a square loop, a lifting crosswind through the final narrow gate. Hardest Solar level   |
-| HR 8799 e          | 1.6 g   | Dense debris field, elevators, a narrowing three-gate corridor, triangle loop                                                                                                                  |
-| 55 Cancri e        | 2.27 g  | "Lava geysers": fast vertical patrols rising from the ground, a low lava-flow patrol                                                                                                           |
-| TRAPPIST-1 b       | 1.1 g   | "Star flares": fast sideways sweepers on fixed lanes with safe gaps, then fast vertical sweepers                                                                                               |
-| Kepler-90 b        | 1.3 g   | Everything mixed; longest and busiest                                                                                                                                                          |
+| Level              | Gravity | Mechanic and layout (rebalanced in the Milky Way restructure)                                                                                                                  |
+| ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Mercury (training) | 0.38 g  | Step-by-step tutorial under a huge Sun: thrust → steer → collect a coin → warp gate, each prompt waiting for the player                                                        |
+| Venus (training)   | 0.91 g  | Dodging in three steps under thick yellow clouds: one static rock, then two slow movers, then a gap guarded by a moving rock to time. Checkpoints                              |
+| Earth              | 1.00 g  | Very easy. Low Earth orbit: three slow satellites, tumbling debris (some resting low), wide gaps, coins on gentle arcs. 2 checkpoints                                          |
+| Mars               | 0.38 g  | Easy. **Dust storms:** a light storm, then a thicker one that pushes a little downwards; wide gaps and slow movers. 3 checkpoints                                              |
+| Jupiter            | 2.36 g  | Medium. **Heavy gravity** is the challenge; simple layout, slow movers, low coins. Gentle tailwind, headwind, then a jet stream only in the upper sky. Cloud-deck floor        |
+| Saturn             | 0.92 g  | Breather. **Ring debris** with wide lanes: a still band with a big gap, slowly drifting bands around a middle lane, a tilted band, two slow chunks. Cloud-deck floor           |
+| Uranus             | 0.89 g  | Medium. **Tilted world:** slow diagonal movers (a sweeper, a crossing X, a looping triangle, a final diagonal) with static and low rocks between. Cloud-deck floor             |
+| Neptune            | 1.12 g  | Medium-hard, the Solar System finale. **Winds:** tailwind elevators, a headwind loop that eases off in gusts, a lifting crosswind; wider gaps, slower movers. Cloud-deck floor |
+| HR 8799 e          | 1.6 g   | **Debris belts** (§5.11). Easier than Neptune. Cloud-deck floor (a gas giant)                                                                                                  |
+| 55 Cancri e        | 2.27 g  | **Lava geysers** (§5.11)                                                                                                                                                       |
+| TRAPPIST-1 b       | 1.1 g   | **Star flares** and metal shelters (§5.11)                                                                                                                                     |
+| Kepler-90 b        | 1.3 g   | **The finale** (§5.11): hardest                                                                                                                                                |
 
 Par times come from an asteroid-free route estimate (start → every coin → gate, using the real flight model): estimate × 1.6, + 0.8 s per moving obstacle, + 0.2 s per static one, + 1.5 s per hazard zone, + 2 s. A test enforces par ≥ 1.25 × the estimate. The minimum plausible time is 90% of the fastest physically possible run, **including the extra speed a tailwind can give**. They still need a playtesting pass.
 
 ## 10. Open questions (to resolve during development)
 
-- Exact star rules (coin %, par time, damage threshold) per level type.
-- Asteroid collision penalty in the Solar System (time penalty vs. lives).
+- Exact star rules (coin %, par time, damage threshold) per level type. (Milky Way: decided, §5.5.)
+- Asteroid collision penalty in the Solar System. (Decided: checkpoint respawn, crash counted, no lives.)
+- Whether the system star thresholds (10/13/16/19) need lowering once casual players have played the rebalanced levels.
 - Coin reward on replays (anti-farming rule).
 - Whether demos are replayable from the system map after completion.
 - Boss design for each system.
@@ -431,5 +477,16 @@ Par times come from an asteroid-free route estimate (start → every coin → ga
 - Remaining exoplanet levels (HR 8799 d/c/b, 55 Cancri b/c/f/d, TRAPPIST-1 c–h, Kepler-90 c–h).
 - **Hangar / Shop** with ship upgrades.
 - **Bonus Pluto level** (dwarf planet, unlocked by 3-starring the Solar System).
-- **Andromeda** and other galaxies.
+- **Andromeda** (combat; §12) and other galaxies.
 - Daily challenges, ghost replays of the best run, achievements.
+
+---
+
+## 12. Andromeda backlog (combat galaxy, after the Milky Way)
+
+Andromeda's star systems will be **fictional** (essentially no confirmed planets are known in another galaxy) and labelled as such in the game. The Phase 5 combat code is the starting point (the Andromeda drafts). External player feedback on the combat version, to be built there:
+
+1. **No free ground-crawling.** The ship must not crawl along the planet surface without damage: ground contact costs hull in combat levels. (The Milky Way keeps the ground safe and uses level design instead.)
+2. **Fall/impact damage that grows with how hard the ship hits the ground.** Base it on **impact speed**, not height, so braking with thrust before touchdown is rewarded. Reuse the safe-landing-speed idea from the dropped cockpit prototype (branch `prototype/cockpit`): a green/amber/red speed indicator against a safe landing speed, scaled by the planet's gravity.
+3. **No dev keys in tester builds.** A tester pressed K on Kepler-90 b and jumped straight to the mothership. K is the dev-only "skip to boss" key and is absent from production builds, so testers must get a playtest build without dev keys (planned for Phase 6).
+4. **Limited missiles.** The laser stays unlimited (with heat). Powerful missiles for big ships and bosses are limited and earned: enemy drops, level rewards, and bought with coins in the future hangar/shop, using the existing wallet ledger.

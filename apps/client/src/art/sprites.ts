@@ -416,3 +416,42 @@ export function paintFog(ctx: Ctx, size: number, colour: string, clearRadius: nu
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
 }
+
+/**
+ * Wraps a painter so the sprite gets a thin dark outline (a dilated silhouette drawn behind it).
+ * Keeps obstacles, coins and the ship readable on bright or busy backgrounds and inside dust.
+ * `width` is in frame pixels (obstacle frames are scaled down in game, so keep it small).
+ */
+export function withOutline(
+  paint: (ctx: Ctx, w: number, h: number) => void,
+  width: number,
+  colour = 'rgba(4,6,16,0.85)',
+): (ctx: Ctx, w: number, h: number) => void {
+  return (ctx, w, h) => {
+    const sprite = document.createElement('canvas');
+    sprite.width = w;
+    sprite.height = h;
+    const sctx = sprite.getContext('2d');
+    if (!sctx) {
+      paint(ctx, w, h);
+      return;
+    }
+    paint(sctx, w, h);
+    const silhouette = document.createElement('canvas');
+    silhouette.width = w;
+    silhouette.height = h;
+    const kctx = silhouette.getContext('2d');
+    if (kctx) {
+      kctx.drawImage(sprite, 0, 0);
+      kctx.globalCompositeOperation = 'source-in';
+      kctx.fillStyle = colour;
+      kctx.fillRect(0, 0, w, h);
+      const steps = 12;
+      for (let i = 0; i < steps; i++) {
+        const a = (i / steps) * Math.PI * 2;
+        ctx.drawImage(silhouette, Math.cos(a) * width, Math.sin(a) * width);
+      }
+    }
+    ctx.drawImage(sprite, 0, 0);
+  };
+}

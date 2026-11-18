@@ -8,12 +8,14 @@ import {
   enemyPoints,
   maxEnemyPoints,
 } from './combat.js';
-import { getAllLevels, getLevel } from './levels/registry.js';
+import { ANDROMEDA_DRAFTS, getDraftLevel } from './levels/drafts/andromeda/index.js';
+import { getAllLevels } from './levels/registry.js';
 import { fastestPossibleSeconds } from './levels/hazards.js';
 
-const kepler = getLevel('kepler90-b');
-const hr = getLevel('hr8799-e');
-if (!kepler || !hr) throw new Error('missing levels');
+// Combat lives on in the Andromeda drafts (the Milky Way has none).
+const kepler = getDraftLevel('draft-combat-kepler90-b')?.level;
+const hr = getDraftLevel('draft-combat-hr8799-e')?.level;
+if (!kepler || !hr) throw new Error('missing drafts');
 
 describe('enemy ids and points', () => {
   it('derives ids from waves (wave-1 … wave-n) plus the boss', () => {
@@ -46,24 +48,22 @@ describe('boss timing', () => {
 });
 
 describe('combat content', () => {
-  it('only appears in combat levels, and every combat level has enemies', () => {
+  it('never appears in a Milky Way level: no catalogue planet or level has combat', () => {
     for (const level of getAllLevels()) {
-      const combat = getPlanetById(level.id)?.combatEnabled ?? false;
-      const hasCombat =
-        (level.enemyWaves?.length ?? 0) > 0 ||
-        (level.powerUps?.length ?? 0) > 0 ||
-        level.boss !== undefined ||
-        (level.hazards ?? []).some((h) => h.type === 'geyser' || h.type === 'flare') ||
-        level.asteroids.some((a) => a.kind === 'metal');
-      expect(hasCombat, level.id).toBe(combat);
+      expect(getPlanetById(level.id)?.combatEnabled, level.id).toBe(false);
+      expect(level.enemyWaves ?? [], level.id).toEqual([]);
+      expect(level.powerUps ?? [], level.id).toEqual([]);
+      expect(level.boss, level.id).toBeUndefined();
     }
   });
 
-  it('puts the only boss at the end of Kepler-90 b', () => {
-    expect(
-      getAllLevels()
-        .filter((l) => l.boss)
-        .map((l) => l.id),
-    ).toEqual(['kepler90-b']);
+  it('lives on in every Andromeda draft (enemies on all of them, the boss on the last)', () => {
+    for (const draft of ANDROMEDA_DRAFTS) {
+      expect(draft.combat).toBe(true);
+      expect(enemyIdsOf(draft.level).length, draft.id).toBeGreaterThan(0);
+    }
+    expect(ANDROMEDA_DRAFTS.filter((d) => d.level.boss).map((d) => d.id)).toEqual([
+      'draft-combat-kepler90-b',
+    ]);
   });
 });

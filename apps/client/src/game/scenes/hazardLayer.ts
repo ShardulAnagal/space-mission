@@ -30,6 +30,10 @@ interface DustMote {
 
 /** Wind streaks move this fraction of the wind's acceleration value, in px/s (looks right). */
 const STREAK_SPEED = 0.7;
+/** Streaks are kept faint so they never compete with coins and obstacles. */
+const STREAK_MAX_ALPHA = 0.28;
+/** The HUD (coins, crashes, timer, warnings) owns the top of the screen: no arrows above this. */
+const HUD_BAND_BOTTOM = 170;
 const FOG_SIZE = 2400;
 const FOG_CLEAR_RADIUS = 230;
 
@@ -60,8 +64,9 @@ export class HazardLayer {
         const top = zone.top ?? 0;
         const bottom = zone.bottom ?? LEVEL_GROUND_Y;
         const area = (zone.toX - zone.fromX) * (bottom - top);
-        const count = Math.max(18, Math.min(90, Math.round(area / 16000)));
+        const count = Math.max(12, Math.min(55, Math.round(area / 24000)));
         for (let i = 0; i < count; i++) {
+          // Streaks live strictly inside the zone (they wrap around within it).
           const x = zone.fromX + rand() * (zone.toX - zone.fromX);
           const y = top + 20 + rand() * (bottom - top - 40);
           const image = scene.add
@@ -73,13 +78,14 @@ export class HazardLayer {
         }
         // Faint band + chevrons at the entry edge (visible on screen before the wind bites).
         scene.add
-          .rectangle(zone.fromX, top, zone.toX - zone.fromX, bottom - top, windTint, 0.035)
+          .rectangle(zone.fromX, top, zone.toX - zone.fromX, bottom - top, windTint, 0.02)
           .setOrigin(0)
           .setDepth(3);
         const graphics = scene.add.graphics().setDepth(4);
         const dir = Math.sign(zone.force.x) || 1;
         const edgeX = dir > 0 ? zone.fromX - 34 : zone.toX + 34;
-        for (let y = top + 50; y < bottom - 30; y += 110) {
+        // Below the HUD band, so the arrows never cover the coin counter.
+        for (let y = Math.max(top + 50, HUD_BAND_BOTTOM); y < bottom - 30; y += 110) {
           for (let k = 0; k < 2; k++) {
             const x = edgeX + k * 16 * dir;
             graphics.fillStyle(windTint, 1);
@@ -164,10 +170,13 @@ export class HazardLayer {
         .setPosition(s.x, s.y)
         .setRotation(Math.atan2(vy, vx || 1e-6))
         .setAlpha(
-          (0.12 + 0.5 * Math.abs(factor)) * strength * rampWeight(s.x, zone.fromX, zone.toX, 220),
+          STREAK_MAX_ALPHA *
+            (0.25 + 0.75 * Math.abs(factor)) *
+            strength *
+            rampWeight(s.x, zone.fromX, zone.toX, 220),
         );
     }
-    const pulse = 0.35 + 0.25 * Math.sin(t * 4);
+    const pulse = 0.3 + 0.2 * Math.sin(t * 4);
     for (const c of this.chevrons) c.graphics.setAlpha(pulse);
 
     for (const w of this.walls) {

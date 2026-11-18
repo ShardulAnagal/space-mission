@@ -9,10 +9,17 @@ export interface DebugSnapshot {
   vx: number;
   vy: number;
   coins: number;
+  collectedCoinIds: string[];
+  /** Crashes so far (each respawned the ship at a checkpoint). */
+  crashes: number;
+  /** Between a crash and its respawn. */
+  respawning: boolean;
+  /** Blinking after a respawn: can't crash. */
+  invulnerable: boolean;
   elapsedMs: number;
   /** Tutorial prompt currently shown, if any. */
   prompt: string | null;
-  /** Combat levels only. */
+  /** Combat drafts only (null in every Milky Way level). */
   combat: {
     hull: number;
     shield: boolean;
@@ -33,10 +40,13 @@ export interface DebugSnapshot {
 export interface DebugHook {
   ready: boolean;
   snapshot: () => DebugSnapshot;
-  /** Coin and finish gate positions of the current level. */
+  /** Coin, finish gate, checkpoint and (live) obstacle positions of the current level. */
   layout: () => {
     coins: { id: string; x: number; y: number }[];
     finish: { x: number; width: number };
+    minPlausibleTimeSeconds: number;
+    checkpoints: { id: string; x: number; y: number }[];
+    asteroids: { id: string; x: number; y: number; radius: number }[];
   };
   /** Combat dev tools. */
   godMode: (on: boolean) => void;

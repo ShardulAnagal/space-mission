@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { allPlayablePlanets, getLevelStatus, totalStars } from '@space-mission/shared';
+import {
+  allPlayablePlanets,
+  ANDROMEDA_DRAFTS,
+  getLevelStatus,
+  getPlanetById,
+  totalStars,
+} from '@space-mission/shared';
 import { ScreenHeader, StarTotal } from '../../components/ui';
 import { TEST_LEVEL_ID } from '../../game/levels/testLevel';
 import { useHotkeys } from '../../hooks/useHotkeys';
@@ -100,6 +106,42 @@ export default function DevMenuScreen() {
         </table>
       </section>
 
+      <section className="settings-section" data-testid="andromeda-drafts">
+        <h2>Andromeda drafts (combat, dev only, not saved)</h2>
+        <p className="settings-muted">
+          The Phase 5 combat levels, parked for the future Andromeda galaxy so the combat code stays
+          exercised. Weapons, enemies, hull and the mini-boss work here only. Runs are never saved
+          and never reach the server, the wallet or the leaderboards.
+        </p>
+        <table className="dev-levels">
+          <thead>
+            <tr>
+              <th>Draft</th>
+              <th>Built on</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {ANDROMEDA_DRAFTS.map((draft) => (
+              <tr key={draft.id}>
+                <td>{draft.title}</td>
+                <td>{getPlanetById(draft.basePlanetId)?.name ?? draft.basePlanetId}</td>
+                <td className="dev-links">
+                  <Link to={paths.play(draft.id)} data-testid={`dev-play-${draft.id}`}>
+                    Play
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="settings-muted">
+          In a draft: <kbd>X</kbd>/<kbd>J</kbd> fire, <kbd>H</kbd> refill hull and shield,{' '}
+          <kbd>K</kbd> skip to the mini-boss, <kbd>G</kbd> god mode; spawn buttons appear in the
+          debug panel (<kbd>`</kbd>).
+        </p>
+      </section>
+
       <section className="settings-section">
         <h2>Inside a level</h2>
         <ul className="settings-muted">
@@ -108,7 +150,12 @@ export default function DevMenuScreen() {
             (results aren’t saved); <kbd>0</kbd> restores the level’s own gravity.
           </li>
           <li>
-            <kbd>`</kbd> toggles the debug overlay (hitboxes, FPS, velocity, tuning).
+            <kbd>`</kbd> toggles the debug overlay: hitboxes, FPS, velocity and tuning, plus the
+            gravity list and dev key help (hidden otherwise, so they never cover the play area).
+          </li>
+          <li>
+            <kbd>G</kbd> god mode (no crashes, not saved). The combat keys (<kbd>H</kbd>,{' '}
+            <kbd>K</kbd>) only exist in the Andromeda drafts.
           </li>
           <li>“◂ Tuning (dev)” at the top right edits the flight feel live.</li>
         </ul>

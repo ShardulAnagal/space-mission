@@ -8,15 +8,19 @@ export interface RunReport {
   /** Ids of the collected coins (the server validates them). */
   collectedCoinIds: string[];
   coinsTotal: number;
-  /** Time from "GO" to the finish (or the crash), ms. */
+  /** Time from "GO" to the finish (or, in a combat draft, the crash), ms. Includes respawns. */
   timeMs: number;
   /** True if a dev tool changed the gravity, so the result must not be saved. */
   gravityOverridden: boolean;
   /** True if dev god mode was on at any point in the run: the result must not be saved. */
   devGodMode: boolean;
-  /** Combat levels: destroyed enemy ids, and hits taken (shield or hull). */
+  /** Combat drafts: destroyed enemy ids, and hits taken (shield or hull). Empty/0 elsewhere. */
   destroyedEnemyIds: string[];
   hitsTaken: number;
+  /** Crashes during the run (each one respawned the ship at a checkpoint). 3 stars need none. */
+  crashes: number;
+  /** True for a dev-only Andromeda draft (combat): never saved. */
+  draft: boolean;
 }
 
 export interface FlightLaunch {

@@ -10,3 +10,12 @@ export function shadeColour(colour: number, factor: number): number {
     Math.max(0, Math.min(255, Math.round(((colour >> shift) & 0xff) * factor)));
   return (channel(16) << 16) | (channel(8) << 8) | channel(0);
 }
+
+/** Mixes each channel towards white by `amount` (0 = unchanged, 1 = white). */
+export function lightenColour(colour: number, amount: number): number {
+  const channel = (shift: number) => {
+    const c = (colour >> shift) & 0xff;
+    return Math.max(0, Math.min(255, Math.round(c + (255 - c) * amount)));
+  };
+  return (channel(16) << 16) | (channel(8) << 8) | channel(0);
+}

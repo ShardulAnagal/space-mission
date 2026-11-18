@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import {
   COIN_RADIUS,
   dustDensityAt,
+  getDraftLevel,
   getLevel,
   getPlanetById,
   getPlanetPalette,
@@ -20,14 +21,16 @@ import {
 import { BACKDROPS } from '../../art/backdrops';
 import { audio } from '../../audio/audioManager';
 import { gameSettings } from '../../settings/gameSettings';
-import { hexToColour, shadeColour } from '../colours';
+import { hexToColour, lightenColour, shadeColour } from '../colours';
 import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
 import type { DebugSnapshot } from '../debugHook';
 import type { FlightLaunch, RunReport } from '../launch';
 import { TEST_LEVEL, TEST_LEVEL_ID } from '../levels/testLevel';
 import { followCameraX, lookAheadTarget } from '../logic/camera';
-import { lastPassedCheckpoint, respawnPoint } from '../logic/checkpoints';
+import { lastPassedCheckpoint } from '../logic/checkpoints';
+import { magnetStep } from '../logic/coinMagnet';
 import { CoinTracker } from '../logic/coinTracker';
+import { CheckpointRespawns } from '../logic/respawn';
 import { stepFlight, type FlightInput } from '../logic/flightModel';
 import { seededRandom } from '../logic/random';
 import { activePrompt, TutorialProgress } from '../logic/tutorial';
@@ -53,6 +56,7 @@ import { COMBAT_TUNING } from '../combat/combatTuning';
 import type { WaveEnemyType } from '@space-mission/shared';
 import { BackdropLayers } from './backdrop';
 import { HazardLayer } from './hazardLayer';
+import { TimedHazards } from './timedHazards';
 
 type DynamicImage = Phaser.Types.Physics.Arcade.ImageWithDynamicBody;
 type StaticSprite = Phaser.Types.Physics.Arcade.SpriteWithStaticBody;
@@ -79,14 +83,34 @@ const NO_INPUT: FlightInput = { thrust: false, horizontal: 0 };
 const GATE_COLOUR = 0x7ef9ff;
 /** Painted obstacles fill their frame minus a small margin; scale maps that to the radius. */
 const OBSTACLE_PAINTED_RADIUS = OBSTACLE_FRAME / 2 - 3;
+/**
+ * Draw order. Coins and obstacles sit above the dust walls (6) and the dust fog (8), so storms
+ * hide the background but never what the player has to dodge or collect.
+ */
+const DEPTH = { coin: 9, obstacle: 9, flame: 9.5, ship: 10 } as const;
 
 function resolveLevel(levelId: string): LevelDefinition {
-  // Dev-only test level: dead code (and its data dropped) in production builds.
-  if (import.meta.env.DEV && levelId === TEST_LEVEL_ID) return TEST_LEVEL;
+  if (import.meta.env.DEV) {
+    // Dev-only content: dead code (and its data dropped) in production builds.
+    if (levelId === TEST_LEVEL_ID) return TEST_LEVEL;
+    const draft = getDraftLevel(levelId);
+    if (draft) return draft.level;
+  }
   const level = getLevel(levelId);
   if (!level) throw new Error(`No level "${levelId}"`);
   return level;
 }
+
+/** Dev-only Andromeda draft (combat) for this id, else undefined (always in production). */
+function draftFor(levelId: string) {
+  return import.meta.env.DEV ? getDraftLevel(levelId) : undefined;
+}
+
+/**
+ * Planets with no solid surface: their floor is drawn as a glowing cloud deck. HR 8799 e is a
+ * gas giant too (about 10 Jupiter masses), so it gets the same look.
+ */
+const GAS_GIANTS = new Set(['sol-jupiter', 'sol-saturn', 'sol-uranus', 'sol-neptune', 'hr8799-e']);
 
 /** How far ahead (px) the HUD announces a hazard. */
 const WARNING_DISTANCE = 1100;
@@ -118,8 +142,10 @@ function requirePlanet(id: string): Planet {
  * Plays one side-scrolling level (chosen by React through the registry's FlightLaunch).
  *
  * Run flow: countdown (3-2-1, no control, hazards frozen) → playing (timer runs from "GO") →
- * crashed | complete, then the result is reported to React. On training levels with checkpoints
- * a crash respawns the ship at the last checkpoint instead (no results screen).
+ * complete, then the result is reported to React. In the Milky Way a crash never ends the run:
+ * after the explosion the ship respawns at the last checkpoint passed (or the start), blinking
+ * and safe for a moment; coins stay collected, the timer and the world keep running, and the
+ * crash is counted (3 stars need none). Only the combat drafts (dev) end the run on a crash.
  *
  * Loop per frame: input → pure flight model (exact velocity + displacement) + exact wind drift →
  * hand the total displacement to Arcade Physics as this frame's velocity → step the world
@@ -137,6 +163,8 @@ export class FlightScene extends Phaser.Scene {
   private countdownMs = 0;
   private reported = false;
   private training = false;
+  /** Dev-only Andromeda draft: combat on, never saved. */
+  private isDraft = false;
 
   private ship!: DynamicImage;
   private flame!: Phaser.GameObjects.Sprite;
@@ -151,6 +179,7 @@ export class FlightScene extends Phaser.Scene {
   private controls!: Controls;
   private backdrop!: BackdropLayers;
   private hazardLayer: HazardLayer | undefined;
+  private timedHazards: TimedHazards | undefined;
 
   private velocity: Vec2 = { x: 0, y: 0 };
   /** Extra velocity from wind (separate from the steering model, see stepDrift). */
@@ -160,13 +189,11 @@ export class FlightScene extends Phaser.Scene {
   private facing: 1 | -1 = 1;
   private levelSeconds = 0;
   private furthestX = 0;
-  private invulnerableUntil = 0;
+  private respawns!: CheckpointRespawns;
   /** Dev god mode (development builds only): nothing can crash the ship. */
   private godMode = false;
   /** God mode was on at some point in this run, so the result must not be saved. */
   private godModeUsed = false;
-  /** Training levels: between a crash and the respawn (no control). */
-  private respawning = false;
   private lastScrollX = 0;
   private thrustSounding = false;
   private coinTracker!: CoinTracker;
@@ -187,7 +214,11 @@ export class FlightScene extends Phaser.Scene {
     this.launch = this.registry.get(REGISTRY_KEYS.launch) as FlightLaunch;
     this.level = resolveLevel(this.launch.levelId);
     const isTestLevel = import.meta.env.DEV && this.level.id === TEST_LEVEL_ID;
-    this.levelPlanet = requirePlanet(isTestLevel ? TEST_LEVEL_PLANET_ID : this.level.id);
+    const draft = draftFor(this.level.id);
+    this.isDraft = draft !== undefined;
+    this.levelPlanet = requirePlanet(
+      isTestLevel ? TEST_LEVEL_PLANET_ID : (draft?.basePlanetId ?? this.level.id),
+    );
     const override = import.meta.env.DEV
       ? (this.registry.get(REGISTRY_KEYS.gravityOverride) as string | undefined)
       : undefined;
@@ -216,11 +247,13 @@ export class FlightScene extends Phaser.Scene {
     this.facing = 1;
     this.levelSeconds = 0;
     this.furthestX = this.level.start.x;
-    this.invulnerableUntil = 0;
+    this.respawns = new CheckpointRespawns(this.level.checkpoints, this.level.start, {
+      respawnDelaySeconds: tuning.respawnDelayMs / 1000,
+      invulnerableSeconds: tuning.respawnInvulnerableMs / 1000,
+    });
     this.godMode = import.meta.env.DEV && this.registry.get(REGISTRY_KEYS.godMode) === true;
     this.godModeUsed = this.godMode;
     this.run.godMode = this.godMode;
-    this.respawning = false;
     this.lastScrollX = 0;
     this.thrustSounding = false;
     this.coinTracker = new CoinTracker(this.level.coins.map((c) => c.id));
@@ -266,8 +299,25 @@ export class FlightScene extends Phaser.Scene {
       this.hazardLayer = undefined;
     }
     this.createShip();
-    // The dev test level flies under Earth's rules, so it never has combat.
-    if (isCombatLevel(this.levelPlanet)) this.createCombat();
+    // Combat only exists in the Andromeda drafts (dev); every Milky Way level has none.
+    if (isCombatLevel(this.levelPlanet, this.isDraft)) this.createCombat();
+    // Geysers and flares work with or without combat: a hit crashes (or damages, in a draft).
+    const timed = (this.level.hazards ?? []).some((h) => h.type === 'geyser' || h.type === 'flare');
+    this.timedHazards = timed
+      ? new TimedHazards(
+          this,
+          this.level,
+          this.ship,
+          () =>
+            this.combat?.shadowCasters() ??
+            this.asteroids.map(({ spawn, image }) => ({
+              x: image.x,
+              y: image.y,
+              radius: spawn.radius,
+            })),
+          (from) => (this.combat ? this.combat.hitShip(from) : this.crash()),
+        )
+      : undefined;
     this.createControls();
 
     this.deadZoneGuide = this.add.graphics().setScrollFactor(0).setDepth(50).setVisible(false);
@@ -288,33 +338,38 @@ export class FlightScene extends Phaser.Scene {
     const dt = Math.min(deltaMs / 1000, tuning.maxFrameDeltaSeconds);
 
     if (this.run.status === 'countdown') this.advanceCountdown(dt);
-    const flying = this.run.status === 'playing' && !this.respawning;
-    // Hazards are frozen until "GO", so every attempt starts from the same layout.
-    if (flying) this.levelSeconds += dt;
+    const playing = this.run.status === 'playing';
+    // Hazards are frozen until "GO", so every attempt starts from the same layout. After that the
+    // world clock never stops, not even while the ship explodes and respawns.
+    if (playing) this.levelSeconds += dt;
+    if (playing) this.updateRespawn();
+    const flying = playing && !this.respawns.respawning;
     this.moveAsteroids(dt);
 
     const input = flying ? this.readFlightInput() : NO_INPUT;
     this.coinThisFrame = false;
-    if (flying) this.stepShip(input, dt);
+    if (flying) {
+      this.stepShip(input, dt);
+      this.pullCoins(dt);
+    }
 
     // Step Arcade Physics ourselves so it uses exactly the same dt as the flight model.
     this.physics.world.update(time, dt * 1000);
     if (this.combat) {
       const fire = this.controls.fireX.isDown || this.controls.fireJ.isDown;
-      this.combat.update(
-        dt,
-        this.levelSeconds,
-        flying && fire,
-        flying && this.run.status === 'playing',
-      );
+      this.combat.update(dt, flying && fire, flying);
     }
+    this.timedHazards?.update(this.levelSeconds, flying);
 
-    if (this.run.status === 'playing' && !this.respawning) {
-      this.resolveBounds();
+    if (this.run.status === 'playing') {
+      // The run timer keeps running through crashes (a respawn only ever adds time).
       this.run.elapsedMs += dt * 1000;
       if (this.run.countdown === 0 && this.run.elapsedMs >= tuning.goDisplayMs) {
         this.run.countdown = null;
       }
+    }
+    if (this.run.status === 'playing' && !this.respawns.respawning) {
+      this.resolveBounds();
       this.furthestX = Math.max(this.furthestX, this.ship.x);
       this.updateCheckpoints();
       this.updateTutorial(input, dt);
@@ -347,6 +402,10 @@ export class FlightScene extends Phaser.Scene {
   // ── Setup ──────────────────────────────────────────────────────────────────
 
   private createGround(): void {
+    if (GAS_GIANTS.has(this.levelPlanet.id)) {
+      this.createCloudDeck();
+      return;
+    }
     const { width } = this.level;
     const groundY = LEVEL_GROUND_Y;
     const surface = hexToColour(getPlanetPalette(this.levelPlanet).secondary);
@@ -368,6 +427,65 @@ export class FlightScene extends Phaser.Scene {
     for (let x = 40; x < width; x += 90 + rand() * 120) {
       g.fillEllipse(x, groundY + 22 + rand() * 40, 20 + rand() * 50, 6 + rand() * 8);
     }
+  }
+
+  /**
+   * Gas giants have no surface: the floor is drawn as a glowing deck of cloud tops instead of
+   * solid ground. Gameplay is unchanged: it is still the safe floor at LEVEL_GROUND_Y.
+   */
+  private createCloudDeck(): void {
+    const { width } = this.level;
+    const groundY = LEVEL_GROUND_Y;
+    const cloud = hexToColour(getPlanetPalette(this.levelPlanet).secondary);
+    const light = lightenColour(cloud, 0.35);
+    const glowKey = ensureCanvasTexture(this, 'cloud-deck-glow', 4, 64, (ctx) => {
+      const g = ctx.createLinearGradient(0, 0, 0, 64);
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(1, 'rgba(255,255,255,0.5)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 4, 64);
+    });
+    // A soft glow rising off the deck.
+    this.add
+      .image(0, groundY - 46, glowKey)
+      .setOrigin(0)
+      .setDisplaySize(width, 52)
+      .setTint(light)
+      .setAlpha(0.35)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setDepth(2);
+    const g = this.add.graphics().setDepth(2);
+    g.fillGradientStyle(
+      shadeColour(cloud, 0.75),
+      shadeColour(cloud, 0.75),
+      shadeColour(cloud, 0.32),
+      shadeColour(cloud, 0.32),
+      1,
+    );
+    g.fillRect(0, groundY + 8, width, LEVEL_HEIGHT - groundY - 8);
+    const rand = seededRandom(77);
+    // Bands of lighter cloud drifting in the deck.
+    for (let y = groundY + 26; y < LEVEL_HEIGHT; y += 14 + rand() * 10) {
+      g.fillStyle(light, 0.05 + rand() * 0.07);
+      for (let x = rand() * 200; x < width; x += 240 + rand() * 260) {
+        g.fillEllipse(x, y, 180 + rand() * 280, 5 + rand() * 6);
+      }
+    }
+    // Soft, uneven cloud tops: wide, flat billows in two layers, lower ones darker.
+    for (let x = -60; x < width + 80; x += 50 + rand() * 60) {
+      g.fillStyle(shadeColour(cloud, 0.8), 0.9);
+      g.fillEllipse(x, groundY + 14 + rand() * 6, 110 + rand() * 90, 26 + rand() * 12);
+    }
+    for (let x = -40; x < width + 80; x += 70 + rand() * 90) {
+      g.fillStyle(lightenColour(cloud, 0.12), 0.55);
+      g.fillEllipse(x, groundY + 6 + rand() * 5, 70 + rand() * 80, 14 + rand() * 8);
+    }
+    for (let x = 0; x < width; x += 120 + rand() * 160) {
+      g.fillStyle(light, 0.35);
+      g.fillEllipse(x, groundY + 2 + rand() * 3, 40 + rand() * 50, 5 + rand() * 4);
+    }
+    g.fillStyle(0xffffff, 0.22);
+    g.fillRect(0, groundY, width, 1);
   }
 
   private createFinishGate(): void {
@@ -435,7 +553,7 @@ export class FlightScene extends Phaser.Scene {
       const image = this.add
         .image(cp.x, LEVEL_GROUND_Y - 40, ATLAS, FRAMES.beacon)
         .setTint(0x8892a6)
-        .setDepth(3);
+        .setDepth(DEPTH.obstacle);
       this.beacons.push({ image, x: cp.x, lit: false });
     }
   }
@@ -445,7 +563,7 @@ export class FlightScene extends Phaser.Scene {
     const hitRadius = COIN_RADIUS * tuning.coinHitboxScale;
     for (const spawn of this.level.coins) {
       const coin = this.coins.create(spawn.x, spawn.y, ATLAS, 'coin-0') as StaticSprite;
-      coin.setData('id', spawn.id).setDepth(5);
+      coin.setData('id', spawn.id).setDepth(DEPTH.coin);
       coin.body.setCircle(hitRadius, COIN_FRAME / 2 - hitRadius, COIN_FRAME / 2 - hitRadius);
       coin.play({ key: ANIMS.coin, startFrame: spawn.x % 12 });
     }
@@ -456,7 +574,7 @@ export class FlightScene extends Phaser.Scene {
       const start = spawn.patrol ? patrolPosition(spawn.patrol, 0) : { x: spawn.x, y: spawn.y };
       const image = this.physics.add.image(start.x, start.y, ATLAS, obstacleFrame(spawn));
       const scale = spawn.radius / OBSTACLE_PAINTED_RADIUS;
-      image.setScale(scale).setDepth(5);
+      image.setScale(scale).setDepth(DEPTH.obstacle);
       // Body radius and offset are in frame pixels (Arcade scales both with the sprite).
       const frameRadius = (spawn.radius * tuning.asteroidHitboxScale) / scale;
       const offset = OBSTACLE_FRAME / 2 - frameRadius;
@@ -476,16 +594,23 @@ export class FlightScene extends Phaser.Scene {
       .sprite(start.x, start.y, ATLAS, 'flame-0')
       .setOrigin(0.5, 0)
       .setVisible(false)
-      .setDepth(9)
+      .setScale(tuning.shipScale)
+      .setDepth(DEPTH.flame)
       .play(ANIMS.flame);
     this.booster = this.add
       .sprite(start.x, start.y, ATLAS, 'booster-0')
       .setVisible(false)
-      .setDepth(9)
+      .setScale(tuning.shipScale)
+      .setDepth(DEPTH.flame)
       .play(ANIMS.booster);
-    this.ship = this.physics.add.image(start.x, start.y, ATLAS, FRAMES.ship).setDepth(10);
+    this.ship = this.physics.add
+      .image(start.x, start.y, ATLAS, FRAMES.ship)
+      .setScale(tuning.shipScale)
+      .setDepth(DEPTH.ship);
 
-    const r = tuning.shipHitboxRadius;
+    // The sprite is drawn larger (easier to see) but the hitbox keeps its size: Arcade scales
+    // body sizes and offsets with the sprite, so they are given in unscaled frame pixels.
+    const r = tuning.shipHitboxRadius / tuning.shipScale;
     this.ship.body.setCircle(r, SHIP_SIZE.width / 2 - r, SHIP_SIZE.height / 2 - r);
     this.ship.body.setAllowGravity(false);
     this.ship.body.setCollideWorldBounds(true);
@@ -697,7 +822,7 @@ export class FlightScene extends Phaser.Scene {
     ship.setFlipX(this.facing < 0);
     // Blink while invulnerable (after a respawn, or after a hit in combat).
     const safe =
-      this.levelSeconds < this.invulnerableUntil || this.combat?.defense.invulnerable === true;
+      this.respawns.invulnerable(this.levelSeconds) || this.combat?.defense.invulnerable === true;
     ship.setAlpha(safe ? 0.45 + 0.4 * Math.sin(this.levelSeconds * 30) : 1);
 
     const rot = ship.rotation;
@@ -705,7 +830,7 @@ export class FlightScene extends Phaser.Scene {
     const cos = Math.cos(rot);
 
     // Main flame under the nozzle, pointing "down" relative to the ship.
-    const flameOffset = 14;
+    const flameOffset = 14 * tuning.shipScale;
     this.flame.setVisible(flying && input.thrust);
     if (this.flame.visible) {
       this.flame
@@ -714,11 +839,12 @@ export class FlightScene extends Phaser.Scene {
     }
 
     // Rear booster while steering.
-    const rearOffset = SHIP_SIZE.width / 2 - 8; // overlap the hull slightly (drawn behind it)
+    // Overlap the hull slightly (drawn behind it).
+    const rearOffset = (SHIP_SIZE.width / 2 - 8) * tuning.shipScale;
     this.booster.setVisible(flying && input.horizontal !== 0);
     if (this.booster.visible) {
       const lx = -rearOffset * this.facing;
-      const ly = 2;
+      const ly = 2 * tuning.shipScale;
       this.booster
         .setPosition(ship.x + lx * cos - ly * sin, ship.y + lx * sin + ly * cos)
         .setRotation(rot)
@@ -776,6 +902,10 @@ export class FlightScene extends Phaser.Scene {
     if (this.run.message && this.run.elapsedMs >= this.run.messageUntilMs) this.run.message = null;
     this.run.dust = dustDensityAt(this.level.hazards, x);
     this.run.combat = this.combat?.hud() ?? null;
+    const flare = this.timedHazards?.hud();
+    this.run.flareWarning = flare?.warning ?? null;
+    this.run.flareActive = flare?.active ?? false;
+    this.run.crashes = this.respawns.crashes;
     this.run.warning = hazardWarning(this.level.hazards, x);
     this.run.coinsCollected = this.coinTracker.collected;
     this.run.cameraScrollX = this.cameras.main.scrollX;
@@ -827,9 +957,9 @@ export class FlightScene extends Phaser.Scene {
   }
 
   private crash(): void {
-    if (this.run.status !== 'playing' || this.respawning) return;
+    if (this.run.status !== 'playing' || this.respawns.respawning) return;
     if (import.meta.env.DEV && this.godMode) return; // dev god mode: fly through anything
-    if (this.levelSeconds < this.invulnerableUntil) return;
+    if (!this.respawns.canCrash(this.levelSeconds)) return;
     const { x, y } = this.ship;
     this.ship.disableBody(true, true);
     this.flame.setVisible(false);
@@ -861,29 +991,50 @@ export class FlightScene extends Phaser.Scene {
       this.cameras.main.shake(tuning.crashShakeDurationMs, tuning.crashShakeIntensity);
     }
 
-    if (this.training) {
-      // Training: never a game over. Respawn at the last checkpoint (timer and coins kept).
-      this.respawning = true;
-      this.time.delayedCall(tuning.crashOverlayDelayMs, () => this.respawn());
+    if (!this.combat) {
+      // Milky Way: never a game over. The crash is counted and the ship respawns at the last
+      // checkpoint about a second later (see updateRespawn); coins and the timer are kept.
+      this.respawns.crash(this.levelSeconds);
+      this.velocity = { x: 0, y: 0 };
+      this.drift = { x: 0, y: 0 };
       return;
     }
+    // Combat drafts (dev): losing the hull ends the run, as in Phase 5.
     this.run.status = 'crashed';
     this.run.countdown = null;
     this.time.delayedCall(tuning.crashOverlayDelayMs, () => this.report());
   }
 
-  private respawn(): void {
-    const point = respawnPoint(this.level.checkpoints, this.furthestX, this.level.start);
+  /** Puts the ship back at the last checkpoint once the respawn delay has passed. */
+  private updateRespawn(): void {
+    const point = this.respawns.update(this.levelSeconds, this.furthestX);
+    if (!point) return;
     this.velocity = { x: 0, y: 0 };
     this.drift = { x: 0, y: 0 };
     this.ship.enableBody(true, point.x, point.y, true, true);
-    this.invulnerableUntil = this.levelSeconds + tuning.respawnInvulnerableMs / 1000;
-    this.respawning = false;
-    this.showMessage('Back to the last checkpoint');
+    this.onGround = false;
+    const passed = lastPassedCheckpoint(this.level.checkpoints, this.furthestX);
+    this.showMessage(passed ? 'Back to the last checkpoint' : 'Back to the start');
+  }
+
+  /** Coin magnet: coins close to the ship drift towards it (see logic/coinMagnet). */
+  private pullCoins(dt: number): void {
+    if (tuning.coinMagnetRadius <= 0) return;
+    const ship = { x: this.ship.x, y: this.ship.y };
+    for (const child of this.coins.getChildren()) {
+      const coin = child as StaticSprite;
+      if (!coin.body.enable) continue;
+      const next = magnetStep(coin, ship, dt, tuning);
+      if (next.x === coin.x && next.y === coin.y) continue;
+      coin.setPosition(next.x, next.y);
+      coin.body.updateFromGameObject();
+    }
   }
 
   private complete(): void {
-    if (this.run.status !== 'playing' || this.respawning || this.combat?.gateLocked) return;
+    if (this.run.status !== 'playing' || this.respawns.respawning || this.combat?.gateLocked) {
+      return;
+    }
     this.run.status = 'complete';
     this.run.countdown = null;
     this.velocity = { x: 0, y: 0 };
@@ -920,6 +1071,8 @@ export class FlightScene extends Phaser.Scene {
       devGodMode: this.godModeUsed,
       destroyedEnemyIds: [...(this.combat?.destroyedEnemyIds ?? [])],
       hitsTaken: this.combat?.defense.hitsTaken ?? 0,
+      crashes: this.respawns.crashes,
+      draft: this.isDraft,
     };
     this.launch.onRunFinished(report);
   }
@@ -1110,6 +1263,10 @@ export class FlightScene extends Phaser.Scene {
       vx: this.velocity.x + this.drift.x,
       vy: this.velocity.y + this.drift.y,
       coins: this.coinTracker.collected,
+      collectedCoinIds: this.coinTracker.collectedIdList(),
+      crashes: this.respawns.crashes,
+      respawning: this.respawns.respawning,
+      invulnerable: this.respawns.invulnerable(this.levelSeconds),
       elapsedMs: this.run.elapsedMs,
       prompt: this.run.prompt,
       combat: this.combat
@@ -1136,6 +1293,14 @@ export class FlightScene extends Phaser.Scene {
       coins: this.level.coins.map(({ id, x, y }) => ({ id, x, y })),
       finish: { ...this.level.finish },
       minPlausibleTimeSeconds: this.level.minPlausibleTimeSeconds,
+      checkpoints: (this.level.checkpoints ?? []).map(({ id, x, y }) => ({ id, x, y })),
+      // Live obstacle positions (moving ones included), for scripted crash tests.
+      asteroids: this.asteroids.map(({ spawn, image }) => ({
+        id: spawn.id,
+        x: image.x,
+        y: image.y,
+        radius: spawn.radius,
+      })),
     });
     const hook = {
       ready: true,

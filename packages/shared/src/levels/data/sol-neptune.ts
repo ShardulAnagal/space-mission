@@ -1,11 +1,15 @@
-import { coins, patrol, rock, wind } from '../builders.js';
+import { checkpoint, coins, patrol, rock, wind } from '../builders.js';
 import { DEFAULT_LEVEL_START, type LevelDefinition } from '../levelTypes.js';
 
 /**
- * Neptune (level 6, hardest in the Solar System): supersonic winds, the strongest in the Solar
- * System, combined with everything learned so far. A gusty tailwind through fast elevators, a
- * headwind that briefly reverses around a square loop, and a lifting crosswind through the final
- * narrow gate.
+ * Neptune (level 6, medium-hard: the Solar System finale): the strongest winds in the Solar
+ * System, combined with everything learned so far. A gusty tailwind through two elevators, a
+ * headwind around a square loop (it eases off in gusts), and a lifting crosswind
+ * through a final gap. Wind streaks only appear inside the wind zones. Neptune has no surface:
+ * the floor is a glowing cloud deck.
+ *
+ * Sections: a gap → checkpoint → tailwind elevators → checkpoint → gap, mover, headwind loop →
+ * checkpoint → big rock, crosswind elevator, last gap and mover → the gate.
  */
 export const neptune: LevelDefinition = {
   id: 'sol-neptune',
@@ -14,102 +18,104 @@ export const neptune: LevelDefinition = {
   finish: { x: 7350, width: 60 },
   coins: coins([
     [500, 650],
-    [750, 500],
+    [750, 520],
     [1000, 505],
-    [1300, 300],
-    [1775, 450],
-    [2250, 650],
-    [2600, 405],
-    [2900, 250],
-    [3250, 600],
-    [3750, 300],
-    [4250, 425],
-    [4800, 700],
-    [5200, 180],
-    [5200, 700],
+    [1350, 380],
+    [1750, 450],
+    [2075, 450],
+    [2450, 450],
+    [2800, 500],
+    [3050, 430],
+    [3500, 300],
+    [4100, 430],
+    [4500, 600],
+    [5150, 700],
+    [5150, 180],
     [5950, 400],
-    [6300, 492],
-    [6900, 300],
-    [7150, 520],
+    [6250, 495],
+    [6750, 300],
+    [7100, 520],
   ]),
   asteroids: [
-    rock('a1', 1000, 300, 90, 10),
-    rock('a2', 1000, 700, 80, -12),
+    rock('a1', 1000, 250, 80, 10),
+    rock('a2', 1000, 740, 70, -12),
     patrol(
       'a3',
-      55,
+      50,
       [
-        [1600, 150],
-        [1600, 700],
+        [1900, 150],
+        [1900, 700],
       ],
-      240,
+      120,
       { spin: 30 },
     ),
     patrol(
       'a4',
-      55,
+      50,
       [
-        [1950, 700],
-        [1950, 150],
+        [2250, 700],
+        [2250, 150],
       ],
-      240,
+      120,
       { spin: -30 },
     ),
-    rock('a5', 2600, 180, 110, 6),
-    rock('a6', 2600, 640, 120, -6),
+    rock('a5', 3050, 170, 90, 6),
+    rock('a6', 3050, 700, 90, -6),
     patrol(
       'a7',
       45,
       [
-        [3000, 405],
-        [3500, 405],
+        [3300, 430],
+        [3700, 430],
       ],
-      220,
+      120,
       { spin: 40 },
     ),
     patrol(
       'a8',
       50,
       [
-        [4000, 200],
-        [4500, 200],
-        [4500, 650],
-        [4000, 650],
+        [3900, 220],
+        [4300, 220],
+        [4300, 640],
+        [3900, 640],
       ],
-      260,
-      {
-        spin: -40,
-        mode: 'loop',
-      },
+      130,
+      { spin: -40, mode: 'loop' },
     ),
-    rock('a9', 5200, 420, 120, 5),
+    rock('a9', 5150, 440, 100, 5),
     patrol(
       'a10',
       50,
       [
-        [5700, 120],
-        [5700, 720],
+        [5700, 150],
+        [5700, 700],
       ],
-      280,
+      140,
       { spin: 45 },
     ),
-    rock('a11', 6300, 260, 100, -8),
-    rock('a12', 6300, 720, 95, 8),
+    rock('a11', 6250, 240, 85, -8),
+    rock('a12', 6250, 740, 75, 8),
     patrol(
       'a13',
       40,
       [
         [6600, 490],
-        [6950, 490],
+        [6900, 490],
       ],
-      200,
+      120,
       { spin: -50 },
     ),
   ],
   hazards: [
-    wind('gale1', 1400, 2400, 650, 0, { gust: { periodSeconds: 4.5, minFactor: 0.25 } }),
-    wind('gale2', 3300, 4400, -700, 0, { gust: { periodSeconds: 4, minFactor: -0.35 } }),
-    wind('gale3', 5300, 6400, 500, -250, { gust: { periodSeconds: 3.5, minFactor: -0.5 } }),
+    wind('gale1', 1650, 2500, 500, 0, { gust: { periodSeconds: 5, minFactor: 0.4 } }),
+    wind('gale2', 3450, 4450, -450, 0, { gust: { periodSeconds: 4.5, minFactor: 0 } }),
+    wind('gale3', 5400, 6300, 350, -150, { gust: { periodSeconds: 4.5, minFactor: 0 } }),
+  ],
+  checkpoints: [
+    checkpoint('cp1', 1350, 500),
+    checkpoint('cp2', 2800, 650),
+    checkpoint('cp3', 4800, 650),
   ],
   parTimeSeconds: 38,
   minPlausibleTimeSeconds: 10.3,

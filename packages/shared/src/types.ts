@@ -49,7 +49,10 @@ export interface Planet {
    */
   gravityMultiplier: number;
   gravitySource: GravitySource;
-  /** Whether shooting/enemies are active in this stage. */
+  /**
+   * Whether shooting/enemies are active in this stage. Always false in the Milky Way (a
+   * non-combat galaxy); combat is kept for the future Andromeda galaxy (see levels/drafts).
+   */
   combatEnabled: boolean;
   /** Tutorial stage: no stars awarded, does not count towards the level total. */
   isDemo: boolean;
@@ -76,9 +79,9 @@ export interface StarSystem {
   distanceLightYears: number;
   /** Total stars (from all previous systems) required to enter. 0 = unlocked from the start. */
   starsRequiredToUnlock: number;
-  /** Whether combat is part of this system's levels. */
+  /** Whether combat is part of this system's levels (false for every Milky Way system). */
   combatEnabled: boolean;
-  /** Enemy types that appear in this system. */
+  /** Enemy types that appear in this system (empty in the Milky Way). */
   enemyTypes: readonly EnemyType[];
   palette: Palette;
   /** Planets in play order (demos first, then levels from the star outwards). */

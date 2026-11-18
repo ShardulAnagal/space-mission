@@ -11,70 +11,71 @@ const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 const MONO = 'ui-monospace, Menlo, Consolas, monospace';
 
 /**
- * Development-only HUD additions: the planet gravity selector list and the debug stats panel.
- * Loaded with a dynamic import from HudScene only when `import.meta.env.DEV` is true.
+ * Development-only HUD additions: the planet gravity selector list, the dev key help and the
+ * debug stats panel. All of it is hidden until the debug overlay is toggled (backtick), so it
+ * never covers the play area. Loaded with a dynamic import from HudScene only when
+ * `import.meta.env.DEV` is true.
  */
 export class DevHud {
   private readonly planetList: Phaser.GameObjects.Text[] = [];
+  /** Everything on the left: gravity list, key help, spawn buttons (shown with the overlay). */
+  private readonly panel: Phaser.GameObjects.Text[] = [];
   private readonly debugText: Phaser.GameObjects.Text;
   private lastDebugUpdate = 0;
   private shownDebug = '';
 
   constructor(private readonly scene: Phaser.Scene) {
-    scene.add.text(32, 100, 'DEV · gravity override (keys 1–8 or click · 0 = level’s own)', {
-      fontFamily: FONT,
-      fontSize: '18px',
-      color: '#7d8bab',
-    });
+    const top = 104;
+    this.panel.push(
+      scene.add.text(32, top, 'DEV · gravity override (keys 1–8 or click · 0 = level’s own)', {
+        fontFamily: FONT,
+        fontSize: '18px',
+        color: '#7d8bab',
+        backgroundColor: '#000000b3',
+      }),
+    );
     SOLAR_PLANETS.forEach((planet, i) => {
       const text = scene.add
-        .text(32, 128 + i * 26, `${i + 1}  ${planetLabel(planet)}`, {
+        .text(32, top + 28 + i * 26, `${i + 1}  ${planetLabel(planet)}`, {
           fontFamily: MONO,
           fontSize: '18px',
           color: '#9fb8d9',
+          backgroundColor: '#000000b3',
         })
         .setInteractive({ useHandCursor: true });
       text.on('pointerdown', () => {
         (scene.scene.get(SCENES.flight) as FlightScene).selectGravity(planet.id);
       });
       this.planetList.push(text);
+      this.panel.push(text);
     });
-    scene.add.text(32, 128 + SOLAR_PLANETS.length * 26 + 8, '`  toggle debug overlay', {
-      fontFamily: MONO,
-      fontSize: '18px',
-      color: '#7d8bab',
-    });
-    const run = scene.registry.get(REGISTRY_KEYS.run) as RunState | undefined;
-    if (!run?.combat) {
-      scene.add.text(
-        32,
-        128 + SOLAR_PLANETS.length * 26 + 36,
-        'G  god mode (no crashes, not saved)',
-        {
-          fontFamily: MONO,
-          fontSize: '18px',
-          color: '#7d8bab',
-        },
-      );
-    }
-    if (run?.combat) {
-      const top = 128 + SOLAR_PLANETS.length * 26 + 36;
-      scene.add.text(32, top, 'G god mode (not saved) · H refill · K skip to boss', {
+    const help = (y: number, text: string, color = '#7d8bab') =>
+      scene.add.text(32, y, text, {
         fontFamily: MONO,
         fontSize: '18px',
-        color: '#7d8bab',
+        color,
+        backgroundColor: '#000000b3',
       });
+    const below = top + 28 + SOLAR_PLANETS.length * 26 + 8;
+    this.panel.push(help(below, '`  hide this panel and the debug overlay'));
+    const run = scene.registry.get(REGISTRY_KEYS.run) as RunState | undefined;
+    if (!run?.combat) {
+      this.panel.push(help(below + 28, 'G  god mode (no crashes, not saved)'));
+    } else {
+      // Combat dev keys exist only in the Andromeda drafts.
+      this.panel.push(help(below + 28, 'G god mode (not saved) · H refill · K skip to boss'));
       (['scout', 'shooter', 'kamikaze', 'swarm'] as const).forEach((type, i) => {
-        scene.add
-          .text(32 + i * 110, top + 26, `+${type}`, {
-            fontFamily: MONO,
-            fontSize: '18px',
-            color: '#ff9ae8',
-          })
-          .setInteractive({ useHandCursor: true })
-          .on('pointerdown', () => (scene.scene.get(SCENES.flight) as FlightScene).devSpawn(type));
+        this.panel.push(
+          help(below + 56, `+${type}`, '#ff9ae8')
+            .setX(32 + i * 110)
+            .setInteractive({ useHandCursor: true })
+            .on('pointerdown', () =>
+              (scene.scene.get(SCENES.flight) as FlightScene).devSpawn(type),
+            ),
+        );
       });
     }
+    for (const text of this.panel) text.setVisible(false).setDepth(6);
 
     this.debugText = scene.add
       .text(GAME_WIDTH - 32, 110, '', {
@@ -97,6 +98,7 @@ export class DevHud {
 
     const debugOn = Boolean(this.scene.registry.get(REGISTRY_KEYS.debug));
     this.debugText.setVisible(debugOn);
+    for (const text of this.panel) text.setVisible(debugOn);
     // Throttled to 10 Hz: Text objects re-render their canvas on every change.
     if (debugOn && time - this.lastDebugUpdate > 100) {
       this.lastDebugUpdate = time;

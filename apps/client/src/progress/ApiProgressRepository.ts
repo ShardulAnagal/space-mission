@@ -72,6 +72,7 @@ export class ApiProgressRepository implements ProgressRepository {
       collectedCoinIds: [...run.collectedCoinIds],
       destroyedEnemyIds: [...(run.destroyedEnemyIds ?? [])],
       hitsTaken: run.hitsTaken ?? 0,
+      crashes: run.crashes ?? 0,
     };
     try {
       const response = await this.api.post<RunResponse>('/runs', submission);

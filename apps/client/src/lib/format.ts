@@ -24,10 +24,13 @@ export function formatRunTime(ms: number, decimals: 1 | 2 = 1): string {
   return `${minutes}:${seconds.toFixed(decimals).padStart(decimals + 3, '0')}`;
 }
 
-/** Distance from Earth for the galaxy map, e.g. 0 -> "Home", 2500 -> "≈ 2,500 light-years". */
+/**
+ * Distance from Earth for the galaxy map cards, e.g. 0 -> "Home", 2770 -> "≈ 2,770 ly". Short
+ * ("ly" = light-years) so it fits on one line on every card; the card's tooltip spells it out.
+ */
 export function formatDistance(lightYears: number): string {
   if (lightYears <= 0) return 'Home';
-  return `≈ ${Math.round(lightYears).toLocaleString('en-US')} light-years`;
+  return `≈ ${Math.round(lightYears).toLocaleString('en-US')} ly`;
 }
 
 /** One-line feel description for a gravity multiplier, shown on the level intro. */

@@ -4,6 +4,8 @@
  * - Planet order within each system: demos first, then levels from the star outwards.
  * - `inMvp` marks the 12 MVP stages: Mercury + Venus demos, the 6 Solar System levels,
  *   and the first planet of each exoplanet system.
+ * - The Milky Way has no combat (`combatEnabled: false` everywhere): flying, coins, dodging and
+ *   hazards only. Combat (Phase 5) is parked as Andromeda drafts for the next galaxy.
  * - Gravity multipliers for Solar System bodies are real surface gravity relative to Earth.
  *   Exoplanet values are rounded estimates or gameplay choices (see `gravitySource`).
  * - Facts for the 12 MVP stages, gravity and every system distance were checked against NASA
@@ -40,7 +42,7 @@ const solarSystem: StarSystem = {
   name: 'Our Solar System',
   galaxyId: 'milky-way',
   order: 1,
-  description: 'Home. No combat: learn to fly, collect coins and dodge asteroids.',
+  description: 'Home. Learn to fly, collect coins and dodge asteroids.',
   distanceLightYears: 0,
   starsRequiredToUnlock: 0,
   combatEnabled: false,
@@ -145,11 +147,11 @@ const hr8799: StarSystem = {
   name: 'HR 8799',
   galaxyId: 'milky-way',
   order: 2,
-  description: 'A bright star circled by four giant planets. Combat begins.',
+  description: 'A bright young star circled by four giant planets and two debris belts.',
   distanceLightYears: 135,
   starsRequiredToUnlock: 10,
-  combatEnabled: true,
-  enemyTypes: ['scout', 'boss'],
+  combatEnabled: false,
+  enemyTypes: [],
   palette: { background: '#120a24', primary: '#b65cff', secondary: '#ff8a5c', accent: '#7ef9ff' },
   planets: planetsFor('hr8799', [
     {
@@ -159,8 +161,8 @@ const hr8799: StarSystem = {
       inMvp: true,
       gravityMultiplier: 1.6,
       gravitySource: 'gameplay',
-      combatEnabled: true,
-      hazard: 'Inner debris belt. Tutorial: shooting asteroids; first alien scouts.',
+      combatEnabled: false,
+      hazard: 'Debris belts: streams of drifting rocks with clear lanes.',
       fact: 'HR 8799 e is a gas giant about 10 times the mass of Jupiter. It was found in 2010 by taking pictures of the star, and it needs 57 years to circle it once, about 16 times farther out than Earth is from the Sun.',
     },
     {
@@ -169,7 +171,7 @@ const hr8799: StarSystem = {
       shortName: 'd',
       gravityMultiplier: 1.6,
       gravitySource: 'gameplay',
-      combatEnabled: true,
+      combatEnabled: false,
       hazard: 'Glowing heat plumes.',
       fact: 'The HR 8799 planets are still hot from their formation, so they glow in infrared light.',
     },
@@ -179,8 +181,8 @@ const hr8799: StarSystem = {
       shortName: 'c',
       gravityMultiplier: 1.5,
       gravitySource: 'gameplay',
-      combatEnabled: true,
-      hazard: 'Dense scout patrols.',
+      combatEnabled: false,
+      hazard: 'Dense debris streams.',
       fact: 'Each of the four HR 8799 giants is estimated to be several times the mass of Jupiter.',
     },
     {
@@ -189,8 +191,8 @@ const hr8799: StarSystem = {
       shortName: 'b',
       gravityMultiplier: 1.4,
       gravitySource: 'gameplay',
-      combatEnabled: true,
-      hazard: 'Outer debris belt; system boss.',
+      combatEnabled: false,
+      hazard: 'The outer debris belt.',
       fact: 'HR 8799 b is the outermost known planet of the system, orbiting roughly 68 times farther from its star than Earth is from the Sun.',
     },
   ]),
@@ -201,12 +203,11 @@ const cancri55: StarSystem = {
   name: '55 Cancri',
   galaxyId: 'milky-way',
   order: 3,
-  description:
-    'An orange star with a lava world and a distant red-dwarf companion. Shooter aliens appear.',
+  description: 'An orange star with a lava world and a distant red-dwarf companion.',
   distanceLightYears: 41,
   starsRequiredToUnlock: 13,
-  combatEnabled: true,
-  enemyTypes: ['scout', 'shooter', 'boss'],
+  combatEnabled: false,
+  enemyTypes: [],
   palette: { background: '#1f0a12', primary: '#ff6b35', secondary: '#ff4d8d', accent: '#ffe66d' },
   planets: planetsFor('55cnc', [
     {
@@ -216,8 +217,8 @@ const cancri55: StarSystem = {
       inMvp: true,
       gravityMultiplier: 2.27,
       gravitySource: 'estimated',
-      combatEnabled: true,
-      hazard: 'Lava eruptions from below.',
+      combatEnabled: false,
+      hazard: 'Lava geysers that bubble and glow before they erupt.',
       fact: "55 Cancri e is a super-Earth about 8 times Earth's mass and nearly twice as wide. It races around its star in just 0.7 Earth days, and NASA describes it as a super-hot world covered in a global ocean of lava.",
     },
     {
@@ -226,7 +227,7 @@ const cancri55: StarSystem = {
       shortName: 'b',
       gravityMultiplier: 1.3,
       gravitySource: 'gameplay',
-      combatEnabled: true,
+      combatEnabled: false,
       hazard: 'Erupting lava columns.',
       fact: 'Galileo (55 Cancri b) was the first planet discovered in this system, in 1996.',
     },
@@ -236,7 +237,7 @@ const cancri55: StarSystem = {
       shortName: 'c',
       gravityMultiplier: 1.0,
       gravitySource: 'gameplay',
-      combatEnabled: true,
+      combatEnabled: false,
       hazard: 'Ash clouds.',
       fact: 'Brahe (55 Cancri c) is a gas giant much lighter than Jupiter, orbiting its star in about 44 days.',
     },
@@ -246,7 +247,7 @@ const cancri55: StarSystem = {
       shortName: 'f',
       gravityMultiplier: 1.0,
       gravitySource: 'gameplay',
-      combatEnabled: true,
+      combatEnabled: false,
       hazard: 'Magma meteor showers.',
       fact: "Harriot (55 Cancri f) orbits within its star's habitable zone, where liquid water could exist on a rocky moon.",
     },
@@ -256,8 +257,8 @@ const cancri55: StarSystem = {
       shortName: 'd',
       gravityMultiplier: 2.0,
       gravitySource: 'gameplay',
-      combatEnabled: true,
-      hazard: 'Binary-star glare; system boss.',
+      combatEnabled: false,
+      hazard: 'Binary-star glare.',
       fact: 'Lipperhey (55 Cancri d) is a giant several times the mass of Jupiter that takes over a decade to orbit its star.',
     },
   ]),
@@ -268,11 +269,11 @@ const trappist1: StarSystem = {
   name: 'TRAPPIST-1',
   galaxyId: 'milky-way',
   order: 4,
-  description: 'A dim red dwarf with seven Earth-sized worlds packed close together. Alien swarms.',
+  description: 'A dim, flaring red dwarf with seven Earth-sized worlds packed close together.',
   distanceLightYears: 40,
   starsRequiredToUnlock: 16,
-  combatEnabled: true,
-  enemyTypes: ['scout', 'shooter', 'swarm', 'boss'],
+  combatEnabled: false,
+  enemyTypes: [],
   palette: { background: '#160606', primary: '#c0392b', secondary: '#e67e22', accent: '#f9e79f' },
   planets: planetsFor('trappist1', [
     {
@@ -282,8 +283,8 @@ const trappist1: StarSystem = {
       inMvp: true,
       gravityMultiplier: 1.1,
       gravitySource: 'estimated',
-      combatEnabled: true,
-      hazard: 'Star flares.',
+      combatEnabled: false,
+      hazard: 'Star flares: shelter in the shadow of metal rocks.',
       fact: "TRAPPIST-1 b is a little bigger than Earth and orbits its red dwarf star in about 1.5 days. All seven TRAPPIST-1 planets could easily fit inside Mercury's orbit. In 2023 the Webb telescope measured b's dayside temperature and found little evidence of an atmosphere.",
     },
     {
@@ -292,7 +293,7 @@ const trappist1: StarSystem = {
       shortName: 'c',
       gravityMultiplier: 1.09,
       gravitySource: 'estimated',
-      combatEnabled: true,
+      combatEnabled: false,
       hazard: 'Star flares.',
       fact: 'TRAPPIST-1 c is a rocky world about the size of Earth, with a year of about 2.4 days.',
     },
@@ -302,8 +303,8 @@ const trappist1: StarSystem = {
       shortName: 'd',
       gravityMultiplier: 0.62,
       gravitySource: 'estimated',
-      combatEnabled: true,
-      hazard: 'Star flares and swarms.',
+      combatEnabled: false,
+      hazard: 'Star flares and drifting rocks.',
       fact: 'TRAPPIST-1 d is one of the lightest planets in the system, at about a third of Earth’s mass.',
     },
     {
@@ -312,8 +313,8 @@ const trappist1: StarSystem = {
       shortName: 'e',
       gravityMultiplier: 0.82,
       gravitySource: 'estimated',
-      combatEnabled: true,
-      hazard: 'Star flares and swarms.',
+      combatEnabled: false,
+      hazard: 'Star flares and drifting rocks.',
       fact: "TRAPPIST-1 e lies in the star's habitable zone and is one of the most Earth-like planets known in size and density.",
     },
     {
@@ -322,7 +323,7 @@ const trappist1: StarSystem = {
       shortName: 'f',
       gravityMultiplier: 0.85,
       gravitySource: 'estimated',
-      combatEnabled: true,
+      combatEnabled: false,
       hazard: 'Icy fragments.',
       fact: 'TRAPPIST-1 f is in the habitable zone and may hold large amounts of water or ice.',
     },
@@ -332,8 +333,8 @@ const trappist1: StarSystem = {
       shortName: 'g',
       gravityMultiplier: 0.87,
       gravitySource: 'estimated',
-      combatEnabled: true,
-      hazard: 'Icy fragments and swarms.',
+      combatEnabled: false,
+      hazard: 'Icy fragments in the dark.',
       fact: 'TRAPPIST-1 g is the largest of the seven planets, slightly bigger than Earth.',
     },
     {
@@ -342,8 +343,8 @@ const trappist1: StarSystem = {
       shortName: 'h',
       gravityMultiplier: 0.57,
       gravitySource: 'estimated',
-      combatEnabled: true,
-      hazard: 'Darkness and giant flares; system boss.',
+      combatEnabled: false,
+      hazard: 'Darkness and giant flares.',
       fact: 'TRAPPIST-1 h is the outermost and coldest known planet of the system, with a year of about 19 days.',
     },
   ]),
@@ -355,11 +356,11 @@ const kepler90: StarSystem = {
   galaxyId: 'milky-way',
   order: 5,
   description:
-    'A Sun-like star with eight planets: a mirror of our Solar System. All enemies, final boss.',
+    'A Sun-like star with eight planets: a mirror of our Solar System, and the Milky Way finale.',
   distanceLightYears: 2770,
   starsRequiredToUnlock: 19,
-  combatEnabled: true,
-  enemyTypes: ['scout', 'shooter', 'kamikaze', 'swarm', 'boss'],
+  combatEnabled: false,
+  enemyTypes: [],
   palette: { background: '#05121a', primary: '#1abc9c', secondary: '#f1c40f', accent: '#ecf0f1' },
   planets: planetsFor('kepler90', [
     {
@@ -369,9 +370,9 @@ const kepler90: StarSystem = {
       inMvp: true,
       gravityMultiplier: 1.3,
       gravitySource: 'gameplay',
-      combatEnabled: true,
-      hazard: 'Mixed asteroid fields; kamikaze aliens.',
-      fact: 'Kepler-90 has eight confirmed planets, as many as our Solar System, with small worlds close to the star and bigger ones farther out. Kepler-90 b, about 1.3 times as wide as Earth, circles its star in about 7 days.',
+      combatEnabled: false,
+      hazard: 'The Milky Way finale: debris streams, geysers, flares and wind.',
+      fact: 'Kepler-90 has eight confirmed planets, as many as our Solar System, with small worlds close to the star and bigger ones farther out. Kepler-90 b, about 1.3 times as wide as Earth, circles its star in about 7 days. The eighth planet, Kepler-90i, was found in 2017 with the help of machine learning.',
     },
     {
       id: 'kepler90-c',
@@ -379,7 +380,7 @@ const kepler90: StarSystem = {
       shortName: 'c',
       gravityMultiplier: 1.2,
       gravitySource: 'gameplay',
-      combatEnabled: true,
+      combatEnabled: false,
       hazard: 'Solar wind gusts.',
       fact: 'Kepler-90 c is a small, hot world that orbits its star in under nine days.',
     },
@@ -389,9 +390,9 @@ const kepler90: StarSystem = {
       shortName: 'i',
       gravityMultiplier: 1.2,
       gravitySource: 'gameplay',
-      combatEnabled: true,
+      combatEnabled: false,
       hazard: 'Scorching heat zones.',
-      fact: 'Kepler-90 i was found in 2017 when a machine-learning model re-examined old Kepler telescope data.',
+      fact: 'Kepler-90 i was found in 2017 when a machine-learning model from Google re-examined old Kepler telescope data, making Kepler-90 the first system known to tie our Solar System with eight planets.',
     },
     {
       id: 'kepler90-d',
@@ -399,8 +400,8 @@ const kepler90: StarSystem = {
       shortName: 'd',
       gravityMultiplier: 1.1,
       gravitySource: 'gameplay',
-      combatEnabled: true,
-      hazard: 'Dense swarms.',
+      combatEnabled: false,
+      hazard: 'Dense debris fields.',
       fact: 'Kepler-90 d is a sub-Neptune: larger than Earth but smaller than Neptune.',
     },
     {
@@ -409,8 +410,8 @@ const kepler90: StarSystem = {
       shortName: 'e',
       gravityMultiplier: 1.1,
       gravitySource: 'gameplay',
-      combatEnabled: true,
-      hazard: 'Shooter squadrons.',
+      combatEnabled: false,
+      hazard: 'Crossing debris streams.',
       fact: 'Like its neighbours, Kepler-90 e orbits closer to its star than Earth does to the Sun.',
     },
     {
@@ -419,8 +420,8 @@ const kepler90: StarSystem = {
       shortName: 'f',
       gravityMultiplier: 1.1,
       gravitySource: 'gameplay',
-      combatEnabled: true,
-      hazard: 'Mixed enemy waves.',
+      combatEnabled: false,
+      hazard: 'Mixed hazards.',
       fact: "Kepler-90's star is similar to the Sun but lies about 2,800 light-years away.",
     },
     {
@@ -429,7 +430,7 @@ const kepler90: StarSystem = {
       shortName: 'g',
       gravityMultiplier: 0.9,
       gravitySource: 'gameplay',
-      combatEnabled: true,
+      combatEnabled: false,
       hazard: 'Gas-giant storms.',
       fact: 'Kepler-90 g is a puffy gas giant with an unusually low density.',
     },
@@ -439,8 +440,8 @@ const kepler90: StarSystem = {
       shortName: 'h',
       gravityMultiplier: 2.4,
       gravitySource: 'gameplay',
-      combatEnabled: true,
-      hazard: 'Everything at once; final boss of the Milky Way.',
+      combatEnabled: false,
+      hazard: 'Everything at once.',
       fact: 'Kepler-90 h is a Jupiter-sized giant that orbits its star at about the same distance Earth orbits the Sun.',
     },
   ]),
@@ -455,7 +456,10 @@ export const MILKY_WAY: Galaxy = {
   systems: [solarSystem, hr8799, cancri55, trappist1, kepler90],
 };
 
-/** Galaxies listed for future expansion only (no content yet). */
+/**
+ * Galaxies listed for future expansion only (no content yet). Andromeda is the planned combat
+ * galaxy; its star systems will be fictional (almost no confirmed planets are known there).
+ */
 export const FUTURE_GALAXIES: readonly Galaxy[] = [
   { id: 'andromeda', name: 'Andromeda', order: 2, inScope: false, systems: [] },
 ];

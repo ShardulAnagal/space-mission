@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { audio } from '../audio/audioManager';
-import { coinsForTwoStars, getSystemById, type RunOutcome } from '@space-mission/shared';
+import { getSystemById, type RunOutcome } from '@space-mission/shared';
 import { LevelLeaderboard } from '../components/LeaderboardPanel';
 import { StarRow } from '../components/ui';
 import type { RunReport } from '../game/launch';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { formatRunTime } from '../lib/format';
+import { starHint } from './starHint';
 
 export interface NextLevelChoice {
   name: string;
@@ -27,8 +28,13 @@ interface ResultsPanelProps {
   pendingRuns: number;
   /** Catalogue level id (undefined for the dev test level: no leaderboard). */
   levelId: string | undefined;
-  /** Combat level (shows enemies and hits, and the hits rule in hints). */
+  /** Combat draft (dev only): shows enemies and hits, and the hits rule in hints. */
   combat: boolean;
+  /**
+   * False in review mode (or with the dev "unlock everything" switch): every level is already
+   * open, so "unlocked" messages would be misleading and are hidden.
+   */
+  locksEnabled: boolean;
   onRetry: () => void;
   onNext: () => void;
   onMap: () => void;
@@ -51,7 +57,7 @@ export function ResultsPanel(props: ResultsPanelProps) {
   });
 
   const stars = outcome?.stars ?? 0;
-  const unlockedSystems = outcome?.unlockedSystemIds.length ?? 0;
+  const unlockedSystems = props.locksEnabled ? (outcome?.unlockedSystemIds.length ?? 0) : 0;
   // One bell per star, in time with the pop-in animation; then the fanfare for a new system.
   useEffect(() => {
     if (!completed || isTraining) return;
@@ -65,23 +71,14 @@ export function ResultsPanel(props: ResultsPanelProps) {
   const combat = report.destroyedEnemyIds.length > 0 || report.hitsTaken > 0 || props.combat;
   const underPar = report.timeMs <= parMs;
   const showBest = outcome !== null && !outcome.firstClear;
-  const allCoins = report.coinsCollected >= report.coinsTotal;
-
-  let hint: string | undefined;
-  if (completed && !isTraining && stars < 3) {
-    if (stars < 2 && report.coinsCollected < coinsForTwoStars(report.coinsTotal)) {
-      hint = `Collect ${coinsForTwoStars(report.coinsTotal)} coins for ★★.`;
-    } else if (!allCoins) {
-      hint = `Collect all ${report.coinsTotal} coins within par for ★★★.`;
-    } else if (combat && underPar && report.hitsTaken > 1) {
-      hint = 'Take at most 1 hit (with every coin, within par) for ★★★.';
-    } else {
-      hint = `Beat par (${formatRunTime(parMs)}) with every coin for ★★★.`;
-    }
-  }
+  // Unsaved runs (dev tools, drafts) have no outcome: use the report's own numbers for the hint.
+  const hint = starHint(report, stars, { isTraining, parTimeSeconds, combat });
+  const showCrashes = !isTraining && !combat;
 
   const title = !completed ? 'Crashed' : isTraining ? 'Training complete!' : 'Level complete!';
-  const systems = (outcome?.unlockedSystemIds ?? []).map((id) => getSystemById(id)?.name ?? id);
+  const systems = props.locksEnabled
+    ? (outcome?.unlockedSystemIds ?? []).map((id) => getSystemById(id)?.name ?? id)
+    : [];
 
   return (
     <div className="results-backdrop">
@@ -158,6 +155,17 @@ export function ResultsPanel(props: ResultsPanelProps) {
                   <NewBest show={showBest && (outcome?.newBest.time ?? false)} />
                 </dd>
               </div>
+              {showCrashes && (
+                <div>
+                  <dt>Crashes</dt>
+                  <dd data-testid="results-crashes">
+                    {report.crashes}
+                    <span className={report.crashes === 0 ? 'par par--ok' : 'par'}>
+                      {report.crashes === 0 ? 'none ✓' : 'respawned at checkpoints'}
+                    </span>
+                  </dd>
+                </div>
+              )}
               {combat && (
                 <div>
                   <dt>Combat</dt>
@@ -177,7 +185,10 @@ export function ResultsPanel(props: ResultsPanelProps) {
               </p>
             )}
             {hint && <p className="results-hint">{hint}</p>}
-            {completed && next?.playable && outcome?.unlockedLevelIds.length ? (
+            {props.locksEnabled &&
+            completed &&
+            next?.playable &&
+            outcome?.unlockedLevelIds.length ? (
               <p className="results-note">{next.name} unlocked!</p>
             ) : null}
             {props.unsavedNote && <p className="results-warning">{props.unsavedNote}</p>}

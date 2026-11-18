@@ -88,7 +88,7 @@ describe('ApiProgressRepository', () => {
     expect(snapshot.progress.levels['sol-mercury-demo']?.bestCoins).toBe(9);
   });
 
-  it('submits level, time, coin ids, enemies and hits (no stars), and uses the server’s result', async () => {
+  it('submits level, time, coin ids, enemies, hits and crashes (no stars), and uses the server’s result', async () => {
     const { repo, fetchMock } = setup(server);
     await repo.load();
     const { outcome, snapshot } = await repo.saveResult(run());
@@ -99,6 +99,7 @@ describe('ApiProgressRepository', () => {
         collectedCoinIds: mercuryIds,
         destroyedEnemyIds: [],
         hitsTaken: 0,
+        crashes: 0,
       },
     ]);
     expect(outcome.coinsBanked).toBe(9);

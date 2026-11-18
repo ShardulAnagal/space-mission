@@ -91,6 +91,9 @@ model Run {
   destroyedEnemyIds String[] @default([]) @map("destroyed_enemy_ids")
   /// Combat levels: hits taken. Self-reported by the client; only sanity-checked.
   hitsTaken         Int      @default(0) @map("hits_taken")
+  /// Crashes (checkpoint respawns) during the run; 3 stars need none. Self-reported by the
+  /// client, like hits taken; only sanity-checked. Default 0 for runs before checkpoints.
+  crashes           Int      @default(0)
   /// Computed by the server, never taken from the client.
   stars             Int
   score             Int

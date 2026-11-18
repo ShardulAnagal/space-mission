@@ -56,8 +56,19 @@ export const DEFAULT_TUNING = {
   asteroidHitboxScale: 0.8,
   /** Coin pickup radius as a fraction of its visual radius (> 1 = easier to collect). */
   coinHitboxScale: 1.25,
+  /**
+   * Coin magnet: coins whose centre comes within this distance of the ship's centre drift towards
+   * it, so near-misses still count, px. Modest on purpose (0 turns it off). Visual only for the
+   * server: it just makes collecting easier; coin ids are validated as before.
+   */
+  coinMagnetRadius: 70,
+  /** Coin magnet drift speed at the edge of the radius (doubles near the ship), px/s. */
+  coinMagnetSpeed: 380,
 
   // ── Ship visuals ────────────────────────────────────────────────────────────
+  /** Ship sprite scale (1.2 = 20% larger, easier to see). The hitbox stays shipHitboxRadius. */
+  shipScale: 1.2,
+
   /** Maximum lean, degrees, reached at max horizontal speed. */
   maxTiltDegrees: 14,
   /** How quickly the lean follows speed changes, per second (exponential). */
@@ -78,7 +89,7 @@ export const DEFAULT_TUNING = {
   crashShakeDurationMs: 260,
   /** Camera shake strength on crash (fraction of the screen size). */
   crashShakeIntensity: 0.012,
-  /** Delay before the "Crashed" results appear, ms (lets the explosion play). */
+  /** Combat drafts only: delay before the "Crashed" results appear, ms (lets the explosion play). */
   crashOverlayDelayMs: 750,
 
   // ── Run flow ────────────────────────────────────────────────────────────────
@@ -88,8 +99,10 @@ export const DEFAULT_TUNING = {
   goDisplayMs: 600,
   /** Delay between crossing the finish gate and the results screen, ms. */
   completeResultsDelayMs: 700,
-  /** Training levels: after a crash respawn at the last checkpoint, safe for this long, ms. */
-  respawnInvulnerableMs: 1500,
+  /** After a crash, respawn at the last checkpoint after this long (the explosion plays), ms. */
+  respawnDelayMs: 1000,
+  /** After a respawn the ship blinks and can't crash for this long, ms. */
+  respawnInvulnerableMs: 2000,
 
   // ── Game loop ───────────────────────────────────────────────────────────────
   /**

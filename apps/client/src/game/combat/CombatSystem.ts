@@ -1,17 +1,9 @@
 import Phaser from 'phaser';
 import {
   ENEMY_STATS,
-  flarePhase,
-  geyserHeightAt,
-  geyserPhase,
-  inGeyser,
-  isShadowed,
   LEVEL_GROUND_Y,
-  SHADOW_WIDTH_FACTOR,
   type AsteroidSpawn,
   type EnemyWave,
-  type FlareZone,
-  type GeyserZone,
   type LevelDefinition,
   type Planet,
   type PowerUpType,
@@ -43,9 +35,12 @@ import { Weapon } from './logic/weapon';
 const T = COMBAT_TUNING;
 const ROCK_PAINTED_RADIUS = OBSTACLE_FRAME / 2 - 3;
 
-/** Combat applies only to levels on combat planets (never the Solar System). */
-export function isCombatLevel(planet: Planet | undefined): boolean {
-  return planet?.combatEnabled === true;
+/**
+ * Whether a level has combat. The Milky Way has none; combat runs only in the Andromeda drafts
+ * (development builds, dev menu), which always have it.
+ */
+export function isCombatLevel(planet: Planet | undefined, isDraft: boolean): boolean {
+  return isDraft || planet?.combatEnabled === true;
 }
 
 export type TutorialEvent = 'fire' | 'destroy' | 'overheat' | 'split';
@@ -116,14 +111,6 @@ interface PowerUp {
   age: number;
 }
 
-interface GeyserVisual {
-  zone: GeyserZone;
-  bubble: Phaser.GameObjects.Image;
-  column: Phaser.GameObjects.Image;
-  warned: number;
-  hitCycle: number;
-}
-
 interface BossState {
   hull: Phaser.GameObjects.Image;
   core: Phaser.GameObjects.Image;
@@ -149,9 +136,6 @@ export interface CombatHud {
   bossMaxHp: number;
   bossPhase: 1 | 2;
   gateLocked: boolean;
-  /** Seconds until a flare hits (shown when the ship is near a flare zone), else null. */
-  flareWarning: number | null;
-  flareActive: boolean;
 }
 
 /**
@@ -174,22 +158,16 @@ export class CombatSystem {
   private readonly particles: Particle[] = [];
   private readonly enemies: Enemy[] = [];
   private readonly powerUps: PowerUp[] = [];
-  private readonly geysers: GeyserVisual[] = [];
-  private readonly flares: { zone: FlareZone; hitCycle: number; warnedCycle: number }[] = [];
   private readonly spawnedWaves = new Set<string>();
   private readonly waveRemaining = new Map<string, number>();
   private readonly bulletPool: Phaser.GameObjects.Group;
   private readonly enemyBulletPool: Phaser.GameObjects.Group;
   private readonly fragmentPool: Phaser.GameObjects.Group;
   private readonly particlePool: Phaser.GameObjects.Group;
-  private readonly shadows: Phaser.GameObjects.Graphics;
   private readonly aimLines: Phaser.GameObjects.Graphics;
   private readonly rand = seededRandom(9001);
   private boss: BossState | undefined;
   private bossDone = false;
-  private levelSeconds = 0;
-  private flareWarning: number | null = null;
-  private flareActive = false;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -204,7 +182,6 @@ export class CombatSystem {
     this.enemyBulletPool = pool(80);
     this.fragmentPool = pool(40);
     this.particlePool = pool(160);
-    this.shadows = scene.add.graphics().setDepth(3);
     this.aimLines = scene.add.graphics().setDepth(7);
 
     this.rocks = rocks.map((rock) => {
@@ -212,36 +189,17 @@ export class CombatSystem {
       const crack = scene.add
         .image(rock.image.x, rock.image.y, ATLAS, 'crack-1')
         .setScale(rock.image.scale)
-        .setDepth(5.5)
+        .setDepth(9.2)
         .setVisible(false);
       return { ...rock, hp, maxHp: hp, alive: true, crack };
     });
     for (const p of level.powerUps ?? []) this.addPowerUp(p.type, p.x, p.y);
-    for (const zone of level.hazards ?? []) {
-      if (zone.type === 'geyser') {
-        const bubble = scene.add
-          .image(zone.x, LEVEL_GROUND_Y - 6, ATLAS, FRAMES.dot)
-          .setTint(0xff7a2a)
-          .setDepth(4)
-          .setBlendMode(Phaser.BlendModes.ADD)
-          .setVisible(false);
-        const column = scene.add
-          .image(zone.x, LEVEL_GROUND_Y, ATLAS, COMBAT_FRAMES.lava)
-          .setOrigin(0.5, 1)
-          .setDepth(4)
-          .setVisible(false);
-        this.geysers.push({ zone, bubble, column, warned: -1, hitCycle: -1 });
-      } else if (zone.type === 'flare') {
-        this.flares.push({ zone, hitCycle: -1, warnedCycle: -1 });
-      }
-    }
     this.gateLocked = level.boss !== undefined;
   }
 
   // ── Per frame ──────────────────────────────────────────────────────────────
 
-  update(dt: number, levelSeconds: number, fireHeld: boolean, playing: boolean): void {
-    this.levelSeconds = levelSeconds;
+  update(dt: number, fireHeld: boolean, playing: boolean): void {
     const cam = this.scene.cameras.main;
     const cameraLeft = cam.scrollX;
     const cameraRight = cam.scrollX + GAME_WIDTH;
@@ -269,8 +227,6 @@ export class CombatSystem {
     this.updateEnemies(dt, cameraLeft, cameraRight, playing);
     this.updateBoss(dt, playing);
     this.updatePowerUps(dt, playing);
-    this.updateGeysers(playing);
-    this.updateFlares(playing);
     this.updateParticles(dt);
     if (playing) this.collide();
   }
@@ -290,8 +246,6 @@ export class CombatSystem {
       bossMaxHp: ENEMY_STATS.boss.hp,
       bossPhase: this.boss?.brain.phase ?? 1,
       gateLocked: this.gateLocked,
-      flareWarning: this.flareWarning,
-      flareActive: this.flareActive,
     };
   }
 
@@ -831,87 +785,11 @@ export class CombatSystem {
     p.image.destroy();
   }
 
-  // ── Geysers and flares ─────────────────────────────────────────────────────
-
-  private updateGeysers(playing: boolean): void {
-    const t = this.levelSeconds;
-    for (const g of this.geysers) {
-      const phase = geyserPhase(g.zone, t);
-      // Warning bubble: grows and pulses while the eruption builds.
-      g.bubble.setVisible(phase.state === 'warning');
-      if (phase.state === 'warning') {
-        g.bubble
-          .setScale(1.2 + phase.progress * 2.2 + 0.3 * Math.sin(t * 20))
-          .setAlpha(0.5 + 0.5 * phase.progress);
-        const cycle = Math.floor(t / g.zone.periodSeconds);
-        if (playing && g.warned !== cycle && Math.abs(g.zone.x - this.ship.x) < GAME_WIDTH) {
-          g.warned = cycle;
-          audio.play('geyserWarning');
-        }
-      }
-      const height = geyserHeightAt(g.zone, t);
-      g.column.setVisible(height > 0);
-      if (height > 0) g.column.setDisplaySize(g.zone.width, height);
-      if (playing && inGeyser(g.zone, t, this.ship.x, this.ship.y, tuning.shipHitboxRadius)) {
-        const cycle = Math.floor((t - (g.zone.offsetSeconds ?? 0)) / g.zone.periodSeconds);
-        if (g.hitCycle !== cycle) {
-          g.hitCycle = cycle;
-          this.hitShip({ x: g.zone.x, y: LEVEL_GROUND_Y });
-        }
-      }
-    }
-  }
-
   /** Obstacles that cast flare shadows right now (alive rocks, at their current positions). */
-  private shadowCasters(): { x: number; y: number; radius: number }[] {
+  shadowCasters(): { x: number; y: number; radius: number }[] {
     return this.rocks
       .filter((r) => r.alive)
       .map((r) => ({ x: r.image.x, y: r.image.y, radius: r.spawn.radius }));
-  }
-
-  private updateFlares(playing: boolean): void {
-    this.shadows.clear();
-    this.flareWarning = null;
-    this.flareActive = false;
-    if (this.flares.length === 0) return;
-    const t = this.levelSeconds;
-    const casters = this.shadowCasters();
-    for (const f of this.flares) {
-      const phase = flarePhase(f.zone, t);
-      const near = this.ship.x > f.zone.fromX - 700 && this.ship.x < f.zone.toX;
-      const strength = phase.state === 'active' ? 0.55 : phase.state === 'warning' ? 0.35 : 0.16;
-      // Shadows are always drawn under obstacles in the zone, darker as a flare approaches.
-      for (const c of casters) {
-        if (c.x < f.zone.fromX - c.radius || c.x > f.zone.toX + c.radius) continue;
-        const w = c.radius * SHADOW_WIDTH_FACTOR;
-        this.shadows
-          .fillStyle(0x000000, strength)
-          .fillRect(c.x - w, c.y, w * 2, LEVEL_GROUND_Y - c.y);
-      }
-      if (!near) continue;
-      if (phase.state === 'warning') {
-        this.flareWarning = phase.remaining;
-        const cycle = Math.floor((t - (f.zone.offsetSeconds ?? 0)) / f.zone.periodSeconds);
-        if (playing && f.warnedCycle !== cycle) {
-          f.warnedCycle = cycle;
-          audio.play('flareWarning');
-        }
-      }
-      if (phase.state === 'active') {
-        this.flareActive = true;
-        const inZone = this.ship.x >= f.zone.fromX && this.ship.x < f.zone.toX;
-        const cycle = Math.floor((t - (f.zone.offsetSeconds ?? 0)) / f.zone.periodSeconds);
-        if (
-          playing &&
-          inZone &&
-          f.hitCycle !== cycle &&
-          !isShadowed(this.ship.x, this.ship.y, casters)
-        ) {
-          f.hitCycle = cycle;
-          this.hitShip({ x: this.ship.x, y: 0 });
-        }
-      }
-    }
   }
 
   // ── Collisions ─────────────────────────────────────────────────────────────
@@ -993,7 +871,8 @@ export class CombatSystem {
     }
   }
 
-  private hitShip(from: Vec2): void {
+  /** Damages the ship (shield first, then hull). Also used by geysers and flares. */
+  hitShip(from: Vec2): void {
     const result = this.defense.hit();
     if (result === 'ignored') return;
     audio.play(result === 'shield' ? 'shieldBreak' : 'playerHit');

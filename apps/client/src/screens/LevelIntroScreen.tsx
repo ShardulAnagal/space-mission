@@ -117,10 +117,17 @@ export function LevelIntroScreen() {
                 {coinsTotal} coins
               </li>
               <li>
-                <StarRow earned={3} size="sm" /> All {coinsTotal} coins in {par} or less
+                <StarRow earned={3} size="sm" /> All {coinsTotal} coins in {par} or less, without
+                crashing
                 {planet.combatEnabled ? ', taking at most 1 hit' : ''}
               </li>
             </ul>
+          )}
+          {!planet.isDemo && (
+            <p className="intro-checkpoints" data-testid="intro-checkpoints">
+              Crashed? No problem: you restart at the last checkpoint beacon you passed, and your
+              coins stay collected. Press <kbd>R</kbd> to restart the whole level.
+            </p>
           )}
 
           <div className="intro-best" data-testid="intro-best">

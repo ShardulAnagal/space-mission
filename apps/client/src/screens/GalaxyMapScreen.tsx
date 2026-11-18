@@ -67,6 +67,21 @@ function GalaxyBackdrop() {
   );
 }
 
+/**
+ * A small locked teaser after Kepler-90 for the next galaxy. Purely decorative: not a button,
+ * not focusable, and not counted in any star or level total.
+ */
+function AndromedaTeaser() {
+  return (
+    <div className="map-teaser" data-testid="andromeda-teaser" aria-disabled="true">
+      <span className="map-teaser-title">
+        <LockIcon /> Andromeda: coming soon
+      </span>
+      <span className="map-teaser-text">Weapons unlock in the next galaxy.</span>
+    </div>
+  );
+}
+
 export function GalaxyMapScreen() {
   const navigate = useNavigate();
   const { snapshot, unlockOptions, reviewMode, locksMismatch } = useProgress();
@@ -151,7 +166,14 @@ export function GalaxyMapScreen() {
                     <span className="map-card-title">
                       <span className="map-card-order">{system.order}</span> {system.name}
                     </span>
-                    <span className="map-card-meta">
+                    <span
+                      className="map-card-meta"
+                      title={
+                        system.distanceLightYears > 0
+                          ? `About ${system.distanceLightYears.toLocaleString('en-US')} light-years from Earth`
+                          : undefined
+                      }
+                    >
                       {formatDistance(system.distanceLightYears)}
                     </span>
                     <span className="map-card-stars">
@@ -176,6 +198,7 @@ export function GalaxyMapScreen() {
             );
           })}
         </ol>
+        <AndromedaTeaser />
       </section>
       <p className="map-hint">
         Earn stars and finish every level in a system to travel further. Esc goes back.

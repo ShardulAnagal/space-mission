@@ -17,8 +17,9 @@ describe('client helpers', () => {
 
   it('tags planets from the shared catalogue', () => {
     expect(planetTags(getPlanetById('sol-mercury-demo')!)).toEqual(['Demo', 'MVP']);
-    expect(planetTags(getPlanetById('hr8799-e')!)).toEqual(['Combat', 'MVP']);
-    expect(planetTags(getPlanetById('kepler90-h')!)).toEqual(['Combat']);
+    // The Milky Way has no combat any more, so no planet gets the Combat tag.
+    expect(planetTags(getPlanetById('hr8799-e')!)).toEqual(['MVP']);
+    expect(planetTags(getPlanetById('kepler90-h')!)).toEqual([]);
   });
 
   it('uses a 1600x900 logical resolution', () => {
@@ -35,10 +36,10 @@ describe('client helpers', () => {
 });
 
 describe('formatDistance', () => {
-  it('formats light-years', () => {
+  it('formats light-years short enough for one line', () => {
     expect(formatDistance(0)).toBe('Home');
-    expect(formatDistance(41)).toBe('≈ 41 light-years');
-    expect(formatDistance(2500)).toBe('≈ 2,500 light-years');
+    expect(formatDistance(41)).toBe('≈ 41 ly');
+    expect(formatDistance(2770)).toBe('≈ 2,770 ly');
   });
 });
 

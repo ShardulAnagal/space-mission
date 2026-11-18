@@ -15,6 +15,7 @@ import {
   paintShip,
   paintSparkle,
   paintStreak,
+  withOutline,
 } from '../art/sprites';
 import {
   paintBarrier,
@@ -86,7 +87,13 @@ export const OBSTACLE_FRAME = 160;
 
 function atlasItems(): AtlasItem[] {
   const items: AtlasItem[] = [
-    { name: FRAMES.ship, w: SHIP_SIZE.width, h: SHIP_SIZE.height, paint: paintShip },
+    // Dark outline: the ship stays readable against blue skies (Earth, Neptune, Uranus).
+    {
+      name: FRAMES.ship,
+      w: SHIP_SIZE.width,
+      h: SHIP_SIZE.height,
+      paint: withOutline(paintShip, 1.6, 'rgba(6,8,20,0.95)'),
+    },
     { name: FRAMES.sparkle, w: 32, h: 32, paint: paintSparkle },
     { name: FRAMES.dot, w: 16, h: 16, paint: paintDot },
     { name: FRAMES.streak, w: 96, h: 6, paint: paintStreak },
@@ -114,18 +121,32 @@ function atlasItems(): AtlasItem[] {
       name: `coin-${i}`,
       w: COIN_FRAME,
       h: COIN_FRAME,
-      paint: (c, w, h) => paintCoin(c, w, h, i, COIN_FRAMES),
+      paint: withOutline((c, w, h) => paintCoin(c, w, h, i, COIN_FRAMES), 1.5),
     });
   }
+  // Obstacles get a subtle dark outline so they stand out from backdrops and inside dust storms
+  // (frames are painted at 160 px and scaled down, so 3 px is about 1 px on screen).
   const square = (name: string, paint: (c: CanvasRenderingContext2D, size: number) => void) =>
-    items.push({ name, w: OBSTACLE_FRAME, h: OBSTACLE_FRAME, paint: (c, w) => paint(c, w) });
+    items.push({
+      name,
+      w: OBSTACLE_FRAME,
+      h: OBSTACLE_FRAME,
+      paint: withOutline((c, w) => paint(c, w), 3),
+    });
   for (let v = 0; v < ROCK_VARIANTS; v++) square(`rock-${v}`, (c, s) => paintRock(c, s, v));
   for (let v = 0; v < ICE_VARIANTS; v++) square(`ice-${v}`, (c, s) => paintIce(c, s, v));
   for (let v = 0; v < DEBRIS_VARIANTS; v++) square(`debris-${v}`, (c, s) => paintDebris(c, s, v));
   square('satellite', (c, s) => paintSatellite(c, s));
   for (let v = 0; v < METAL_VARIANTS; v++) square(`metal-${v}`, (c, s) => paintMetal(c, s, v));
-  for (let stage = 1; stage <= 3; stage++)
-    square(`crack-${stage}`, (c, s) => paintCrack(c, s, stage));
+  // Crack overlays (combat drafts) are drawn on top of rocks: no outline.
+  for (let stage = 1; stage <= 3; stage++) {
+    items.push({
+      name: `crack-${stage}`,
+      w: OBSTACLE_FRAME,
+      h: OBSTACLE_FRAME,
+      paint: (c, w) => paintCrack(c, w, stage),
+    });
+  }
   const F = COMBAT_FRAMES;
   items.push(
     { name: F.bolt, w: 34, h: 10, paint: paintBolt },

@@ -32,6 +32,8 @@ function textStyle(
  */
 export class HudScene extends Phaser.Scene {
   private coinText!: Phaser.GameObjects.Text;
+  /** Small crash counter under the coins (3 stars need zero crashes). */
+  private crashText!: Phaser.GameObjects.Text;
   private timerText!: Phaser.GameObjects.Text;
   private parText!: Phaser.GameObjects.Text;
   private planetText!: Phaser.GameObjects.Text;
@@ -64,6 +66,7 @@ export class HudScene extends Phaser.Scene {
     this.shownCountdown = null;
 
     this.coinText = this.add.text(32, 24, '', textStyle(34, '#ffd23f'));
+    this.crashText = this.add.text(34, 66, '', textStyle(20, '#9fb8d9', false));
     this.timerText = this.add
       .text(GAME_WIDTH / 2, 24, '', textStyle(34, '#ffffff'))
       .setOrigin(0.5, 0);
@@ -155,6 +158,14 @@ export class HudScene extends Phaser.Scene {
     const planet = getPlanetById(run.gravityPlanetId);
 
     this.setText(this.coinText, `● ${run.coinsCollected} / ${run.coinsTotal}`);
+    // Crash counter: scored Milky Way levels only (training has no stars; combat drafts end the
+    // run on a crash and show their hull instead).
+    this.crashText.setVisible(!run.isTraining && run.combat === null);
+    this.setText(
+      this.crashText,
+      run.crashes === 0 ? 'No crashes' : `${run.crashes} crash${run.crashes === 1 ? '' : 'es'}`,
+    );
+    this.crashText.setColor(run.crashes === 0 ? '#9fb8d9' : '#ffb27d');
     this.setText(this.timerText, formatRunTime(run.elapsedMs));
     this.parText.setVisible(!run.isTraining);
     this.setText(this.parText, `par ${formatRunTime(run.parTimeSeconds * 1000)}`);
@@ -177,6 +188,7 @@ export class HudScene extends Phaser.Scene {
     if (run.prompt) this.setText(this.promptText, run.prompt);
 
     this.updateCombat(run, time);
+    this.updateFlare(run, time);
     this.updateCountdown(run.countdown);
     this.pauseOverlay.setVisible(run.status === 'paused');
     this.devHud?.update(run, planet?.gravityMultiplier ?? 1, time);
@@ -187,8 +199,6 @@ export class HudScene extends Phaser.Scene {
     const c = run.combat;
     this.heatLabel.setVisible(c !== null);
     this.bossLabel.setVisible(c?.bossActive === true);
-    this.flareText.setVisible(c?.flareWarning != null);
-    this.flareTint.setFillStyle(0xff6a2a, 0);
     if (!c) return;
 
     // Hull pips (hexagons) with the shield as a ring around them.
@@ -260,14 +270,23 @@ export class HudScene extends Phaser.Scene {
       g.lineStyle(2, 0xffffff, 0.6).lineBetween(GAME_WIDTH / 2, 128, GAME_WIDTH / 2, 146);
       this.setText(this.bossLabel, c.bossPhase === 2 ? 'MOTHERSHIP · ENRAGED' : 'MOTHERSHIP');
     }
+  }
 
-    // Flares: a pulsing tint and a countdown, then a bright flash while it burns.
-    if (c.flareWarning !== null) {
+  /** Flares (any level): a pulsing tint and a countdown, then a bright flash while it burns. */
+  private updateFlare(run: RunState, time: number): void {
+    const live = run.status === 'playing' || run.status === 'countdown';
+    this.flareText.setVisible(live && run.flareWarning !== null);
+    this.flareTint.setFillStyle(0xff6a2a, 0);
+    if (!live) return;
+    if (run.flareWarning !== null) {
       const pulse = 0.08 + 0.08 * Math.sin(time / 90);
       this.flareTint.setFillStyle(0xff6a2a, pulse);
-      this.setText(this.flareText, `☀ Flare incoming! ${Math.ceil(c.flareWarning)}`);
+      this.setText(
+        this.flareText,
+        `☀ Flare incoming! ${Math.ceil(run.flareWarning)}  ·  get into a shadow`,
+      );
     }
-    if (c.flareActive) this.flareTint.setFillStyle(0xfff0c0, 0.35);
+    if (run.flareActive) this.flareTint.setFillStyle(0xfff0c0, 0.35);
   }
 
   private setText(text: Phaser.GameObjects.Text, value: string): void {

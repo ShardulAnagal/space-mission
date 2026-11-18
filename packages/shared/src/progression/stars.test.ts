@@ -58,9 +58,25 @@ describe('calculateStars', () => {
   });
 
   it('accepts custom thresholds', () => {
-    const rules = { twoStarCoinPercent: 50, threeStarCoinPercent: 90, threeStarMaxHits: 1 };
+    const rules = {
+      twoStarCoinPercent: 50,
+      threeStarCoinPercent: 90,
+      threeStarMaxCrashes: 0,
+      threeStarMaxHits: 1,
+    };
     expect(calculateStars(run(5, 10, 99_000), level, rules)).toBe(2);
     expect(calculateStars(run(9, 10, 40_000), level, rules)).toBe(3);
+  });
+
+  it('needs zero crashes for 3 stars (and crashes never cost the other stars)', () => {
+    const perfect = { ...run(10, 10, 30_000) };
+    expect(calculateStars({ ...perfect, crashes: 0 }, level)).toBe(3);
+    expect(calculateStars({ ...perfect, crashes: 1 }, level)).toBe(2);
+    expect(calculateStars({ ...run(7, 10, 30_000), crashes: 5 }, level)).toBe(2);
+    expect(calculateStars({ ...run(1, 10, 30_000), crashes: 5 }, level)).toBe(1);
+    // Older clients sent no crash count: treated as 0.
+    expect(calculateStars(perfect, level)).toBe(3);
+    expect(STAR_RULES.threeStarMaxCrashes).toBe(0);
   });
 });
 

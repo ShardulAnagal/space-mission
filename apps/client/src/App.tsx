@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router';
-import { getPlanetById } from '@space-mission/shared';
+import { isDraftLevelId } from '@space-mission/shared';
 import { audio } from './audio/audioManager';
 import { paths } from './paths';
 import { ProgressProvider } from './progress/ProgressProvider';
@@ -59,9 +59,11 @@ function AudioDirector() {
       audio.setMusic('menu');
       return;
     }
-    // Combat levels get the more intense track (the level switches to the boss track itself).
+    // The Milky Way has no combat, so every level gets the gameplay track. Only the dev-only
+    // Andromeda drafts use the combat track (the level switches to the boss track itself).
     const levelId = pathname.slice('/play/'.length);
-    audio.setMusic(getPlanetById(levelId)?.combatEnabled ? 'combat' : 'gameplay');
+    const draft = import.meta.env.DEV && isDraftLevelId(levelId);
+    audio.setMusic(draft ? 'combat' : 'gameplay');
   }, [pathname]);
   return null;
 }
