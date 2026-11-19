@@ -6,9 +6,10 @@
  *   and the first planet of each exoplanet system.
  * - The Milky Way has no combat (`combatEnabled: false` everywhere): flying, coins, dodging and
  *   hazards only. Combat (Phase 5) is parked as Andromeda drafts for the next galaxy.
- * - Star thresholds (`starsRequiredToUnlock`: 7 / 9 / 11 / 13) are set so a casual player who
- *   mostly earns 1–2 stars can keep going; they will be revisited with playtest data and again
- *   once every level exists. Unlocks are computed, never stored, so changing them is safe.
+ * - Star thresholds are computed, not hand-set: `floor(STAR_THRESHOLD_FACTOR × playable
+ *   star-earning levels before the system)` (see withStarThresholds). A casual player who mostly
+ *   earns 1–2 stars can keep going, and the numbers stay right as levels are added. To be
+ *   revisited with playtest data. Unlocks are computed, never stored, so changing them is safe.
  * - Gravity multipliers for Solar System bodies are real surface gravity relative to Earth.
  *   Exoplanet values are rounded estimates or gameplay choices (see `gravitySource`).
  * - Facts for the 12 MVP stages, gravity and every system distance were checked against NASA
@@ -152,7 +153,7 @@ const hr8799: StarSystem = {
   order: 2,
   description: 'A bright young star circled by four giant planets and two debris belts.',
   distanceLightYears: 135,
-  starsRequiredToUnlock: 7,
+  starsRequiredToUnlock: 0, // computed below (withStarThresholds)
   combatEnabled: false,
   enemyTypes: [],
   palette: { background: '#120a24', primary: '#b65cff', secondary: '#ff8a5c', accent: '#7ef9ff' },
@@ -172,31 +173,34 @@ const hr8799: StarSystem = {
       id: 'hr8799-d',
       name: 'HR 8799 d',
       shortName: 'd',
+      inMvp: true,
       gravityMultiplier: 1.6,
       gravitySource: 'gameplay',
       combatEnabled: false,
-      hazard: 'Glowing heat plumes.',
-      fact: 'The HR 8799 planets are still hot from their formation, so they glow in infrared light.',
+      hazard: 'The dense inner belt: debris streams at mixed speeds.',
+      fact: 'HR 8799 d is a gas giant about 10 times the mass of Jupiter. It was found in 2008 by taking pictures of its star, and it takes about 101 years to circle it, 24 times farther out than Earth is from the Sun.',
     },
     {
       id: 'hr8799-c',
       name: 'HR 8799 c',
       shortName: 'c',
+      inMvp: true,
       gravityMultiplier: 1.5,
       gravitySource: 'gameplay',
       combatEnabled: false,
-      hazard: 'Dense debris streams.',
-      fact: 'Each of the four HR 8799 giants is estimated to be several times the mass of Jupiter.',
+      hazard: 'The calm gap between the belts: huge slow chunks.',
+      fact: 'HR 8799 c is a gas giant about 10 times the mass of Jupiter, also photographed in 2008. It orbits 38 times farther from its star than Earth does from the Sun, so one of its years lasts about 189 of ours.',
     },
     {
       id: 'hr8799-b',
       name: 'HR 8799 b',
       shortName: 'b',
+      inMvp: true,
       gravityMultiplier: 1.4,
       gravitySource: 'gameplay',
       combatEnabled: false,
-      hazard: 'The outer debris belt.',
-      fact: 'HR 8799 b is the outermost known planet of the system, orbiting roughly 68 times farther from its star than Earth is from the Sun.',
+      hazard: 'The outer belt: big ice chunks and fast streams.',
+      fact: 'HR 8799 b is the outermost of the four giants and about 7 times the mass of Jupiter. It orbits 68 times farther from its star than Earth is from the Sun, so one orbit takes about 466 years.',
     },
   ]),
 };
@@ -208,7 +212,7 @@ const cancri55: StarSystem = {
   order: 3,
   description: 'An orange star with a lava world and a distant red-dwarf companion.',
   distanceLightYears: 41,
-  starsRequiredToUnlock: 9,
+  starsRequiredToUnlock: 0, // computed below (withStarThresholds)
   combatEnabled: false,
   enemyTypes: [],
   palette: { background: '#1f0a12', primary: '#ff6b35', secondary: '#ff4d8d', accent: '#ffe66d' },
@@ -274,7 +278,7 @@ const trappist1: StarSystem = {
   order: 4,
   description: 'A dim, flaring red dwarf with seven Earth-sized worlds packed close together.',
   distanceLightYears: 40,
-  starsRequiredToUnlock: 11,
+  starsRequiredToUnlock: 0, // computed below (withStarThresholds)
   combatEnabled: false,
   enemyTypes: [],
   palette: { background: '#160606', primary: '#c0392b', secondary: '#e67e22', accent: '#f9e79f' },
@@ -361,7 +365,7 @@ const kepler90: StarSystem = {
   description:
     'A Sun-like star with eight planets: a mirror of our Solar System, and the Milky Way finale.',
   distanceLightYears: 2770,
-  starsRequiredToUnlock: 13,
+  starsRequiredToUnlock: 0, // computed below (withStarThresholds)
   combatEnabled: false,
   enemyTypes: [],
   palette: { background: '#05121a', primary: '#1abc9c', secondary: '#f1c40f', accent: '#ecf0f1' },
@@ -450,13 +454,33 @@ const kepler90: StarSystem = {
   ]),
 };
 
+/**
+ * Stars needed to enter a system, per playable star-earning level before it (1.25: an average of
+ * a little over one star per level). The previous system must also be completed.
+ */
+export const STAR_THRESHOLD_FACTOR = 1.25;
+
+/**
+ * Sets every system's `starsRequiredToUnlock` from the catalogue: floor(1.25 × the number of
+ * playable (`inMvp`), star-earning (non-demo) levels in all earlier systems). The first system
+ * needs none. With every Milky Way level built: 0, 7, 12, 18, 27.
+ */
+export function withStarThresholds(systems: readonly StarSystem[]): StarSystem[] {
+  let levelsBefore = 0;
+  return systems.map((system) => {
+    const starsRequiredToUnlock = Math.floor(STAR_THRESHOLD_FACTOR * levelsBefore);
+    levelsBefore += system.planets.filter((p) => p.inMvp && !p.isDemo).length;
+    return { ...system, starsRequiredToUnlock };
+  });
+}
+
 /** The Milky Way: the only galaxy in scope. */
 export const MILKY_WAY: Galaxy = {
   id: 'milky-way',
   name: 'Milky Way',
   order: 1,
   inScope: true,
-  systems: [solarSystem, hr8799, cancri55, trappist1, kepler90],
+  systems: withStarThresholds([solarSystem, hr8799, cancri55, trappist1, kepler90]),
 };
 
 /**

@@ -17,6 +17,7 @@ import type {
   PatrolPath,
   TutorialAction,
   TutorialPrompt,
+  WellZone,
   WindZone,
 } from './levelTypes.js';
 
@@ -133,6 +134,18 @@ export function geyser(
     eruptSeconds: options.erupt ?? 1.6,
     ...(options.offset ? { offsetSeconds: options.offset } : {}),
   };
+}
+
+/** A gravity well at (x, y) with the given ring radius and peak pull (px/s²). */
+export function well(
+  id: string,
+  x: number,
+  y: number,
+  radius: number,
+  strength: number,
+  options: { gust?: Gust } = {},
+): WellZone {
+  return { type: 'well', id, x, y, radius, strength, ...options };
 }
 
 /** A star-flare zone between fromX and toX. */

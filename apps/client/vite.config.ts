@@ -51,7 +51,8 @@ export default defineConfig(({ command }) => ({
     strictPort: true,
     proxy: {
       // Forward API calls to the Fastify server so the browser sees a single origin.
-      '/api': 'http://127.0.0.1:3000',
+      // API_PROXY_TARGET lets a second dev instance use another server port.
+      '/api': process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:3000',
     },
   },
   build: {

@@ -8,6 +8,7 @@ import type { FastifyInstance } from 'fastify';
 import {
   ANDROMEDA_DRAFTS,
   getLevel,
+  getMvpPlanets,
   type LevelRecord,
   type MergeResponse,
   type RunResponse,
@@ -38,20 +39,8 @@ function perfect(levelId: string): LevelRecord {
   };
 }
 
-const ORDER = [
-  'sol-mercury-demo',
-  'sol-venus-demo',
-  'sol-earth',
-  'sol-mars',
-  'sol-jupiter',
-  'sol-saturn',
-  'sol-uranus',
-  'sol-neptune',
-  'hr8799-e',
-  '55cnc-e',
-  'trappist1-b',
-  'kepler90-b',
-];
+/** Every playable stage in play order (grows as levels are built). */
+const ORDER = getMvpPlanets().map((p) => p.id);
 
 /** Unlocks every MVP level up to (not including) `upTo` via a guest merge. */
 async function unlockUpTo(c: Client, upTo: string) {
@@ -160,6 +149,53 @@ describe('no combat in the Milky Way', () => {
       collectedCoinIds: [],
     });
     expect(tooFast.json().error.code).toBe('TIME_TOO_FAST');
+  });
+});
+
+/** Levels added after the first 12 stages (the complete-Milky-Way work). */
+const NEW_LEVELS = ORDER.filter(
+  (id) =>
+    !id.startsWith('sol-') && !['hr8799-e', '55cnc-e', 'trappist1-b', 'kepler90-b'].includes(id),
+);
+
+describe('the new Milky Way levels', () => {
+  beforeEach(() => unlockUpTo(client, ORDER.at(-1)!));
+
+  it.each(NEW_LEVELS)('accepts an honest run on %s and computes its stars', async (levelId) => {
+    const level = getLevel(levelId);
+    if (!level) throw new Error(levelId);
+    const response = await client.post('/api/runs', {
+      levelId,
+      timeMs: level.parTimeSeconds * 1000 - 500,
+      collectedCoinIds: level.coins.map((c) => c.id),
+      crashes: 0,
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json<RunResponse>().result.stars).toBe(3);
+  });
+
+  it.each(NEW_LEVELS)('rejects impossible runs on %s', async (levelId) => {
+    const level = getLevel(levelId);
+    if (!level) throw new Error(levelId);
+    const tooFast = await client.post('/api/runs', {
+      levelId,
+      timeMs: level.minPlausibleTimeSeconds * 1000 - 1,
+      collectedCoinIds: [],
+    });
+    expect(tooFast.json().error.code).toBe('TIME_TOO_FAST');
+    const badCoin = await client.post('/api/runs', {
+      levelId,
+      timeMs: level.parTimeSeconds * 1000,
+      collectedCoinIds: ['c99'],
+    });
+    expect(badCoin.json().error.code).toBe('INVALID_COIN_ID');
+    const hits = await client.post('/api/runs', {
+      levelId,
+      timeMs: level.parTimeSeconds * 1000,
+      collectedCoinIds: [],
+      hitsTaken: 1,
+    });
+    expect(hits.json().error.code).toBe('INVALID_HITS');
   });
 });
 

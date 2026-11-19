@@ -6,6 +6,7 @@ import {
   getLevel,
   getPlanetById,
   getPlanetPalette,
+  hazardSpan,
   LEVEL_GROUND_Y,
   LEVEL_HEIGHT,
   patrolPosition,
@@ -107,10 +108,23 @@ function draftFor(levelId: string) {
 }
 
 /**
- * Planets with no solid surface: their floor is drawn as a glowing cloud deck. HR 8799 e is a
- * gas giant too (about 10 Jupiter masses), so it gets the same look.
+ * Planets with no solid surface: their floor is drawn as a glowing cloud deck. All four HR 8799
+ * giants and 55 Cancri b, c, f and d are gas giants too (NASA), so they get the same look.
  */
-const GAS_GIANTS = new Set(['sol-jupiter', 'sol-saturn', 'sol-uranus', 'sol-neptune', 'hr8799-e']);
+const GAS_GIANTS = new Set([
+  'sol-jupiter',
+  'sol-saturn',
+  'sol-uranus',
+  'sol-neptune',
+  'hr8799-e',
+  'hr8799-d',
+  'hr8799-c',
+  'hr8799-b',
+  '55cnc-b',
+  '55cnc-c',
+  '55cnc-f',
+  '55cnc-d',
+]);
 
 /** How far ahead (px) the HUD announces a hazard. */
 const WARNING_DISTANCE = 1100;
@@ -118,9 +132,10 @@ const WARNING_DISTANCE = 1100;
 /** "Wind ahead →" style heads-up for the next hazard within WARNING_DISTANCE, else null. */
 function hazardWarning(hazards: readonly Hazard[] | undefined, x: number): string | null {
   for (const zone of hazards ?? []) {
-    const start = zone.type === 'geyser' ? zone.x - zone.width / 2 : zone.fromX;
+    const start = hazardSpan(zone)[0];
     const ahead = start - x;
     if (ahead <= 0 || ahead > WARNING_DISTANCE) continue;
+    if (zone.type === 'well') return 'Gravity well ahead: it pulls you in';
     if (zone.type === 'dust') return 'Dust storm ahead';
     if (zone.type === 'geyser') return 'Lava geysers ahead';
     if (zone.type === 'flare') return 'Flare zone ahead: find shadows';

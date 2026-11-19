@@ -30,7 +30,7 @@ describe('validateCompletedRun', () => {
 
   it('rejects unknown and coming-soon levels', () => {
     expect(code({ levelId: 'nope' })).toBe('UNKNOWN_LEVEL');
-    expect(code({ levelId: 'hr8799-d' })).toBe('LEVEL_NOT_PLAYABLE');
+    expect(code({ levelId: 'kepler90-h' })).toBe('LEVEL_NOT_PLAYABLE');
   });
 
   it('rejects times faster than the level allows, including exactly at the boundary', () => {

@@ -1,5 +1,5 @@
 /**
- * Difficulty report: simple, explainable numbers per level, used to check the Milky Way's
+ * Difficulty report (a heuristic: human playtests decide): simple, explainable numbers per level, used to check the Milky Way's
  * difficulty curve (see docs/GDD.md, "Difficulty curve") in a unit test and printed by
  * `npm run report:difficulty`. Pure, so it runs anywhere.
  *
@@ -55,6 +55,12 @@ export interface DifficultyReport {
 function hazardWeight(level: LevelDefinition): number {
   let total = 0;
   for (const zone of level.hazards ?? []) {
+    if (zone.type === 'well') {
+      // Bigger, stronger and pulsing wells bend the path more.
+      const pulsing = zone.gust ? 1 + (1 - zone.gust.minFactor) * 0.5 : 1;
+      total += (zone.strength / 400) * (zone.radius / 250) * pulsing;
+      continue;
+    }
     const screens = zone.type === 'geyser' ? 0 : (zone.toX - zone.fromX) / SCREEN;
     if (zone.type === 'wind') {
       const band = ((zone.bottom ?? LEVEL_GROUND_Y) - (zone.top ?? 0)) / LEVEL_GROUND_Y;

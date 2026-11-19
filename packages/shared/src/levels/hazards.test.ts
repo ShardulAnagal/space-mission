@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { dust, flare, geyser, wind } from './builders.js';
+import { coins, dust, flare, geyser, well, wind } from './builders.js';
+import { DEFAULT_LEVEL_START, HAZARD_LIMITS, type LevelDefinition } from './levelTypes.js';
+import { validateLevel } from './validateLevel.js';
 import {
   dustDensityAt,
   fastestPossibleSeconds,
@@ -11,6 +13,9 @@ import {
   gustFactor,
   rampWeight,
   stepDrift,
+  WELL_PEAK_WEIGHT,
+  wellPull,
+  wellWeight,
   windAt,
 } from './hazards.js';
 
@@ -173,5 +178,87 @@ describe('flares', () => {
     expect(isShadowed(2060, 600, rocks)).toBe(true);
     expect(isShadowed(2070, 600, rocks)).toBe(false); // beyond 0.8 × radius
     expect(isShadowed(2000, 200, rocks)).toBe(false); // above the rock
+  });
+});
+
+describe('gravity wells', () => {
+  const w = well('w1', 2000, 450, 250, 400);
+
+  it('pulls towards the centre, fading to zero at the ring and at the centre', () => {
+    expect(wellWeight(0)).toBe(0);
+    expect(wellWeight(1)).toBe(0);
+    expect(wellWeight(1.5)).toBe(0);
+    expect(wellWeight(0.5)).toBeGreaterThan(0);
+    const left = wellPull(w, 1850, 450, 0);
+    expect(left.x).toBeGreaterThan(0); // towards the centre (rightwards)
+    expect(left.y).toBeCloseTo(0, 6);
+    const above = wellPull(w, 2000, 300, 0);
+    expect(above.y).toBeGreaterThan(0); // downwards, towards the centre
+    expect(wellPull(w, 2000, 450, 0)).toEqual({ x: 0, y: 0 });
+    expect(wellPull(w, 2300, 450, 0)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('never pulls harder than its strength (peak exactly at the core edge)', () => {
+    let peak = 0;
+    for (let d = 1; d < 250; d += 1) {
+      const p = wellPull(w, 2000 - d, 450, 0);
+      peak = Math.max(peak, Math.hypot(p.x, p.y));
+    }
+    expect(peak).toBeLessThanOrEqual(400 + 1e-9);
+    expect(peak).toBeGreaterThan(390);
+    expect(WELL_PEAK_WEIGHT).toBeGreaterThan(0);
+  });
+
+  it('pulses with a gust but never pushes away', () => {
+    const pulsing = well('w2', 2000, 450, 250, 400, { gust: { periodSeconds: 4, minFactor: 0.2 } });
+    const strengths = [0, 1, 2, 3].map((t) => wellPull(pulsing, 1900, 450, t).x);
+    expect(Math.min(...strengths)).toBeGreaterThan(0);
+    expect(Math.max(...strengths)).toBeGreaterThan(Math.min(...strengths));
+  });
+
+  it('adds to the wind push, so the ship drifts but can always escape', () => {
+    expect(windAt([w], 1850, 450, 0).x).toBeCloseTo(wellPull(w, 1850, 450, 0).x, 9);
+    // Drift settles at pull ÷ damping: the strongest allowed well stays slower than the ship.
+    const terminal = HAZARD_LIMITS.maxWellPull / HAZARD_LIMITS.referenceDriftDamping;
+    expect(terminal).toBeLessThan(560 * 0.65);
+  });
+
+  it('counts a well pulling forwards in the fastest possible time', () => {
+    const base: LevelDefinition = {
+      id: 'well-test',
+      width: 4000,
+      start: DEFAULT_LEVEL_START,
+      finish: { x: 3750, width: 60 },
+      coins: coins([[800, 400]]),
+      asteroids: [],
+      parTimeSeconds: 30,
+      minPlausibleTimeSeconds: 5,
+    };
+    expect(fastestPossibleSeconds({ ...base, hazards: [w] })).toBeLessThan(
+      fastestPossibleSeconds(base),
+    );
+  });
+
+  it('is validated: radius, pull, pulse and placement', () => {
+    const base: LevelDefinition = {
+      id: 'well-test',
+      width: 4000,
+      start: DEFAULT_LEVEL_START,
+      finish: { x: 3750, width: 60 },
+      coins: coins([[800, 400]]),
+      asteroids: [],
+      parTimeSeconds: 30,
+      minPlausibleTimeSeconds: 5,
+    };
+    const check = (zone: ReturnType<typeof well>) =>
+      validateLevel({ ...base, hazards: [zone] }).join();
+    expect(check(w)).toBe('');
+    expect(check(well('a', 2000, 450, 50, 300))).toContain('radius');
+    expect(check(well('a', 2000, 450, 250, 2000))).toContain('pull');
+    expect(
+      check(well('a', 2000, 450, 250, 300, { gust: { periodSeconds: 4, minFactor: -0.5 } })),
+    ).toContain('never pushes');
+    expect(check(well('a', 500, 450, 250, 300))).toContain('too close to the start');
+    expect(check(well('a', 3700, 450, 250, 300))).toContain('past the finish');
   });
 });

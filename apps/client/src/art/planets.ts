@@ -143,6 +143,15 @@ export const PLANET_ART: Readonly<Record<string, PlanetArt>> = {
     atmosphere: { colour: '#b48cff', strength: 0.9 },
     seed: 103,
   },
+  /** HR 8799 b: the outermost giant, cold and pale next to the outer debris belt. */
+  hrGiantOuter: {
+    stops: ['#2a2a5a', '#5a6aa8', '#a8b8e8', '#e8eeff'],
+    pattern: 'bands',
+    bands: 9,
+    detail: 1.3,
+    atmosphere: { colour: '#b8c8ff', strength: 0.8 },
+    seed: 104,
+  },
   lava: {
     stops: ['#1a0d0a', '#3a1d14', '#ff9a2a'],
     pattern: 'lava',
@@ -214,6 +223,9 @@ export const PLANET_ART_BY_ID: Readonly<Record<string, keyof typeof PLANET_ART>>
   'sol-uranus': 'uranus',
   'sol-neptune': 'neptune',
   'hr8799-e': 'hrGiant',
+  'hr8799-d': 'hrGiantB',
+  'hr8799-c': 'hrGiantC',
+  'hr8799-b': 'hrGiantOuter',
   '55cnc-e': 'lava',
   'trappist1-b': 'trappistB',
   'kepler90-b': 'keplerB',

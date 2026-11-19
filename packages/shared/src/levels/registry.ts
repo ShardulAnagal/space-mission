@@ -1,6 +1,9 @@
 /** Maps catalogue planet ids to their level definitions. */
 import type { LevelId } from '../types.js';
 import { cancri55e } from './data/55cnc-e.js';
+import { hr8799b } from './data/hr8799-b.js';
+import { hr8799c } from './data/hr8799-c.js';
+import { hr8799d } from './data/hr8799-d.js';
 import { hr8799e } from './data/hr8799-e.js';
 import { kepler90b } from './data/kepler90-b.js';
 import { earth } from './data/sol-earth.js';
@@ -24,6 +27,9 @@ const ALL_LEVELS: readonly LevelDefinition[] = [
   uranus,
   neptune,
   hr8799e,
+  hr8799d,
+  hr8799c,
+  hr8799b,
   cancri55e,
   trappist1b,
   kepler90b,

@@ -77,7 +77,7 @@ describe('normally-locked levels', () => {
     const body = (await client.get('/api/progress')).json<ProgressResponse>();
     expect(body.unlocks.levels['kepler90-b']).toBe('unlocked');
     expect(body.unlocks.levels['sol-venus-demo']).toBe('unlocked');
-    expect(body.unlocks.levels['hr8799-d']).toBe('coming-soon');
+    expect(body.unlocks.levels['kepler90-h']).toBe('coming-soon');
     expect(body.unlocks.systems.kepler90?.unlocked).toBe(true);
   });
 
@@ -99,7 +99,7 @@ describe.each(modes)('other validation rules ($name)', ({ app }) => {
     ['unknown level', { ...validRun('sol-earth'), levelId: 'pluto' }, 'UNKNOWN_LEVEL'],
     [
       'coming-soon planet',
-      { ...runFor('sol-earth', 0), levelId: 'hr8799-d' },
+      { ...runFor('sol-earth', 0), levelId: 'kepler90-h' },
       'LEVEL_NOT_PLAYABLE',
     ],
     [

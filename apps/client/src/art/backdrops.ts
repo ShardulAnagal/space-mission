@@ -125,6 +125,43 @@ export const BACKDROPS: Readonly<Record<string, Backdrop>> = {
     near: 'dust',
     nearColour: '#d8c8ff',
   },
+  'hr8799-d': {
+    sky: { top: '#0a0618', bottom: '#4a1a32', topAlpha: 0.6, bottomAlpha: 0.5 },
+    stars: 1,
+    star: 'hr8799',
+    sun: { x: 1400, y: 140, r: 58, scroll: 0.015 },
+    planet: { art: 'hrGiantB', horizon: true, x: 820, y: 1690, r: 1150, scroll: 0.03 },
+    moons: [
+      { art: 'hrGiant', x: 320, y: 220, r: 110, scroll: 0.04 },
+      { art: 'hrGiantC', x: 960, y: 150, r: 60, scroll: 0.05 },
+    ],
+    near: 'dust',
+    nearColour: '#ffc8b8',
+  },
+  'hr8799-c': {
+    sky: { top: '#08061c', bottom: '#2a1a5a', topAlpha: 0.6, bottomAlpha: 0.5 },
+    stars: 1,
+    star: 'hr8799',
+    sun: { x: 1420, y: 150, r: 46, scroll: 0.015 },
+    planet: { art: 'hrGiantC', horizon: true, x: 780, y: 1700, r: 1150, scroll: 0.03 },
+    moons: [
+      { art: 'hrGiantB', x: 1080, y: 190, r: 90, scroll: 0.045 },
+      { art: 'hrGiantOuter', x: 300, y: 150, r: 50, scroll: 0.05 },
+    ],
+    near: 'none',
+    nearColour: '#d8c8ff',
+  },
+  'hr8799-b': {
+    sky: { top: '#060818', bottom: '#1a2a4a', topAlpha: 0.6, bottomAlpha: 0.5 },
+    stars: 1,
+    // The farthest giant: the white star is small, and the outer belt glitters as ice.
+    star: 'hr8799',
+    sun: { x: 1440, y: 130, r: 34, scroll: 0.015 },
+    planet: { art: 'hrGiantOuter', horizon: true, x: 820, y: 1700, r: 1150, scroll: 0.03 },
+    moons: [{ art: 'hrGiantC', x: 1060, y: 210, r: 70, scroll: 0.045 }],
+    near: 'ice',
+    nearColour: '#d8e4ff',
+  },
   '55cnc-e': {
     sky: { top: '#1a0606', bottom: '#5a1a0a', topAlpha: 0.65, bottomAlpha: 0.6 },
     stars: 0.5,

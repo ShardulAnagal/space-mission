@@ -13,7 +13,7 @@
 // Each run: title → galaxy → Solar System → plays Mercury for real with the keyboard → results
 // (saved locally, Venus unlocks) → leaderboards, level intro leaderboard, log in, create account
 // (calm "Online features are unavailable right now") → Settings → then, with a save that has
-// every level completed, opens all 12 levels. Run B also checks "Copy my results".
+// every level completed, opens every playable level. Run B also checks "Copy my results".
 //
 // Usage: node scripts/smoke-offline.mjs [--only A|B] [--out ./smoke-output/offline]
 import { execFileSync } from 'node:child_process';
@@ -35,20 +35,9 @@ const only = option('--only', '');
 const outDir = path.resolve(option('--out', path.join(root, 'smoke-output/offline')));
 await mkdir(outDir, { recursive: true });
 
-const LEVELS = [
-  'sol-mercury-demo',
-  'sol-venus-demo',
-  'sol-earth',
-  'sol-mars',
-  'sol-jupiter',
-  'sol-saturn',
-  'sol-uranus',
-  'sol-neptune',
-  'hr8799-e',
-  '55cnc-e',
-  'trappist1-b',
-  'kepler90-b',
-];
+// Every playable stage, in play order, from the shared catalogue (built by `npm run build`).
+const { getMvpPlanets } = await import('../packages/shared/dist/index.js');
+const LEVELS = getMvpPlanets().map((planet) => planet.id);
 const OFFLINE_TEXT = 'Online features are unavailable right now';
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -284,7 +273,7 @@ async function runCase({ name, dir, prefix, spa, iframe, hash, strict, maxApiReq
       `${apiRequests.length} API requests (max ${maxApiRequests}): ${apiRequests.slice(0, 5).join(', ')}`,
     );
     console.log(
-      `${name}: all screens calm, Mercury played, 12 levels opened, ${apiRequests.length} API request(s)`,
+      `${name}: all screens calm, Mercury played, ${LEVELS.length} levels opened, ${apiRequests.length} API request(s)`,
     );
   } catch (error) {
     problems.push(`[smoke] ${error instanceof Error ? error.message : String(error)}`);

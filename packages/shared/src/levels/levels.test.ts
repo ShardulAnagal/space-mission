@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getMvpPlanets, getPlanetById } from '../catalogueQueries.js';
+import { getMvpPlanets, getPlanetById, getStarSystems } from '../catalogueQueries.js';
 import {
   boss,
   checkpoint,
@@ -26,7 +26,7 @@ describe('level registry', () => {
       .filter((planet) => !getLevel(planet.id))
       .map((p) => p.id);
     expect(missing).toEqual([]);
-    expect(getAllLevels()).toHaveLength(12);
+    expect(getAllLevels().length).toBeGreaterThanOrEqual(12);
   });
 
   it('only registers levels for MVP catalogue planets', () => {
@@ -42,7 +42,7 @@ describe('level registry', () => {
 
   it('returns undefined for planets without a level', () => {
     expect(getLevel('sol-earth')?.id).toBe('sol-earth');
-    expect(getLevel('hr8799-d')).toBeUndefined();
+    expect(getLevel('kepler90-h')).toBeUndefined();
     expect(getLevel('toString')).toBeUndefined();
   });
 
@@ -73,11 +73,11 @@ const scored = getAllLevels().filter((l) => !getPlanetById(l.id)?.isDemo);
 
 describe('Milky Way levels', () => {
   it.each(scored.map((level) => [level.id, level] as const))(
-    '%s has 2–3 checkpoints, left to right, each before the gate',
+    '%s has 2–4 checkpoints, left to right, each before the gate',
     (_id, level) => {
       const cps = level.checkpoints ?? [];
       expect(cps.length).toBeGreaterThanOrEqual(2);
-      expect(cps.length).toBeLessThanOrEqual(3);
+      expect(cps.length).toBeLessThanOrEqual(4);
       // Safety (clear of rock paths and hazards) is enforced by validateLevel, run above.
     },
   );
@@ -85,7 +85,7 @@ describe('Milky Way levels', () => {
   it('keeps every level about as long as the Solar System levels', () => {
     for (const level of scored) {
       expect(level.width, level.id).toBeGreaterThanOrEqual(5800);
-      expect(level.width, level.id).toBeLessThanOrEqual(8600);
+      expect(level.width, level.id).toBeLessThanOrEqual(9400);
     }
   });
 
@@ -158,30 +158,73 @@ describe('Milky Way levels', () => {
   });
 });
 
-describe('difficulty curve', () => {
+/**
+ * The rising sawtooth from docs/LEVELS-MILKY-WAY.md, for every built, star-earning level. Rules
+ * that need a system's last level or average apply only once the system is complete.
+ */
+describe('difficulty curve (rising sawtooth)', () => {
   const score = (id: string) => difficultyReport(getLevel(id)!).score;
-  const sol = ['sol-earth', 'sol-mars', 'sol-jupiter', 'sol-saturn', 'sol-uranus', 'sol-neptune'];
-  const exo = ['hr8799-e', '55cnc-e', 'trappist1-b', 'kepler90-b'];
+  const systems = getStarSystems().map((system) => {
+    const starLevels = system.planets.filter((p) => !p.isDemo);
+    const built = starLevels.filter((p) => getLevel(p.id)).map((p) => p.id);
+    return { id: system.id, built, complete: built.length === starLevels.length };
+  });
+  const avg = (ids: string[]) => ids.reduce((sum, id) => sum + score(id), 0) / ids.length;
 
-  it('ramps up gently through the Solar System, with Saturn as a breather', () => {
+  it.each(systems.filter((s) => s.built.length > 0).map((s) => [s.id, s] as const))(
+    '%s: first level easiest, last hardest, rising with at most one breather (5+ levels)',
+    (_id, system) => {
+      const scores = system.built.map(score);
+      const first = scores[0]!;
+      expect(Math.min(...scores), `${system.id} first`).toBe(first);
+      const dips = scores
+        .map((value, i) => (i > 0 && value < scores[i - 1]! ? i : -1))
+        .filter((i) => i >= 0);
+      if (system.complete) {
+        expect(Math.max(...scores), `${system.id} last`).toBe(scores.at(-1));
+        const allowed = system.built.length >= 5 ? 1 : 0;
+        expect(dips.length, `${system.id} breathers at ${dips}`).toBeLessThanOrEqual(allowed);
+        // A breather is never the first or the last step.
+        for (const i of dips) {
+          expect(i, system.id).toBeGreaterThan(1);
+          expect(i, system.id).toBeLessThan(system.built.length - 1);
+        }
+      } else {
+        expect(dips.length, `${system.id} (partly built) breathers`).toBeLessThanOrEqual(1);
+      }
+    },
+  );
+
+  it.each(systems.slice(1).map((s, i) => [s.id, systems[i]!, s] as const))(
+    '%s starts harder than the previous system starts, and easier than it ends',
+    (_id, previous, system) => {
+      if (system.built.length === 0 || previous.built.length === 0) return;
+      const first = score(system.built[0]!);
+      expect(first).toBeGreaterThan(score(previous.built[0]!));
+      if (previous.complete) expect(first).toBeLessThan(score(previous.built.at(-1)!));
+    },
+  );
+
+  it.each(systems.slice(1).map((s, i) => [s.id, systems[i]!, s] as const))(
+    '%s has a higher average than the previous system (when both are complete)',
+    (_id, previous, system) => {
+      if (!previous.complete || !system.complete) return;
+      expect(avg(system.built)).toBeGreaterThan(avg(previous.built));
+    },
+  );
+
+  it('keeps Earth the easiest level, and Kepler-90 h the hardest once it exists', () => {
+    const all = scored.map((l) => difficultyReport(l).score);
+    expect(Math.min(...all)).toBe(score('sol-earth'));
+    if (getLevel('kepler90-h')) expect(Math.max(...all)).toBe(score('kepler90-h'));
+  });
+
+  it('keeps the Solar System curve: Saturn a breather after Jupiter, Neptune its finale', () => {
     expect(score('sol-earth')).toBeLessThan(score('sol-mars'));
     expect(score('sol-mars')).toBeLessThan(score('sol-jupiter'));
-    // After heavy Jupiter, Saturn is easier; then Uranus and Neptune climb again.
     expect(score('sol-saturn')).toBeLessThan(score('sol-jupiter'));
     expect(score('sol-saturn')).toBeLessThan(score('sol-uranus'));
     expect(score('sol-uranus')).toBeLessThan(score('sol-neptune'));
-    // Earth is the easiest scored level; Neptune is the Solar System finale.
-    expect(Math.min(...scored.map((l) => difficultyReport(l).score))).toBe(score('sol-earth'));
-    expect(Math.max(...sol.map(score))).toBe(score('sol-neptune'));
-  });
-
-  it('welcomes the player to a new star system, then climbs to the Kepler-90 b finale', () => {
-    // HR 8799 e, the first world outside the Solar System, is easier than Neptune before it.
-    expect(score('hr8799-e')).toBeLessThan(score('sol-neptune'));
-    for (let i = 1; i < exo.length; i++) {
-      expect(score(exo[i - 1]!), exo[i]).toBeLessThan(score(exo[i]!));
-    }
-    expect(Math.max(...scored.map((l) => difficultyReport(l).score))).toBe(score('kepler90-b'));
   });
 
   it('reports the numbers the table needs', () => {

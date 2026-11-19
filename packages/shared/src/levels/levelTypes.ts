@@ -149,7 +149,28 @@ export interface FlareZone {
   offsetSeconds?: number;
 }
 
-export type Hazard = WindZone | DustZone | GeyserZone | FlareZone;
+/**
+ * A gravity well (55 Cancri): a circular zone, drawn with a ring at its edge and a swirl inside,
+ * that pulls the ship towards its centre. The pull is strongest a little way in and fades to
+ * zero at the ring and at the very centre, so it bends the ship's path without ever holding it.
+ * Like wind, the pull acts on the ship's drift velocity, which settles at pull ÷ damping, always
+ * weaker than the ship's own top speed.
+ */
+export interface WellZone {
+  type: 'well';
+  id: string;
+  /** Centre, px. */
+  x: number;
+  y: number;
+  /** Radius of the ring, px: no pull outside it. */
+  radius: number;
+  /** Peak pull, px/s² (at most HAZARD_LIMITS.maxWellPull). */
+  strength: number;
+  /** Optional pulsing (the strength swings between minFactor and 1 as a sine wave). */
+  gust?: Gust;
+}
+
+export type Hazard = WindZone | DustZone | GeyserZone | FlareZone | WellZone;
 
 /** Enemy types that come in waves (the boss is placed separately). */
 export type WaveEnemyType = 'scout' | 'shooter' | 'kamikaze' | 'swarm';
@@ -271,6 +292,13 @@ export const HAZARD_LIMITS = {
   minFlareWarningSeconds: 2,
   /** In a flare zone, shadows (static obstacles) are at most this far apart. */
   maxShadowGapPx: 1000,
+  /**
+   * Strongest gravity-well pull, px/s². Its drift settles at 650 ÷ 2 = 325 px/s, well under the
+   * ship's 560 px/s, so the ship can always fly out.
+   */
+  maxWellPull: 650,
+  minWellRadius: 120,
+  maxWellRadius: 420,
 } as const;
 
 /** Limits for enemy waves, power-ups and the boss. */

@@ -50,12 +50,16 @@ describe('content catalogue', () => {
     ]);
   });
 
-  it('has exactly 12 MVP stages: 2 demos, 6 Solar System levels, first planet of each exo system', () => {
+  it('makes planets playable in play order: the whole Solar System, then a prefix of each system', () => {
     const mvp = getMvpPlanets();
-    expect(mvp).toHaveLength(12);
+    expect(mvp.length).toBeGreaterThanOrEqual(12);
     expect(mvp.filter((p) => p.isDemo)).toHaveLength(2);
+    expect(getStarSystems()[0]!.planets.every((p) => p.inMvp)).toBe(true);
     for (const system of getStarSystems().slice(1)) {
-      expect(system.planets.filter((p) => p.inMvp).map((p) => p.order)).toEqual([1]);
+      const orders = system.planets.filter((p) => p.inMvp).map((p) => p.order);
+      // Always at least the first planet, and never a gap ("coming soon" only at the end).
+      expect(orders, system.id).toEqual(orders.map((_, i) => i + 1));
+      expect(orders.length, system.id).toBeGreaterThanOrEqual(1);
     }
   });
 

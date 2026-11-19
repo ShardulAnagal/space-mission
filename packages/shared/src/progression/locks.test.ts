@@ -34,7 +34,7 @@ describe('unlock rules with the review-mode bypass', () => {
   const on = unlockOptionsFor(true);
 
   it('locks off: every MVP level and every system is open on a fresh save', () => {
-    expect(allPlayablePlanets()).toHaveLength(12);
+    expect(allPlayablePlanets().length).toBeGreaterThanOrEqual(12);
     for (const p of allPlayablePlanets()) {
       expect(getLevelStatus(EMPTY_PROGRESS, p, off)).toBe('unlocked');
       expect(canPlay(EMPTY_PROGRESS, p.id, off)).toBe(true);

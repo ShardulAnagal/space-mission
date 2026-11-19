@@ -8,6 +8,7 @@ import {
   HAZARD_LIMITS,
   LEVEL_GROUND_Y,
   type AsteroidSpawn,
+  type Hazard,
   type LevelDefinition,
   type Vec2,
 } from './levelTypes.js';
@@ -87,6 +88,13 @@ export function largestGapAt(x: number, rocks: readonly AsteroidSpawn[]): number
     cursor = Math.max(cursor, bottom);
   }
   return Math.max(gap, LEVEL_GROUND_Y - cursor);
+}
+
+/** Horizontal extent of a hazard zone, px. */
+export function hazardSpan(zone: Hazard): [number, number] {
+  if (zone.type === 'geyser') return [zone.x - zone.width / 2, zone.x + zone.width / 2];
+  if (zone.type === 'well') return [zone.x - zone.radius, zone.x + zone.radius];
+  return [zone.fromX, zone.toX];
 }
 
 /**
@@ -224,10 +232,7 @@ export function validateLevel(level: LevelDefinition): string[] {
   for (const zone of level.hazards ?? []) {
     checkId(zone.id);
     const name = `${zone.type} zone ${zone.id}`;
-    const [fromX, toX] =
-      zone.type === 'geyser'
-        ? [zone.x - zone.width / 2, zone.x + zone.width / 2]
-        : [zone.fromX, zone.toX];
+    const [fromX, toX] = hazardSpan(zone);
     if (!(fromX < toX) || fromX < 0 || toX > level.width) {
       errors.push(`${name} range must satisfy 0 <= fromX < toX <= width`);
     }
@@ -259,6 +264,24 @@ export function validateLevel(level: LevelDefinition): string[] {
         }
       } else if (!(zone.density > 0 && zone.density <= H.maxDustDensity)) {
         errors.push(`${name} density must be in (0, ${H.maxDustDensity}]`);
+      }
+    } else if (zone.type === 'well') {
+      if (!(zone.radius >= H.minWellRadius && zone.radius <= H.maxWellRadius)) {
+        errors.push(`${name} radius must be ${H.minWellRadius}–${H.maxWellRadius}px`);
+      }
+      if (!(zone.strength > 0 && zone.strength <= H.maxWellPull)) {
+        errors.push(`${name} pull must be in (0, ${H.maxWellPull}]`);
+      }
+      if (zone.y - zone.radius < -200 || zone.y + zone.radius > LEVEL_GROUND_Y + 200) {
+        errors.push(`${name} must mostly lie inside the sky`);
+      }
+      if (zone.gust) {
+        if (!(zone.gust.periodSeconds >= H.minGustPeriodSeconds)) {
+          errors.push(`${name} gust period must be at least ${H.minGustPeriodSeconds}s`);
+        }
+        if (!(zone.gust.minFactor >= 0 && zone.gust.minFactor <= 1)) {
+          errors.push(`${name} pulse minFactor must be between 0 and 1 (a well never pushes)`);
+        }
       }
     } else if (zone.type === 'geyser') {
       if (!(zone.width >= 40 && zone.width <= 160)) errors.push(`${name} width must be 40–160px`);
@@ -376,10 +399,7 @@ export function validateLevel(level: LevelDefinition): string[] {
     // …and well away from every hazard, so a respawn never starts inside wind, dust, a flare
     // zone or a geyser column.
     for (const zone of level.hazards ?? []) {
-      const [fromX, toX] =
-        zone.type === 'geyser'
-          ? [zone.x - zone.width / 2, zone.x + zone.width / 2]
-          : [zone.fromX, zone.toX];
+      const [fromX, toX] = hazardSpan(zone);
       if (cp.x > fromX - R.checkpointHazardClearance && cp.x < toX + R.checkpointHazardClearance) {
         errors.push(`checkpoint ${cp.id} is too close to ${zone.type} zone ${zone.id}`);
       }

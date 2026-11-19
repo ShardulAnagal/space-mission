@@ -60,6 +60,24 @@ b = 1.31 Earth radii and 7.01 days, distance 848.25 pc).
 | Kepler-90i, the eighth planet, was found with machine learning (Kepler-90 b card; Kepler-90 i card, not in the MVP) | NASA news release 17-098, 14 December 2017, "Artificial Intelligence, NASA Data Used to Discover Eighth Planet Circling Distant Star": Kepler-90i "was found using machine learning from Google"; "the Kepler-90 system is the first to tie with our solar system in number of planets." <https://www.nasa.gov/news-release/artificial-intelligence-nasa-data-used-to-discover-eighth-planet-circling-distant-star/> |
 | HR 8799 has an inner and an outer debris belt (level design of HR 8799 e; not on a fact card)                       | NASA/JPL, "Follow the Dust to Find Planets" (Spitzer): "an inner and outer belt of debris surrounded by a large halo of fine dust", with the planets between the belts. <https://www.jpl.nasa.gov/news/follow-the-dust-to-find-planets/>                                                                                                                                                                             |
 
+## Fact cards (completing the Milky Way)
+
+Checked against the NASA exoplanet catalogue pages (science.nasa.gov) when each level was built.
+Values are from each page's summary sentence; where a page's data fields disagree with it, the
+card avoids the exact number.
+
+| Planet    | Card says                                                                    | NASA wording                                                                                                                                             | Source                                                  |
+| --------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| HR 8799 d | gas giant, ~10 Jupiter masses, found 2008 by imaging, ~101-year orbit, 24 AU | "a gas giant … Its mass is 10 Jupiters, it takes 101.4 years to complete one orbit … and is 24.0 AU from its star … announced in 2008"; method "Imaging" | <https://science.nasa.gov/exoplanet-catalog/hr-8799-d/> |
+| HR 8799 c | gas giant, ~10 Jupiter masses, imaged 2008, 38 AU, ~189-year orbit           | "Its mass is 10 Jupiters, it takes 189 years to complete one orbit … and is 38.0 AU from its star … announced in 2008"                                   | <https://science.nasa.gov/exoplanet-catalog/hr-8799-c/> |
+| HR 8799 b | outermost of the four, ~7 Jupiter masses, 68 AU, ~466-year orbit             | "Its mass is 7 Jupiters, it takes 465.8 years to complete one orbit … and is 68.0 AU from its star"                                                      | <https://science.nasa.gov/exoplanet-catalog/hr-8799-b/> |
+
+- Gravity for HR 8799 d, c and b stays a **gameplay** value (1.6, 1.5, 1.4): NASA gives masses
+  (7–10 Jupiters) and radii (about 1.2 Jupiter), which would mean roughly 12–17 g at the cloud
+  tops, far beyond playable. The order (heavier inner giants) is kept.
+- "Outermost of the four": b has the largest orbit of HR 8799 b, c, d and e (68 AU vs 38, 24
+  and 16.4 AU on the same NASA pages).
+
 ## Gravity
 
 Source: **NASA Planetary Fact Sheet**, <https://nssdc.gsfc.nasa.gov/planetary/factsheet/> (row

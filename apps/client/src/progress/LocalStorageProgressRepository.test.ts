@@ -142,7 +142,7 @@ describe('LocalStorageProgressRepository', () => {
 
   it('rejects results for levels that cannot be played', async () => {
     await expect(
-      make(new MemoryStorage()).saveResult({ ...mercuryRun(), levelId: 'hr8799-d' }),
+      make(new MemoryStorage()).saveResult({ ...mercuryRun(), levelId: 'kepler90-h' }),
     ).rejects.toThrow();
   });
 });

@@ -14,6 +14,7 @@ import {
   type Gust,
   type Hazard,
   type Vec2,
+  type WellZone,
   type WindZone,
 } from './levelTypes.js';
 import { bossMinSeconds } from '../combat.js';
@@ -52,7 +53,35 @@ export function zoneWeight(zone: WindZone | DustZone, x: number, y: number): num
   return fullHeight ? horizontal : horizontal * rampWeight(y, top, bottom, 80);
 }
 
-/** Total push (px/s²) from every wind zone and dust gust at (x, y) and time t. */
+/** The share of the inner radius over which a well's pull fades to zero at the centre. */
+export const WELL_CORE = 0.15;
+
+/**
+ * Pull profile of a gravity well, 0…1, at `t` = distance ÷ radius: zero at the centre and the
+ * ring, smooth in between (peaking just outside the core). Pure.
+ */
+export function wellWeight(t: number): number {
+  if (t <= 0 || t >= 1) return 0;
+  const edge = (1 - t) * (1 - t);
+  const core = Math.min(1, t / WELL_CORE);
+  return edge * core;
+}
+
+/** Largest value of wellWeight (at t = WELL_CORE), used to bound the pull. */
+export const WELL_PEAK_WEIGHT = wellWeight(WELL_CORE);
+
+/** Pull (px/s²) of one well on a point at (x, y), time t: towards the centre. */
+export function wellPull(well: WellZone, x: number, y: number, t: number): Vec2 {
+  const dx = well.x - x;
+  const dy = well.y - y;
+  const d = Math.hypot(dx, dy);
+  if (d === 0 || d >= well.radius) return { x: 0, y: 0 };
+  const k =
+    (well.strength * wellWeight(d / well.radius) * gustFactor(well.gust, t)) / WELL_PEAK_WEIGHT;
+  return { x: (dx / d) * k, y: (dy / d) * k };
+}
+
+/** Total push (px/s²) from every wind zone, dust gust and gravity well at (x, y) and time t. */
 export function windAt(
   hazards: readonly Hazard[] | undefined,
   x: number,
@@ -62,6 +91,12 @@ export function windAt(
   let fx = 0;
   let fy = 0;
   for (const zone of hazards ?? []) {
+    if (zone.type === 'well') {
+      const pull = wellPull(zone, x, y, t);
+      fx += pull.x;
+      fy += pull.y;
+      continue;
+    }
     if (zone.type !== 'wind' && zone.type !== 'dust') continue;
     const force = zone.type === 'wind' ? zone.force : zone.push;
     if (!force) continue;
@@ -115,6 +150,11 @@ export function fastestPossibleSeconds(level: LevelDefinition): number {
   for (let x = level.start.x; x < endX; x += step) {
     let tailwind = 0;
     for (const zone of level.hazards ?? []) {
+      // A well can pull forwards anywhere left of its centre, by at most its full strength.
+      if (zone.type === 'well') {
+        if (x >= zone.x - zone.radius && x < zone.x) tailwind += zone.strength;
+        continue;
+      }
       if (zone.type !== 'wind' && zone.type !== 'dust') continue;
       const force = zone.type === 'wind' ? zone.force : zone.push;
       if (!force || x < zone.fromX || x >= zone.toX) continue;

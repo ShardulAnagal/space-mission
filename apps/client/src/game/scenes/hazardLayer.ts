@@ -1,4 +1,4 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import {
   dustDensityAt,
   gustFactor,
@@ -6,8 +6,10 @@ import {
   rampWeight,
   type DustZone,
   type Hazard,
+  type WellZone,
   type WindZone,
 } from '@space-mission/shared';
+import { gameSettings } from '../../settings/gameSettings';
 import { paintFog } from '../../art/sprites';
 import { hexToColour } from '../colours';
 import { seededRandom } from '../logic/random';
@@ -27,6 +29,16 @@ interface DustMote {
   y: number;
   speed: number;
 }
+
+interface WellVisual {
+  zone: WellZone;
+  ring: Phaser.GameObjects.Graphics;
+  swirl: Phaser.GameObjects.Image;
+  specks: { image: Phaser.GameObjects.Image; angle: number; t: number; speed: number }[];
+}
+
+/** Gravity-well swirl turn rate per 100 px/s² of pull, radians per second. */
+const WELL_SPIN_PER_100 = 0.35;
 
 /** Wind streaks move this fraction of the wind's acceleration value, in px/s (looks right). */
 const STREAK_SPEED = 0.7;
@@ -48,6 +60,7 @@ export class HazardLayer {
   private readonly walls: { image: Phaser.GameObjects.Image; zone: DustZone; x: number }[] = [];
   private readonly chevrons: { graphics: Phaser.GameObjects.Graphics; zone: WindZone }[] = [];
   private readonly fog: Phaser.GameObjects.Image | undefined;
+  private readonly wells: WellVisual[] = [];
 
   constructor(
     scene: Phaser.Scene,
@@ -93,6 +106,8 @@ export class HazardLayer {
           }
         }
         this.chevrons.push({ graphics, zone });
+      } else if (zone.type === 'well') {
+        this.wells.push(this.createWell(scene, zone, rand));
       } else if (zone.type === 'dust') {
         const wallKey = ensureCanvasTexture(scene, 'dust-wall', 256, 900, (ctx) => {
           const wallRand = seededRandom(31);
@@ -150,7 +165,88 @@ export class HazardLayer {
     }
   }
 
+  /**
+   * A gravity well: a soft glow, a swirl of spiral arms turning towards the centre, a dashed
+   * ring at the edge (the pull starts there), and specks spiralling inwards. Readable at a
+   * glance; with reduced motion the swirl and specks stay still.
+   */
+  private createWell(scene: Phaser.Scene, zone: WellZone, rand: () => number): WellVisual {
+    const swirlKey = ensureCanvasTexture(scene, 'well-swirl', 256, 256, (ctx) => {
+      const c = 128;
+      const glow = ctx.createRadialGradient(c, c, 0, c, c, c);
+      glow.addColorStop(0, 'rgba(200,170,255,0.35)');
+      glow.addColorStop(0.6, 'rgba(140,110,255,0.12)');
+      glow.addColorStop(1, 'rgba(120,90,255,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = 'rgba(220,205,255,0.55)';
+      ctx.lineCap = 'round';
+      for (let arm = 0; arm < 4; arm++) {
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        for (let i = 0; i <= 60; i++) {
+          const k = i / 60;
+          const a = arm * (Math.PI / 2) + k * Math.PI * 1.6;
+          const rr = 14 + k * 104;
+          const x = c + Math.cos(a) * rr;
+          const y = c + Math.sin(a) * rr;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    });
+    const swirl = scene.add
+      .image(zone.x, zone.y, swirlKey)
+      .setDisplaySize(zone.radius * 2, zone.radius * 2)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setAlpha(0.7)
+      .setDepth(3);
+    const ring = scene.add.graphics().setDepth(3);
+    // Dashed ring: the edge of the pull.
+    const dashes = Math.max(24, Math.round(zone.radius / 9));
+    for (let i = 0; i < dashes; i += 1) {
+      const a0 = (i / dashes) * Math.PI * 2;
+      const a1 = a0 + (Math.PI * 2) / dashes / 2;
+      ring.lineStyle(3, 0xc9b8ff, 0.8).beginPath();
+      ring.arc(zone.x, zone.y, zone.radius, a0, a1);
+      ring.strokePath();
+    }
+    ring.fillStyle(0xffffff, 0.8).fillCircle(zone.x, zone.y, 4);
+    const specks = Array.from({ length: Math.round(zone.radius / 16) }, () => ({
+      image: scene.add
+        .image(zone.x, zone.y, ATLAS, FRAMES.dot)
+        .setTint(0xd8c8ff)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(3),
+      angle: rand() * Math.PI * 2,
+      t: rand(),
+      speed: 0.18 + rand() * 0.2,
+    }));
+    return { zone, ring, swirl, specks };
+  }
+
   update(t: number, dt: number, shipX: number, shipY: number): void {
+    const still = gameSettings.get().reducedMotion;
+    for (const w of this.wells) {
+      const pulse = gustFactor(w.zone.gust, t);
+      w.ring.setAlpha(0.55 + 0.45 * pulse);
+      w.swirl.setAlpha(0.35 + 0.45 * pulse);
+      if (!still) w.swirl.rotation -= (w.zone.strength / 100) * WELL_SPIN_PER_100 * pulse * dt;
+      for (const s of w.specks) {
+        s.image.setVisible(!still);
+        if (still) continue;
+        // Spiral in from the ring to the core, then start again at the ring.
+        s.t -= s.speed * (0.4 + 0.6 * pulse) * dt;
+        if (s.t <= 0.08) s.t += 0.92;
+        s.angle += (1.2 / Math.max(0.15, s.t)) * dt;
+        const rr = s.t * w.zone.radius;
+        s.image
+          .setPosition(w.zone.x + Math.cos(s.angle) * rr, w.zone.y + Math.sin(s.angle) * rr)
+          .setScale(0.35 + 0.4 * (1 - s.t))
+          .setAlpha(0.8 * Math.min(1, (1 - s.t) * 3));
+      }
+    }
     for (const s of this.streaks) {
       const { zone } = s;
       const factor = gustFactor(zone.gust, t);

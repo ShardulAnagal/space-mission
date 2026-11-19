@@ -15,6 +15,10 @@
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
+// Every playable stage, in play order, from the shared catalogue (built by `npm run build`).
+import { getMvpPlanets } from '../packages/shared/dist/index.js';
+
+const PLAYABLE = getMvpPlanets().map((planet) => planet.id);
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -132,21 +136,8 @@ try {
       );
       expect(lockedSystems.length === 0, `review mode: locked systems ${lockedSystems}`);
       await shot('galaxy-review');
-      // Every system map: all 12 MVP levels open, everything else "coming soon".
-      const mvp = new Set([
-        'sol-mercury-demo',
-        'sol-venus-demo',
-        'sol-earth',
-        'sol-mars',
-        'sol-jupiter',
-        'sol-saturn',
-        'sol-uranus',
-        'sol-neptune',
-        'hr8799-e',
-        '55cnc-e',
-        'trappist1-b',
-        'kepler90-b',
-      ]);
+      // Every system map: every playable level open, everything else "coming soon".
+      const mvp = new Set(PLAYABLE);
       let open = 0;
       for (const id of systemIds) {
         await page.goto(`${url}/system/${id}`, { waitUntil: 'networkidle' });
@@ -161,7 +152,7 @@ try {
         }
         if (id === 'kepler90') await shot('system-review-kepler90');
       }
-      expect(open === mvp.size, `review mode: ${open} of ${mvp.size} MVP levels on the maps`);
+      expect(open === mvp.size, `review mode: ${open} of ${mvp.size} playable levels on the maps`);
       await page.goto(`${url}/galaxy`, { waitUntil: 'networkidle' });
       await page.waitForSelector('[data-testid="system-sol"]');
     } else {
@@ -195,7 +186,9 @@ try {
       `Venus demo should start ${review ? 'unlocked (review mode)' : 'locked'}`,
     );
     await shot('system');
-    console.log(`galaxy and system maps OK${review ? ': review banner, all 12 levels open' : ''}`);
+    console.log(
+      `galaxy and system maps OK${review ? `: review banner, all ${PLAYABLE.length} levels open` : ''}`,
+    );
 
     // ── Mercury demo: intro, countdown, play, results ──
     await page.click('[data-testid="planet-sol-mercury-demo"]');
@@ -326,20 +319,7 @@ try {
     console.log('logout and login OK');
 
     // ── Every Milky Way level plays without console errors, and none has a weapon ──
-    const milkyWay = [
-      'sol-mercury-demo',
-      'sol-venus-demo',
-      'sol-earth',
-      'sol-mars',
-      'sol-jupiter',
-      'sol-saturn',
-      'sol-uranus',
-      'sol-neptune',
-      'hr8799-e',
-      '55cnc-e',
-      'trappist1-b',
-      'kepler90-b',
-    ];
+    const milkyWay = PLAYABLE;
     for (const id of milkyWay) {
       await page.goto(`${url}/play/${id}?dev=1`, { waitUntil: 'networkidle' });
       await waitForGame();
@@ -358,7 +338,7 @@ try {
       expect(snap.status === 'playing', `${id}: expected to keep playing, got ${snap.status}`);
       await shot(`level-${id}`);
     }
-    console.log('all 12 Milky Way levels played; no weapon in any of them');
+    console.log(`all ${milkyWay.length} Milky Way levels played; no weapon in any of them`);
 
     // ── Dev god mode in a Solar System level: no crash, and the result is not saved ──
     await page.goto(`${url}/play/sol-earth?dev=1`, { waitUntil: 'networkidle' });

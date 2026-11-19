@@ -295,17 +295,17 @@ Every scored (non-demo) level awards **0–3 stars**. The best rating is kept.
   1. completing **every playable (MVP) level** of the previous system, and
   2. a **total star threshold** (stars from all systems, `starsRequiredToUnlock` in the catalogue).
 - Planets that are not in the MVP appear on the system map as **"Coming soon"** and cannot be played.
-- Thresholds (set for casual players, who mostly earn 1–2 stars per level; a unit test keeps them reachable with MVP content only). They will be **revisited with playtest data, and again when all levels exist**:
+- Thresholds are **computed from the catalogue**, not hand-set: **floor(1.25 × the number of playable star-earning levels in the systems before it)** (`withStarThresholds`, `STAR_THRESHOLD_FACTOR` in `catalogue.ts`). They stay right as levels are added, and a casual player averaging a little over one star per level can keep going. A unit test checks the rule. They will be **revisited with playtest data**:
 
-| System           | Stars required     |
-| ---------------- | ------------------ |
-| Our Solar System | 0                  |
-| HR 8799          | 7 (of 18 possible) |
-| 55 Cancri        | 9 (of 21)          |
-| TRAPPIST-1       | 11 (of 24)         |
-| Kepler-90        | 13 (of 27)         |
+| System           | Stars required (rule)        | With every Milky Way level built |
+| ---------------- | ---------------------------- | -------------------------------- |
+| Our Solar System | 0                            | 0                                |
+| HR 8799          | floor(1.25 × 6 Solar levels) | 7                                |
+| 55 Cancri        | floor(1.25 × 10)             | 12                               |
+| TRAPPIST-1       | floor(1.25 × 15)             | 18                               |
+| Kepler-90        | floor(1.25 × 22)             | 27                               |
 
-Example: a player with 1 star on every Solar System level (6) needs one ★★ to reach HR 8799. (They were 10 / 13 / 16 / 19 before the launch-readiness pass.)
+While some levels are still "coming soon", the numbers are lower (they only count playable levels). The full level plan is in [LEVELS-MILKY-WAY.md](LEVELS-MILKY-WAY.md).
 
 - Unlock state is **derived** from progress and the catalogue (never stored separately), so changing thresholds never corrupts saves. Implemented as pure functions in `packages/shared/src/progression/progress.ts`, with unit tests.
 - Guest progress is saved in the browser (localStorage) with a random guest id, ready to merge into an account in Phase 3.
@@ -466,7 +466,7 @@ Par times come from an asteroid-free route estimate (start → every coin → ga
 
 - Exact star rules (coin %, par time, damage threshold) per level type. (Milky Way: decided, §5.5.)
 - Asteroid collision penalty in the Solar System. (Decided: checkpoint respawn, crash counted, no lives.)
-- Star thresholds: lowered to 7 / 9 / 11 / 13; to be checked against playtest data.
+- Star thresholds: computed as floor(1.25 × playable star levels before each system); to be checked against playtest data.
 - Coin reward on replays (anti-farming rule).
 - Whether demos are replayable from the system map after completion.
 - Boss design for each system.

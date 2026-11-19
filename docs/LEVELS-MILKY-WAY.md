@@ -61,9 +61,9 @@ Scores marked _(built)_ are measured; the rest are targets. Par is the 3-star ti
 | 7   | sol-uranus       | Uranus                  | Solar      | Slow diagonal movers                                                    | Diagonal paths      | –                   | 3           | 2.42 _(built)_ | 32      |
 | 8   | sol-neptune      | Neptune                 | Solar      | Winds + movers (Solar finale)                                           | Gusts that ease     | wind                | 3           | 3.63 _(built)_ | 38      |
 | 9   | hr8799-e         | HR 8799 e               | HR 8799    | Debris belts: sparse → dense → crossing                                 | **Debris streams**  | –                   | 3           | 2.53 _(built)_ | 33      |
-| 10  | hr8799-d         | HR 8799 d               | HR 8799    | Dense inner-belt streams at mixed speeds                                | Fast streams        | –                   | 3           | 2.9            | 34      |
-| 11  | hr8799-c         | HR 8799 c               | HR 8799    | The calm gap between the belts: huge slow chunks and gravity            | Big drifting chunks | –                   | 3           | 3.25           | 36      |
-| 12  | hr8799-b         | HR 8799 b               | HR 8799    | Outer belt: big slow ice chunks mixed with fast streams (system finale) | –                   | –                   | 3           | 3.8            | 39      |
+| 10  | hr8799-d         | HR 8799 d               | HR 8799    | Dense inner-belt streams at mixed speeds                                | Fast streams        | –                   | 3           | 3.21 _(built)_ | 34      |
+| 11  | hr8799-c         | HR 8799 c               | HR 8799    | The calm gap between the belts: huge slow chunks and gravity            | Big drifting chunks | –                   | 3           | 3.36 _(built)_ | 36      |
+| 12  | hr8799-b         | HR 8799 b               | HR 8799    | Outer belt: big slow ice chunks mixed with fast streams (system finale) | –                   | –                   | 3           | 3.94 _(built)_ | 39      |
 | 13  | 55cnc-e          | 55 Cancri e (Janssen)   | 55 Cancri  | Lava geysers: single → pairs → with movers                              | Geysers             | geyser              | 3           | 3.11 _(built)_ | 38      |
 | 14  | 55cnc-b          | 55 Cancri b (Galileo)   | 55 Cancri  | Gravity wells, one at a time in open space                              | **Gravity wells**   | well                | 3           | 3.35           | 34      |
 | 15  | 55cnc-c          | 55 Cancri c (Brahe)     | 55 Cancri  | Wells that pull you towards debris streams                              | –                   | well                | 3           | 3.7            | 36      |
@@ -90,8 +90,8 @@ Scores marked _(built)_ are measured; the rest are targets. Par is the 3-star ti
 | System     | First | Last | Average | Breather        | Rules                                                                      |
 | ---------- | ----- | ---- | ------- | --------------- | -------------------------------------------------------------------------- |
 | Solar      | 1.44  | 3.63 | 2.45    | Saturn          | –                                                                          |
-| HR 8799    | 2.53  | 3.80 | 3.12    | none (4 levels) | 2.53 > 1.44 and < 3.63 ✓; average 3.12 > 2.45 ✓                            |
-| 55 Cancri  | 3.11  | 4.40 | 3.62    | f               | 3.11 > 2.53 and < 3.80 ✓; average 3.62 > 3.12 ✓                            |
+| HR 8799    | 2.53  | 3.94 | 3.26    | none (4 levels) | 2.53 > 1.44 and < 3.63 ✓; average 3.26 > 2.45 ✓                            |
+| 55 Cancri  | 3.11  | 4.40 | 3.62    | f               | 3.11 > 2.53 and < 3.94 ✓; average 3.62 > 3.26 ✓                            |
 | TRAPPIST-1 | 3.21  | 5.00 | 4.01    | f               | 3.21 > 3.11 and < 4.40 ✓; average 4.01 > 3.62 ✓                            |
 | Kepler-90  | 4.04  | 6.00 | 4.91    | f               | 4.04 > 3.21 and < 5.00 ✓; average 4.91 > 4.01 ✓; h is the galaxy maximum ✓ |
 
@@ -99,6 +99,10 @@ Notes:
 
 - HR 8799 has 4 levels, so it gets no breather: c "feels" calm (wide space, slow chunks) but
   scores a little higher than d because of its big chunks and 1.5 g.
+- HR 8799 d, c and b were built a little above their first targets (2.9 / 3.25 / 3.8 →
+  3.21 / 3.36 / 3.94). The plan keeps them as built: the order and every rule still hold, and the
+  55 Cancri targets still fit (its first level, e at 3.11, stays below HR 8799 b's 3.94, and its
+  planned average 3.62 stays above HR 8799's 3.26).
 - Kepler-90 b keeps its layout: at 4.04 it already sits between TRAPPIST-1 b (3.21) and the
   planned TRAPPIST-1 h (5.0), as the gentle start of the Kepler-90 system.
 - No Solar System level gets harder.
@@ -111,4 +115,36 @@ the system)**, plus the previous system completed. With every level built: HR 87
 
 ## Level notes (built levels)
 
-Filled in as levels are built: the sections, checkpoints and par of each new level.
+Filled in as levels are built: the sections, checkpoints and par of each new level. Gravity is
+the catalogue's gameplay value; "par" is the 3-star time, "min" the anti-cheat floor
+(`minPlausibleTimeSeconds`).
+
+### HR 8799 d: mixed-speed streams (score 3.21, par 34 s, min 11.4 s)
+
+7,600 px, 1.6 g, cloud-deck floor, 19 coins. One prompt: "Some streams drift faster than others".
+
+1. A slow band (30 px/s) above a fast band (60 px/s), with an open lane between them.
+2. Three bands at three speeds (30 / 45 / 65 px/s) and two lanes; the medium band has gaps to cross.
+3. A slow and a fast stream crossing diagonally: weave above or below where they meet.
+
+Checkpoints at x 1350, 3200 and 5300, each in the open lane before a section.
+
+### HR 8799 c: the gap between the belts (score 3.36, par 36 s, min 11.8 s)
+
+7,800 px, 1.5 g, cloud-deck floor, 18 coins. One prompt: "giant chunks drift slowly. Time them".
+
+1. Three giant chunks (radius 90–110) drifting up and down: pass while each is out of the way.
+2. Two wide gates of big rocks with a slow chunk patrolling the lane between them.
+3. Diagonal chunks under a thin, fast stream along the top of the sky.
+
+Checkpoints at x 1400, 3550 and 5700. Few obstacles, but the heavy pull makes every climb count.
+
+### HR 8799 b: the outer belt, system finale (score 3.94, par 39 s, min 12.7 s)
+
+8,400 px, 1.4 g, cloud-deck floor, 20 coins, icy chunks drawn as ice. One prompt: "slow ice chunks and fast streams together".
+
+1. A fast stream overhead (125 px/s) while a huge ice chunk rolls along the bottom.
+2. Two ice chunks sweeping up and down with a fast diagonal stream between them.
+3. Fast streams crossing around a giant ice block: go over it or under it.
+
+Checkpoints at x 1400, 3500 and 5700.

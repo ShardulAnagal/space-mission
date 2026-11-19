@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { getPlanetById, getSystemById } from '../catalogueQueries.js';
+import { withStarThresholds } from '../catalogue.js';
+import { getPlanetById, getStarSystems, getSystemById } from '../catalogueQueries.js';
 import { getLevel } from '../levels/registry.js';
 import type { Planet, StarRating, StarSystem } from '../types.js';
 import {
@@ -114,17 +115,17 @@ describe('level-by-level unlocking', () => {
 
 describe('coming soon planets', () => {
   it('are never playable, even with unlock-all', () => {
-    expect(status(EMPTY_PROGRESS, 'hr8799-d')).toBe('coming-soon');
+    expect(status(EMPTY_PROGRESS, 'kepler90-h')).toBe('coming-soon');
     expect(getLevelStatus(EMPTY_PROGRESS, planet('kepler90-h'), { unlockAll: true })).toBe(
       'coming-soon',
     );
-    expect(canPlay(EMPTY_PROGRESS, 'hr8799-d', { unlockAll: true })).toBe(false);
+    expect(canPlay(EMPTY_PROGRESS, 'kepler90-h', { unlockAll: true })).toBe(false);
   });
 
   it('cannot record results', () => {
     expect(() =>
       applyRunResult(EMPTY_PROGRESS, {
-        levelId: 'hr8799-d',
+        levelId: 'kepler90-h',
         completed: true,
         collectedCoinIds: [],
         timeMs: 99_000,
@@ -134,10 +135,23 @@ describe('coming soon planets', () => {
 });
 
 describe('star system unlocking', () => {
-  it('uses the casual-friendly thresholds 7 / 9 / 11 / 13', () => {
-    expect(
-      ['hr8799', '55cnc', 'trappist1', 'kepler90'].map((id) => system(id).starsRequiredToUnlock),
-    ).toEqual([7, 9, 11, 13]);
+  it('computes each threshold as floor(1.25 × playable star levels before the system)', () => {
+    let before = 0;
+    for (const sys of getStarSystems()) {
+      expect(sys.starsRequiredToUnlock, sys.id).toBe(Math.floor(1.25 * before));
+      before += sys.planets.filter((p) => p.inMvp && !p.isDemo).length;
+    }
+    expect(system('hr8799').starsRequiredToUnlock).toBe(7);
+  });
+
+  it('gives 7 / 12 / 18 / 27 once every Milky Way level is playable', () => {
+    const all = withStarThresholds(
+      getStarSystems().map((s) => ({
+        ...s,
+        planets: s.planets.map((p) => ({ ...p, inMvp: true })),
+      })),
+    );
+    expect(all.map((s) => s.starsRequiredToUnlock)).toEqual([0, 7, 12, 18, 27]);
   });
 
   it('keeps HR 8799 locked below 7 stars even with the Solar System finished', () => {
@@ -167,13 +181,17 @@ describe('star system unlocking', () => {
     expect(hr.previousSystemIncomplete?.id).toBe('sol');
     expect(hr.unlocked).toBe(false);
 
-    const allSolar = completeAll(SOLAR, 3); // 18 stars ≥ 9 for 55 Cancri, but HR 8799 e not done
+    const allSolar = completeAll(SOLAR, 3); // 18 stars ≥ 12 for 55 Cancri, but HR 8799 not done
     const cancri = getSystemStatus(allSolar, system('55cnc'));
     expect(cancri.starsMissing).toBe(0);
     expect(cancri.previousSystemIncomplete?.id).toBe('hr8799');
     expect(cancri.unlocked).toBe(false);
 
-    const withHr = complete(allSolar, 'hr8799-e', 1);
+    const hrIds = system('hr8799')
+      .planets.filter((p) => p.inMvp)
+      .map((p) => p.id);
+    const allButLast = hrIds.slice(0, -1).reduce((p, id) => complete(p, id, 1).progress, allSolar);
+    const withHr = complete(allButLast, hrIds.at(-1)!, 1);
     expect(withHr.unlockedSystemIds).toEqual(['55cnc']);
   });
 
@@ -371,14 +389,14 @@ describe('mergeGuestProgress', () => {
       'sol-earth': rec(),
       'sol-mars': rec({ bestTimeMs: 100 }),
       'sol-jupiter': rec({ bestCoins: 999 }),
-      'hr8799-d': rec(),
+      'kepler90-h': rec(),
       nonsense: rec(),
     });
     expect(Object.keys(result.progress.levels)).toEqual(['sol-earth']);
     expect(result.rejected).toEqual([
       { levelId: 'sol-mars', code: 'TIME_TOO_FAST' },
       { levelId: 'sol-jupiter', code: 'TOO_MANY_COINS' },
-      { levelId: 'hr8799-d', code: 'LEVEL_NOT_PLAYABLE' },
+      { levelId: 'kepler90-h', code: 'LEVEL_NOT_PLAYABLE' },
       { levelId: 'nonsense', code: 'UNKNOWN_LEVEL' },
     ]);
   });
@@ -398,7 +416,8 @@ describe('nextPlayableAfter', () => {
   it('walks the MVP levels in order, across systems', () => {
     expect(nextPlayableAfter('sol-mercury-demo')?.id).toBe('sol-venus-demo');
     expect(nextPlayableAfter('sol-neptune')?.id).toBe('hr8799-e');
-    expect(nextPlayableAfter('hr8799-e')?.id).toBe('55cnc-e');
+    expect(nextPlayableAfter('hr8799-e')?.id).toBe('hr8799-d');
+    expect(nextPlayableAfter('hr8799-b')?.id).toBe('55cnc-e');
     expect(nextPlayableAfter('kepler90-b')).toBeUndefined();
   });
 });
