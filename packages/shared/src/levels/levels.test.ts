@@ -623,3 +623,27 @@ describe('validateLevel: combat content', () => {
     expect(check({ minPlausibleTimeSeconds: 15 })).toContain('exceeds the fastest possible time');
   });
 });
+
+describe('TRAPPIST-1 darkness', () => {
+  const darkOf = (id: string) => (getLevel(id)?.hazards ?? []).filter((z) => z.type === 'dark');
+
+  it('keeps the inner worlds (b, c, d) to flares and takes the outer ones (e–h) into the dark', () => {
+    for (const id of ['trappist1-b', 'trappist1-c', 'trappist1-d']) {
+      expect(darkOf(id), id).toHaveLength(0);
+    }
+    for (const id of ['trappist1-e', 'trappist1-f', 'trappist1-g', 'trappist1-h']) {
+      expect(darkOf(id).length, id).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('introduces darkness on its own on e, with a one-time hint before the first dark zone', () => {
+    const level = getLevel('trappist1-e')!;
+    expect((level.hazards ?? []).every((z) => z.type === 'dark')).toBe(true);
+    const hint = level.tutorialPrompts?.find((p) => p.once);
+    expect(hint?.text).toMatch(/light|outline/i);
+    expect(hint!.fromX).toBeLessThan(hazardSpan(darkOf('trappist1-e')[0]!)[0]);
+    // Each dark zone a little darker than the one before.
+    const levels = darkOf('trappist1-e').map((z) => (z.type === 'dark' ? z.darkness : 0));
+    expect([...levels].sort((a, b) => a - b)).toEqual(levels);
+  });
+});

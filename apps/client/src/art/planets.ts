@@ -223,6 +223,30 @@ export const PLANET_ART: Readonly<Record<string, PlanetArt>> = {
     detail: 2.2,
     seed: 124,
   },
+  /** TRAPPIST-1 d: small and light, a rusty, cratered world. */
+  trappistD: {
+    stops: ['#3a1a14', '#6a3426', '#9a5a40', '#c88a66'],
+    pattern: 'patches',
+    detail: 2.6,
+    craters: 9,
+    seed: 125,
+  },
+  /** TRAPPIST-1 g: the largest of the seven, cold blue-grey with icy patches. */
+  trappistG: {
+    stops: ['#2a3a52', '#4a6a8a', '#8aa8c4', '#dce8f4'],
+    pattern: 'patches',
+    detail: 2.1,
+    atmosphere: { colour: '#a8c8ff', strength: 0.35 },
+    seed: 126,
+  },
+  /** TRAPPIST-1 h: the outermost, smallest and coldest: almost white ice. */
+  trappistH: {
+    stops: ['#6a7a90', '#9ab0c8', '#d0dcea', '#ffffff'],
+    pattern: 'patches',
+    detail: 2.4,
+    craters: 5,
+    seed: 127,
+  },
   keplerB: {
     stops: ['#4a3a30', '#7a5a42', '#a88a62', '#d8c0a0'],
     pattern: 'patches',
@@ -269,6 +293,12 @@ export const PLANET_ART_BY_ID: Readonly<Record<string, keyof typeof PLANET_ART>>
   '55cnc-f': 'cancriF',
   '55cnc-d': 'cancriD',
   'trappist1-b': 'trappistB',
+  'trappist1-c': 'trappistC',
+  'trappist1-d': 'trappistD',
+  'trappist1-e': 'trappistE',
+  'trappist1-f': 'trappistF',
+  'trappist1-g': 'trappistG',
+  'trappist1-h': 'trappistH',
   'kepler90-b': 'keplerB',
 };
 

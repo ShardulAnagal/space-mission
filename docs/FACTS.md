@@ -104,6 +104,29 @@ card avoids the exact number.
   so the names could not be checked from its text in this pass; it does confirm the spelling
   "Lipperhey" (corrected from "Lippershey" on 15 January 2016). Worth a manual look.
 
+### TRAPPIST-1 c–h (part 2)
+
+Checked against NASA's exoplanet catalogue pages (summary sentence and data fields agree on every
+value used) and NASA's TRAPPIST-1 overview, <https://science.nasa.gov/exoplanets/trappist1>.
+
+| Planet       | Card says                                                                                                         | NASA (catalogue page)                                                                                       | Source                                                     |
+| ------------ | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| TRAPPIST-1 c | rocky, a little bigger and heavier than Earth (~1.3 Earth masses); ~2.4 days; announced 2016                      | "Its mass is 1.308 Earths, it takes 2.4 days to complete one orbit … announced in 2016"; radius 1.097 Earth | <https://science.nasa.gov/exoplanet-catalog/trappist-1-c/> |
+| TRAPPIST-1 d | small rocky world, ~40% of Earth's mass, a little over three-quarters as wide; 4-day year                         | No summary sentence; fields: mass 0.388 Earths, radius 0.788 Earth, period 4 days, type Terrestrial         | <https://science.nasa.gov/exoplanet-catalog/trappist-1-d/> |
+| TRAPPIST-1 e | rocky, a little smaller than Earth, ~70% of its mass; ~6-day year; in the habitable zone                          | "terrestrial … Its mass is 0.692 Earths, it takes 6.1 days"; radius 0.92 Earth                              | <https://science.nasa.gov/exoplanet-catalog/trappist-1-e/> |
+| TRAPPIST-1 f | almost exactly Earth's mass and size; ~9.2 days; habitable zone; announced 2017                                   | "Its mass is 1.039 Earths, it takes 9.2 days … announced in 2017"; radius 1.045 Earth                       | <https://science.nasa.gov/exoplanet-catalog/trappist-1-f/> |
+| TRAPPIST-1 g | largest of the seven, ~13% wider than Earth; ~12.4-day year; habitable zone                                       | "Its mass is 1.321 Earths, it takes 12.4 days"; radius 1.129 Earth (the largest of b–h on the same pages)   | <https://science.nasa.gov/exoplanet-catalog/trappist-1-g/> |
+| TRAPPIST-1 h | outermost and lightest of the seven (~a third of Earth's mass); ~18.8 days; all seven orbits fit inside Mercury's | "Its mass is 0.326 Earths, it takes 18.8 days … 0.06189 AU" (the largest orbit of the seven)                | <https://science.nasa.gov/exoplanet-catalog/trappist-1-h/> |
+
+- Habitable zone (e, f, g): NASA's overview: "Three of the TRAPPIST-1 planets – TRAPPIST-1e, f
+  and g – dwell in their star's so-called "habitable zone"" (as of February 2017).
+- "All seven orbits would fit inside Mercury's": the same overview: the planets "could easily fit
+  inside the orbit of Mercury".
+- **Not on any card:** tidal locking. NASA's overview page doesn't state it, so the "night side"
+  darkness in e–h is game flavour only. The old draft cards ("most Earth-like … in size and
+  density", "may hold large amounts of water or ice", "coldest") were replaced by the supported
+  facts above.
+
 ## Gravity
 
 Source: **NASA Planetary Fact Sheet**, <https://nssdc.gsfc.nasa.gov/planetary/factsheet/> (row
@@ -133,6 +156,12 @@ effect of rotation). The game now follows NASA's fact sheet.
 | TRAPPIST-1 b | 1.374 Earth masses, 1.116 Earth radii → ≈ 1.10 g                                                            | 1.1 (unchanged)                       | <https://science.nasa.gov/exoplanet-catalog/trappist-1-b/>     |
 | HR 8799 e    | 10 Jupiter masses, 1.17 Jupiter radii (a gas giant; the real value would be about 17 g)                     | 1.6, marked `gameplay`                | <https://science.nasa.gov/exoplanet-catalog/hr-8799-e/>        |
 | Kepler-90 b  | radius 1.31 Earth radii, **no mass published**                                                              | 1.3, marked `gameplay`                | <https://exoplanetarchive.ipac.caltech.edu/overview/Kepler-90> |
+| TRAPPIST-1 c | 1.308 Earth masses, 1.097 Earth radii → ≈ 1.09 g                                                            | 1.09, `estimated` (unchanged)         | <https://science.nasa.gov/exoplanet-catalog/trappist-1-c/>     |
+| TRAPPIST-1 d | 0.388 Earth masses, 0.788 Earth radii → ≈ 0.62 g                                                            | 0.62, `estimated` (unchanged)         | <https://science.nasa.gov/exoplanet-catalog/trappist-1-d/>     |
+| TRAPPIST-1 e | 0.692 Earth masses, 0.92 Earth radii → ≈ 0.82 g                                                             | 0.82, `estimated` (unchanged)         | <https://science.nasa.gov/exoplanet-catalog/trappist-1-e/>     |
+| TRAPPIST-1 f | 1.039 Earth masses, 1.045 Earth radii → ≈ 0.95 g                                                            | **0.95**, `estimated` (was 0.85)      | <https://science.nasa.gov/exoplanet-catalog/trappist-1-f/>     |
+| TRAPPIST-1 g | 1.321 Earth masses, 1.129 Earth radii → ≈ 1.04 g                                                            | **1.04**, `estimated` (was 0.87)      | <https://science.nasa.gov/exoplanet-catalog/trappist-1-g/>     |
+| TRAPPIST-1 h | 0.326 Earth masses, 0.755 Earth radii → ≈ 0.57 g                                                            | 0.57, `estimated` (unchanged)         | <https://science.nasa.gov/exoplanet-catalog/trappist-1-h/>     |
 | 55 Cancri b  | 0.8306 Jupiter masses (264 Earths), radius 1.24 Jupiter (13.9 Earths, NASA estimate) → 264 ÷ 13.9² ≈ 1.37 g | **1.37**, `estimated` (was 1.3 draft) | <https://science.nasa.gov/exoplanet-catalog/55-cancri-b/>      |
 | 55 Cancri c  | 0.1714 Jupiter masses (54.5 Earths), radius 0.76 Jupiter (8.52 Earths, estimate) → ≈ 0.75 g                 | **0.75**, `estimated` (was 1.0 draft) | <https://science.nasa.gov/exoplanet-catalog/55-cancri-c/>      |
 | 55 Cancri f  | 0.141 Jupiter masses (44.8 Earths), radius 0.677 Jupiter (7.59 Earths, estimate) → ≈ 0.78 g                 | **0.78**, `estimated` (was 1.0 draft) | <https://science.nasa.gov/exoplanet-catalog/55-cancri-f/>      |

@@ -184,7 +184,22 @@ export interface WellMove {
   periodSeconds: number;
 }
 
-export type Hazard = WindZone | DustZone | GeyserZone | FlareZone | WellZone;
+/**
+ * A dark zone (TRAPPIST-1's night sides, reused in Kepler-90): the sky between fromX and toX
+ * goes dark around the ship, with a soft light around it. Inside, every obstacle and coin also
+ * gets a faint outline that fades in from DARKNESS_LIMITS.outlineRangePx away, so nothing is
+ * hidden until it is too late to react. Visibility only: no push, no damage.
+ */
+export interface DarkZone {
+  type: 'dark';
+  id: string;
+  fromX: number;
+  toX: number;
+  /** Peak darkness outside the ship's light, 0 (none) to HAZARD_LIMITS.maxDarkness. */
+  darkness: number;
+}
+
+export type Hazard = WindZone | DustZone | GeyserZone | FlareZone | WellZone | DarkZone;
 
 /** Enemy types that come in waves (the boss is placed separately). */
 export type WaveEnemyType = 'scout' | 'shooter' | 'kamikaze' | 'swarm';
@@ -317,6 +332,19 @@ export const HAZARD_LIMITS = {
   maxWellMoveSpeed: 90,
   /** A moving well takes at least this long to go out and back, s. */
   minWellMovePeriodSeconds: 6,
+  /** Darkest a dark zone may get beyond the ship's light (never fully black). */
+  maxDarkness: 0.9,
+} as const;
+
+/**
+ * How darkness is drawn (shared so tests and validation use the same numbers): the ship's light
+ * is fully clear out to `lightRadiusPx` and fades out by about `lightFadePx`; obstacle and coin
+ * outlines fade in from `outlineRangePx` (at full speed, 560 px/s, that is 1.6 s to react).
+ */
+export const DARKNESS_LIMITS = {
+  lightRadiusPx: 360,
+  lightFadePx: 760,
+  outlineRangePx: 900,
 } as const;
 
 /** Limits for enemy waves, power-ups and the boss. */

@@ -11,6 +11,7 @@ import type {
   PowerUpType,
   WaveEnemyType,
   CoinSpawn,
+  DarkZone,
   DustZone,
   Gust,
   ObstacleKind,
@@ -155,6 +156,11 @@ export function well(
   options: { gust?: Gust; move?: WellMove } = {},
 ): WellZone {
   return { type: 'well', id, x, y, radius, strength, ...options };
+}
+
+/** A dark zone (night side) between fromX and toX, `darkness` 0…0.9 beyond the ship's light. */
+export function dark(id: string, fromX: number, toX: number, darkness: number): DarkZone {
+  return { type: 'dark', id, fromX, toX, darkness };
 }
 
 /** A star-flare zone between fromX and toX. */

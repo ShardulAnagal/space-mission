@@ -298,6 +298,10 @@ export function validateLevel(level: LevelDefinition): string[] {
           errors.push(`${name} pulse minFactor must be between 0 and 1 (a well never pushes)`);
         }
       }
+    } else if (zone.type === 'dark') {
+      if (!(zone.darkness > 0 && zone.darkness <= H.maxDarkness)) {
+        errors.push(`${name} darkness must be in (0, ${H.maxDarkness}]`);
+      }
     } else if (zone.type === 'geyser') {
       if (!(zone.width >= 40 && zone.width <= 160)) errors.push(`${name} width must be 40–160px`);
       if (!(zone.height >= 120 && zone.height <= 720))

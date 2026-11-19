@@ -80,6 +80,9 @@ function hazardWeight(level: LevelDefinition): number {
     } else if (zone.type === 'dust') {
       const push = zone.push ? Math.abs(zone.push.x) / 400 + Math.abs(zone.push.y) / 250 : 0;
       total += (zone.density * 1.2 + push) * screens;
+    } else if (zone.type === 'dark') {
+      // Darkness shrinks what you can read ahead: about as hard as a thick dust storm.
+      total += zone.darkness * 1.4 * screens;
     } else if (zone.type === 'geyser') {
       // Taller, more frequent eruptions with shorter warnings are harder to read.
       const reach = zone.height / 500;

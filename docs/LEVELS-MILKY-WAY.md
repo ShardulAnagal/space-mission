@@ -94,12 +94,12 @@ Scores marked _(built)_ are measured; the rest are targets. Par is the 3-star ti
 | 16  | 55cnc-f          | 55 Cancri f (Harriot)   | 55 Cancri  | Wells in the wind, wide open sky (breather)                             | –                   | well, wind          | 3           | 3.51 _(built)_ | 44      |
 | 17  | 55cnc-d          | 55 Cancri d (Lipperhey) | 55 Cancri  | Pulsing wells, movers and wind under heavy gravity (system finale)      | Pulsing wells       | well, wind          | 4           | 4.42 _(built)_ | 47      |
 | 18  | trappist1-b      | TRAPPIST-1 b            | TRAPPIST-1 | Flares: hide in metal shelters' shadows                                 | **Flares**          | flare               | 3           | 3.21 _(built)_ | 40      |
-| 19  | trappist1-c      | TRAPPIST-1 c            | TRAPPIST-1 | Flares with shorter warnings and smaller, moving shelters               | Moving shade        | flare               | 3           | 3.55           | –       |
-| 20  | trappist1-d      | TRAPPIST-1 d            | TRAPPIST-1 | Flares + debris streams, light gravity (0.62 g)                         | –                   | flare               | 3           | 3.85           | –       |
-| 21  | trappist1-e      | TRAPPIST-1 e            | TRAPPIST-1 | Into the night side: one dark zone at a time                            | **Darkness**        | dark                | 3           | 4.15           | –       |
-| 22  | trappist1-f      | TRAPPIST-1 f            | TRAPPIST-1 | Gentle wells in the dark, wide sky (breather)                           | –                   | dark, well          | 3           | 3.95           | –       |
-| 23  | trappist1-g      | TRAPPIST-1 g            | TRAPPIST-1 | Flares and darkness taking turns, with wells                            | –                   | dark, flare, well   | 4           | 4.5            | –       |
-| 24  | trappist1-h      | TRAPPIST-1 h            | TRAPPIST-1 | Icy finale: dark, wells, ice streams, light gravity (system finale)     | –                   | dark, well, flare   | 4           | 5.0            | –       |
+| 19  | trappist1-c      | TRAPPIST-1 c            | TRAPPIST-1 | Flares with shorter warnings and smaller, moving shelters               | Moving shade        | flare               | 3           | 3.54 _(built)_ | 36      |
+| 20  | trappist1-d      | TRAPPIST-1 d            | TRAPPIST-1 | Flares + debris streams, light gravity (0.62 g)                         | –                   | flare               | 3           | 3.89 _(built)_ | 35      |
+| 21  | trappist1-e      | TRAPPIST-1 e            | TRAPPIST-1 | Into the night side: one dark zone at a time                            | **Darkness**        | dark                | 3           | 4.15 _(built)_ | 37      |
+| 22  | trappist1-f      | TRAPPIST-1 f            | TRAPPIST-1 | Gentle wells in the dark, wide sky (breather)                           | –                   | dark, well          | 3           | 3.76 _(built)_ | 41      |
+| 23  | trappist1-g      | TRAPPIST-1 g            | TRAPPIST-1 | Flares and darkness taking turns, with wells                            | –                   | dark, flare, well   | 4           | 4.48 _(built)_ | 45      |
+| 24  | trappist1-h      | TRAPPIST-1 h            | TRAPPIST-1 | Icy finale: dark, wells, ice streams, light gravity (system finale)     | –                   | dark, well, flare   | 4           | 4.91 _(built)_ | 46      |
 | 25  | kepler90-b       | Kepler-90 b             | Kepler-90  | A gentle remix: streams, geysers, flares, wind in short sections        | (remix)             | geyser, flare, wind | 3           | 4.04 _(built)_ | 44      |
 | 26  | kepler90-c       | Kepler-90 c             | Kepler-90  | Remix of the Solar System: dust, wind, diagonal movers                  | –                   | dust, wind          | 3           | 4.3            | –       |
 | 27  | kepler90-i       | Kepler-90 i             | Kepler-90  | Heat close to the star: flares and dust, a hot rocky world              | –                   | flare, dust         | 3           | 4.6            | –       |
@@ -116,8 +116,8 @@ Scores marked _(built)_ are measured; the rest are targets. Par is the 3-star ti
 | Solar      | 1.44  | 3.63 | 2.45    | Saturn          | –                                                                          |
 | HR 8799    | 2.53  | 3.94 | 3.26    | none (4 levels) | 2.53 > 1.44 and < 3.63 ✓; average 3.26 > 2.45 ✓                            |
 | 55 Cancri  | 3.11  | 4.42 | 3.64    | f               | 3.11 > 2.53 and < 3.94 ✓; average 3.64 > 3.26 ✓                            |
-| TRAPPIST-1 | 3.21  | 5.00 | 4.03    | f               | 3.21 > 3.11 and < 4.42 ✓; average 4.03 > 3.64 ✓                            |
-| Kepler-90  | 4.04  | 6.00 | 4.94    | f               | 4.04 > 3.21 and < 5.00 ✓; average 4.94 > 4.03 ✓; h is the galaxy maximum ✓ |
+| TRAPPIST-1 | 3.21  | 4.91 | 3.97    | f               | 3.21 > 3.11 and < 4.42 ✓; average 3.97 > 3.64 ✓                            |
+| Kepler-90  | 4.04  | 6.00 | 4.94    | f               | 4.04 > 3.21 and < 4.91 ✓; average 4.94 > 3.97 ✓; h is the galaxy maximum ✓ |
 
 Notes:
 
@@ -239,3 +239,44 @@ Checkpoints at x 1400, 3400 and 5400.
 4. The finale: a downdraft (200), two pulsing wells taking turns (pull 420) and two moving rocks.
 
 Checkpoints at x 1350, 2600, 4800 and 5950.
+
+### TRAPPIST-1 c: shorter warnings, sliding shade (score 3.54, par 36 s, min 12.1 s)
+
+8,050 px, 1.09 g, 18 coins. Flare warnings of 3 → 2.5 → 2.2 s; fixed metal shelters (r 85 → 62)
+with a **sliding shelter** in each zone (a metal rock patrolling slowly, 40–50 px/s, its shade
+moving with it). Drifting rocks under the shelters in sections 2 and 3. Shelters still crash on
+touch. Checkpoints at x 1400, 3650 and 5950.
+
+### TRAPPIST-1 d: flares over the streams (score 3.89, par 35 s, min 12.3 s)
+
+8,150 px, 0.62 g (floaty), 18 coins. The shade is low, where debris drifts: a swaying stream under
+three shelters → two streams crossing in an X → a drifting stream through the middle with short
+warnings (2.1 s) and small shelters. Checkpoints at x 1400, 3700 and 6000.
+
+### TRAPPIST-1 e: into the night side (score 4.15, par 37 s, min 12.5 s)
+
+8,300 px, 0.82 g, 18 coins. **Darkness introduced**, with the one-time hint "The night side: your
+light shows what is near, outlines show what is coming". Three dark zones, each darker (0.55 →
+0.75 → 0.85): a dusk over a few slow rocks with a wide lane → a lane between two drifting streams
+→ streams and slow moving rocks in the darkest stretch. Checkpoints at x 1400, 3600 and 6025.
+
+### TRAPPIST-1 f: wells in the dark, breather (score 3.76, par 41 s, min 11.9 s)
+
+8,100 px, 0.95 g, 17 coins. Open night sky: one gentle well (pull 320) in a dusk → two wells high
+and low (340) in deeper dark → a gliding well between two drifting debris bands, then open sky.
+Well rings get outlines in the dark, so the pull is visible before it bites. Checkpoints at x
+1400, 3300 and 5250.
+
+### TRAPPIST-1 g: day side, night side (score 4.48, par 45 s, min 13.9 s)
+
+9,300 px, 1.04 g, 18 coins, 4 checkpoints (x 1400, 3175, 5225, 6950). Flares and darkness take
+turns: flares with shelters → dark with a well on a drifting stream (another stream below) →
+flares with 2.2 s warnings → the darkest stretch with two wells (pull 400), a moving rock and
+debris.
+
+### TRAPPIST-1 h: the icy finale (score 4.91, par 46 s, min 14 s)
+
+9,400 px, 0.57 g (very floaty), 18 coins, ice obstacles, 4 checkpoints (x 1400, 3470, 5575, 7600).
+Ice streams in the dark → the last flare zone with small shelters over moving ice → two pulsing
+wells on ice streams in deep dark → the darkest stretch (0.9): a gliding well and moving ice, then
+a calm run to the gate.

@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { coins, dust, flare, geyser, well, wind } from './builders.js';
-import { DEFAULT_LEVEL_START, HAZARD_LIMITS, type LevelDefinition } from './levelTypes.js';
+import { coins, dark, dust, flare, geyser, well, wind } from './builders.js';
+import {
+  DARKNESS_LIMITS,
+  DEFAULT_LEVEL_START,
+  HAZARD_LIMITS,
+  REFERENCE_MAX_HORIZONTAL_SPEED,
+  type LevelDefinition,
+} from './levelTypes.js';
 import { hazardSpan, validateLevel } from './validateLevel.js';
 import {
+  darknessAt,
+  darkOutlineAlpha,
   dustDensityAt,
   fastestPossibleSeconds,
   flarePhase,
@@ -303,5 +311,55 @@ describe('gravity wells', () => {
       move: { dx: 700, dy: 0, periodSeconds: 30 },
     });
     expect(check(pastGate)).toContain('past the finish');
+  });
+});
+
+describe('darkness', () => {
+  const zone = dark('n1', 2000, 4000, 0.8);
+
+  it('eases in and out at the zone edges and is full darkness in the middle', () => {
+    expect(darknessAt([zone], 1900)).toBe(0);
+    expect(darknessAt([zone], 2150)).toBeCloseTo(0.4, 6); // halfway up the 300 px ramp
+    expect(darknessAt([zone], 3000)).toBeCloseTo(0.8, 6);
+    expect(darknessAt([zone], 4100)).toBe(0);
+    expect(darknessAt([zone, dark('n2', 2500, 3500, 0.5)], 3000)).toBeCloseTo(0.8, 6);
+    expect(darknessAt(undefined, 3000)).toBe(0);
+  });
+
+  it('pushes nothing and adds no tailwind (visibility only)', () => {
+    expect(windAt([zone], 3000, 400, 0)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('shows outlines fully in the light and fades them out by the outline range', () => {
+    expect(darkOutlineAlpha(0)).toBe(1);
+    expect(darkOutlineAlpha(DARKNESS_LIMITS.lightRadiusPx)).toBe(1);
+    expect(darkOutlineAlpha(DARKNESS_LIMITS.outlineRangePx)).toBe(0);
+    const mid = (DARKNESS_LIMITS.lightRadiusPx + DARKNESS_LIMITS.outlineRangePx) / 2;
+    expect(darkOutlineAlpha(mid)).toBeCloseTo(0.5, 6);
+  });
+
+  it('never hides an obstacle until too late: clearly visible 1.5 s ahead at full speed', () => {
+    const reactionPx = REFERENCE_MAX_HORIZONTAL_SPEED * 1.5; // 840 px
+    expect(darkOutlineAlpha(reactionPx * 0.75)).toBeGreaterThan(0.3); // ~630 px: well visible
+    expect(darkOutlineAlpha(reactionPx)).toBeGreaterThan(0); // already fading in at 840 px
+    expect(DARKNESS_LIMITS.outlineRangePx).toBeGreaterThanOrEqual(reactionPx);
+  });
+
+  it('is validated: darkness must stay below full black', () => {
+    const base: LevelDefinition = {
+      id: 'dark-test',
+      width: 5000,
+      start: DEFAULT_LEVEL_START,
+      finish: { x: 4750, width: 60 },
+      coins: coins([[800, 400]]),
+      asteroids: [],
+      parTimeSeconds: 30,
+      minPlausibleTimeSeconds: 5,
+    };
+    const check = (z: ReturnType<typeof dark>) => validateLevel({ ...base, hazards: [z] }).join();
+    expect(check(zone)).toBe('');
+    expect(check(dark('n', 2000, 4000, 1))).toContain(`(0, ${HAZARD_LIMITS.maxDarkness}]`);
+    expect(check(dark('n', 2000, 4000, 0))).toContain('darkness');
+    expect(check(dark('n', 500, 4000, 0.5))).toContain('too close to the start');
   });
 });

@@ -12,6 +12,7 @@ import {
   patrolPosition,
   stepDrift,
   validateLevel,
+  wellCentre,
   windAt,
   type AsteroidSpawn,
   type Hazard,
@@ -56,6 +57,7 @@ import type { HitResult } from '../combat/logic/defense';
 import { COMBAT_TUNING } from '../combat/combatTuning';
 import type { WaveEnemyType } from '@space-mission/shared';
 import { BackdropLayers } from './backdrop';
+import { DarknessLayer } from './darknessLayer';
 import { HazardLayer } from './hazardLayer';
 import { TimedHazards } from './timedHazards';
 
@@ -136,6 +138,7 @@ function hazardWarning(hazards: readonly Hazard[] | undefined, x: number): strin
     const ahead = start - x;
     if (ahead <= 0 || ahead > WARNING_DISTANCE) continue;
     if (zone.type === 'well') return 'Gravity well ahead: it pulls you in';
+    if (zone.type === 'dark') return 'Darkness ahead: watch the outlines';
     if (zone.type === 'dust') return 'Dust storm ahead';
     if (zone.type === 'geyser') return 'Lava geysers ahead';
     if (zone.type === 'flare') return 'Flare zone ahead: find shadows';
@@ -197,6 +200,7 @@ export class FlightScene extends Phaser.Scene {
   private controls!: Controls;
   private backdrop!: BackdropLayers;
   private hazardLayer: HazardLayer | undefined;
+  private darknessLayer: DarknessLayer | undefined;
   private timedHazards: TimedHazards | undefined;
 
   private velocity: Vec2 = { x: 0, y: 0 };
@@ -316,6 +320,9 @@ export class FlightScene extends Phaser.Scene {
     } else {
       this.hazardLayer = undefined;
     }
+    this.darknessLayer = this.level.hazards?.some((h) => h.type === 'dark')
+      ? new DarknessLayer(this, this.level.hazards)
+      : undefined;
     this.createShip();
     // Combat only exists in the Andromeda drafts (dev); every Milky Way level has none.
     if (isCombatLevel(this.levelPlanet, this.isDraft)) this.createCombat();
@@ -400,6 +407,7 @@ export class FlightScene extends Phaser.Scene {
     this.backdrop.update(scrollX - this.lastScrollX, dt);
     this.lastScrollX = scrollX;
     this.hazardLayer?.update(this.levelSeconds, dt, this.ship.x, this.ship.y);
+    this.updateDarkness();
     this.updateGate(dt);
     this.publishTelemetry(input);
   }
@@ -1035,6 +1043,25 @@ export class FlightScene extends Phaser.Scene {
     this.onGround = false;
     const passed = lastPassedCheckpoint(this.level.checkpoints, this.furthestX);
     this.showMessage(passed ? 'Back to the last checkpoint' : 'Back to the start');
+  }
+
+  /** Night-side darkness: the fog follows the ship; obstacles, coins and wells get outlines. */
+  private updateDarkness(): void {
+    if (!this.darknessLayer) return;
+    const obstacles = this.asteroids.map(({ spawn, image }) => ({
+      x: image.x,
+      y: image.y,
+      radius: spawn.radius * 0.9,
+    }));
+    const coins: { x: number; y: number; radius: number }[] = [];
+    for (const child of this.coins.getChildren()) {
+      const coin = child as StaticSprite;
+      if (coin.body.enable && coin.visible) coins.push({ x: coin.x, y: coin.y, radius: 15 });
+    }
+    const wells = (this.level.hazards ?? []).flatMap((zone) =>
+      zone.type === 'well' ? [{ ...wellCentre(zone, this.levelSeconds), radius: zone.radius }] : [],
+    );
+    this.darknessLayer.update(this.ship.x, this.ship.y, obstacles, coins, wells);
   }
 
   /** Coin magnet: coins close to the ship drift towards it (see logic/coinMagnet). */

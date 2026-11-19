@@ -90,6 +90,6 @@ export const cancri55c: LevelDefinition = {
   tutorialPrompts: [
     prompt('streams', 1450, 2000, 'These wells sit on debris streams: steer against the pull'),
   ],
-  parTimeSeconds: 37,
+  parTimeSeconds: 38,
   minPlausibleTimeSeconds: 11.3,
 };

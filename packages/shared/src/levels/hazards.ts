@@ -4,6 +4,7 @@
  * never shoves the ship without warning, and gusts change smoothly (sine waves).
  */
 import {
+  DARKNESS_LIMITS,
   HAZARD_LIMITS,
   LEVEL_GROUND_Y,
   REFERENCE_MAX_HORIZONTAL_SPEED,
@@ -137,6 +138,28 @@ export function dustDensityAt(hazards: readonly Hazard[] | undefined, x: number)
     if (zone.type === 'dust') density = Math.max(density, zone.density * zoneWeight(zone, x, 0));
   }
   return density;
+}
+
+/** Darkness (0…maxDarkness) at x: the darkest dark zone there, eased in and out at its edges. */
+export function darknessAt(hazards: readonly Hazard[] | undefined, x: number): number {
+  let darkness = 0;
+  for (const zone of hazards ?? []) {
+    if (zone.type === 'dark') {
+      darkness = Math.max(darkness, zone.darkness * rampWeight(x, zone.fromX, zone.toX, 300));
+    }
+  }
+  return darkness;
+}
+
+/**
+ * How visible an obstacle or coin's outline is in the dark, 0…1, at `distance` px from the ship:
+ * full within the light radius, fading to zero at DARKNESS_LIMITS.outlineRangePx.
+ */
+export function darkOutlineAlpha(distance: number): number {
+  const { lightRadiusPx, outlineRangePx } = DARKNESS_LIMITS;
+  if (distance <= lightRadiusPx) return 1;
+  if (distance >= outlineRangePx) return 0;
+  return 1 - (distance - lightRadiusPx) / (outlineRangePx - lightRadiusPx);
 }
 
 /**

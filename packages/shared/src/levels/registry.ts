@@ -18,6 +18,12 @@ import { neptune } from './data/sol-neptune.js';
 import { saturn } from './data/sol-saturn.js';
 import { uranus } from './data/sol-uranus.js';
 import { trappist1b } from './data/trappist1-b.js';
+import { trappist1c } from './data/trappist1-c.js';
+import { trappist1d } from './data/trappist1-d.js';
+import { trappist1e } from './data/trappist1-e.js';
+import { trappist1f } from './data/trappist1-f.js';
+import { trappist1g } from './data/trappist1-g.js';
+import { trappist1h } from './data/trappist1-h.js';
 import { venusDemo } from './data/sol-venus-demo.js';
 import type { LevelDefinition } from './levelTypes.js';
 
@@ -40,6 +46,12 @@ const ALL_LEVELS: readonly LevelDefinition[] = [
   cancri55f,
   cancri55d,
   trappist1b,
+  trappist1c,
+  trappist1d,
+  trappist1e,
+  trappist1f,
+  trappist1g,
+  trappist1h,
   kepler90b,
 ];
 
