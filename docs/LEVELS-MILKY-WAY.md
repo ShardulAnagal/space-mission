@@ -59,9 +59,16 @@ Tuning used in 55 Cancri (limits: pull ≤ 650 px/s², radius 120–420 px):
 The ship's top speed is 560 px/s across and 520 px/s climbing, so even the strongest well here
 (drift 210 px/s) leaves it well over half its speed to fly out.
 
-**Darkness** (TRAPPIST-1, part 2): the outer planets are far from a dim star and tidally
-locked; dark zones reuse the dust-visibility layer as darkness with a soft light around the
-ship, so obstacles and coins near the ship stay readable. Always announced ("Darkness ahead").
+**Darkness** (TRAPPIST-1 e–h, reused in Kepler-90): the outer planets are farther from a dim red
+star, and the levels fly over their night sides. A dark zone (`type: 'dark'`, `fromX`–`toX`,
+`darkness` up to 0.9) reuses the dust-visibility layer as a dark fog centred on the ship, with a
+**soft light** around it (clear for 360 px, fading out by about 760 px). It never hides danger
+too late: inside a dark zone every obstacle and coin also gets a **faint outline** that is drawn
+above the darkness and fades in from 900 px away, so the player can always see the next rock at
+full speed with time to react (at 560 px/s, 900 px is 1.6 s). Always announced ("Darkness ahead")
+and, the first time (TRAPPIST-1 e), explained by a one-time hint. With reduced motion nothing
+pulses or flickers; the darkness and outlines are steady. (NASA's TRAPPIST-1 pages don't say the
+planets are tidally locked, so the "night side" is game flavour and is not on any fact card.)
 
 ## All 32 stages
 
@@ -87,20 +94,20 @@ Scores marked _(built)_ are measured; the rest are targets. Par is the 3-star ti
 | 16  | 55cnc-f          | 55 Cancri f (Harriot)   | 55 Cancri  | Wells in the wind, wide open sky (breather)                             | –                   | well, wind          | 3           | 3.51 _(built)_ | 44      |
 | 17  | 55cnc-d          | 55 Cancri d (Lipperhey) | 55 Cancri  | Pulsing wells, movers and wind under heavy gravity (system finale)      | Pulsing wells       | well, wind          | 4           | 4.42 _(built)_ | 47      |
 | 18  | trappist1-b      | TRAPPIST-1 b            | TRAPPIST-1 | Flares: hide in metal shelters' shadows                                 | **Flares**          | flare               | 3           | 3.21 _(built)_ | 40      |
-| 19  | trappist1-c      | TRAPPIST-1 c            | TRAPPIST-1 | Flares with moving shelters                                             | Moving shade        | flare               | 3           | 3.5            | 38      |
-| 20  | trappist1-d      | TRAPPIST-1 d            | TRAPPIST-1 | Flares + debris streams, light gravity (0.62 g)                         | –                   | flare               | 3           | 3.8            | 40      |
-| 21  | trappist1-e      | TRAPPIST-1 e            | TRAPPIST-1 | Into the dark: one dark zone at a time                                  | **Darkness**        | dark                | 3           | 4.1            | 40      |
-| 22  | trappist1-f      | TRAPPIST-1 f            | TRAPPIST-1 | Gentle wells in the dark, icy world (breather)                          | –                   | dark, well          | 3           | 3.95           | 41      |
-| 23  | trappist1-g      | TRAPPIST-1 g            | TRAPPIST-1 | Flares and darkness taking turns                                        | –                   | dark, flare         | 4           | 4.5            | 43      |
-| 24  | trappist1-h      | TRAPPIST-1 h            | TRAPPIST-1 | Icy finale: dark, wells, ice streams, light gravity (system finale)     | –                   | dark, well, flare   | 4           | 5.0            | 46      |
+| 19  | trappist1-c      | TRAPPIST-1 c            | TRAPPIST-1 | Flares with shorter warnings and smaller, moving shelters               | Moving shade        | flare               | 3           | 3.55           | –       |
+| 20  | trappist1-d      | TRAPPIST-1 d            | TRAPPIST-1 | Flares + debris streams, light gravity (0.62 g)                         | –                   | flare               | 3           | 3.85           | –       |
+| 21  | trappist1-e      | TRAPPIST-1 e            | TRAPPIST-1 | Into the night side: one dark zone at a time                            | **Darkness**        | dark                | 3           | 4.15           | –       |
+| 22  | trappist1-f      | TRAPPIST-1 f            | TRAPPIST-1 | Gentle wells in the dark, wide sky (breather)                           | –                   | dark, well          | 3           | 3.95           | –       |
+| 23  | trappist1-g      | TRAPPIST-1 g            | TRAPPIST-1 | Flares and darkness taking turns, with wells                            | –                   | dark, flare, well   | 4           | 4.5            | –       |
+| 24  | trappist1-h      | TRAPPIST-1 h            | TRAPPIST-1 | Icy finale: dark, wells, ice streams, light gravity (system finale)     | –                   | dark, well, flare   | 4           | 5.0            | –       |
 | 25  | kepler90-b       | Kepler-90 b             | Kepler-90  | A gentle remix: streams, geysers, flares, wind in short sections        | (remix)             | geyser, flare, wind | 3           | 4.04 _(built)_ | 44      |
-| 26  | kepler90-c       | Kepler-90 c             | Kepler-90  | Remix of the Solar System: dust, wind, diagonal movers                  | –                   | dust, wind          | 3           | 4.3            | 42      |
-| 27  | kepler90-i       | Kepler-90 i             | Kepler-90  | Heat: geysers and flares together                                       | –                   | geyser, flare       | 3           | 4.6            | 44      |
-| 28  | kepler90-d       | Kepler-90 d             | Kepler-90  | Wells and debris streams (the first giant)                              | –                   | well                | 3           | 4.9            | 45      |
-| 29  | kepler90-e       | Kepler-90 e             | Kepler-90  | Darkness with movers                                                    | –                   | dark, wind          | 4           | 5.1            | 46      |
-| 30  | kepler90-f       | Kepler-90 f             | Kepler-90  | Wide wells and wind (breather)                                          | –                   | well, wind          | 3           | 4.95           | 45      |
-| 31  | kepler90-g       | Kepler-90 g             | Kepler-90  | A puffy giant: big wells, dust, streams                                 | –                   | well, dust          | 4           | 5.4            | 48      |
-| 32  | kepler90-h       | Kepler-90 h             | Kepler-90  | The galaxy finale: everything, heavy gravity (2.4 g)                    | –                   | all                 | 4           | 6.0 (hardest)  | 52      |
+| 26  | kepler90-c       | Kepler-90 c             | Kepler-90  | Remix of the Solar System: dust, wind, diagonal movers                  | –                   | dust, wind          | 3           | 4.3            | –       |
+| 27  | kepler90-i       | Kepler-90 i             | Kepler-90  | Heat close to the star: flares and dust, a hot rocky world              | –                   | flare, dust         | 3           | 4.6            | –       |
+| 28  | kepler90-d       | Kepler-90 d             | Kepler-90  | Wells and debris streams (the first giant)                              | –                   | well                | 3           | 4.9            | –       |
+| 29  | kepler90-e       | Kepler-90 e             | Kepler-90  | Darkness with movers and wind                                           | –                   | dark, wind          | 4           | 5.2            | –       |
+| 30  | kepler90-f       | Kepler-90 f             | Kepler-90  | Wide wells and wind (breather)                                          | –                   | well, wind          | 3           | 4.95           | –       |
+| 31  | kepler90-g       | Kepler-90 g             | Kepler-90  | A puffy, floaty giant: big wells, dust, streams                         | –                   | well, dust          | 4           | 5.5            | –       |
+| 32  | kepler90-h       | Kepler-90 h             | Kepler-90  | The galaxy finale: everything, then a calm run to the gate              | –                   | all                 | 4           | 6.0 (hardest)  | –       |
 
 ### Checking the plan against the rules
 
@@ -109,8 +116,8 @@ Scores marked _(built)_ are measured; the rest are targets. Par is the 3-star ti
 | Solar      | 1.44  | 3.63 | 2.45    | Saturn          | –                                                                          |
 | HR 8799    | 2.53  | 3.94 | 3.26    | none (4 levels) | 2.53 > 1.44 and < 3.63 ✓; average 3.26 > 2.45 ✓                            |
 | 55 Cancri  | 3.11  | 4.42 | 3.64    | f               | 3.11 > 2.53 and < 3.94 ✓; average 3.64 > 3.26 ✓                            |
-| TRAPPIST-1 | 3.21  | 5.00 | 4.01    | f               | 3.21 > 3.11 and < 4.42 ✓; average 4.01 > 3.64 ✓                            |
-| Kepler-90  | 4.04  | 6.00 | 4.91    | f               | 4.04 > 3.21 and < 5.00 ✓; average 4.91 > 4.01 ✓; h is the galaxy maximum ✓ |
+| TRAPPIST-1 | 3.21  | 5.00 | 4.03    | f               | 3.21 > 3.11 and < 4.42 ✓; average 4.03 > 3.64 ✓                            |
+| Kepler-90  | 4.04  | 6.00 | 4.94    | f               | 4.04 > 3.21 and < 5.00 ✓; average 4.94 > 4.03 ✓; h is the galaxy maximum ✓ |
 
 Notes:
 
@@ -123,6 +130,19 @@ Notes:
 - Kepler-90 b keeps its layout: at 4.04 it already sits between TRAPPIST-1 b (3.21) and the
   planned TRAPPIST-1 h (5.0), as the gentle start of the Kepler-90 system.
 - No Solar System level gets harder.
+- **Part 2 targets** (TRAPPIST-1 and Kepler-90): TRAPPIST-1 starts at b (3.21), climbs through
+  c 3.55, d 3.85 and e 4.15, breathes at f 3.95, then g 4.5 and h 5.0 (average 4.03, above 55
+  Cancri's 3.64). Kepler-90 b (4.04) already sits between TRAPPIST-1 b (3.21) and h (5.0), so
+  its layout stays as built; only its gravity becomes an estimate (1.32 g from NASA's mass and
+  radius instead of a gameplay 1.3, about +0.02). Kepler-90 then climbs c 4.3 → i 4.6 → d 4.9 →
+  e 5.2, breathes at f 4.95, then g 5.5 and h 6.0, the hardest level of the galaxy (average 4.94).
+- Kepler-90 i is hot and rocky (NASA: over 800 °F, on par with Mercury), not a lava world, so it
+  uses flares and dust rather than geysers.
+- Gravity for the new worlds follows part 1 (NASA mass ÷ radius², `estimated`): TRAPPIST-1 c 1.09,
+  d 0.62, e 0.82, f 0.95, g 1.04, h 0.57; Kepler-90 b 1.32, c 1.28, i 1.32, d 1.04, e 1.07, f 1.04,
+  h 1.6. Kepler-90 g's NASA page gives two masses (15 Earths and 0.8 Jupiters); the measured
+  15 Earths would mean about 0.25 g, so g uses a **gameplay** 0.38 (the lightest in the game, like
+  Mars). Kepler-90 h is about 1.6 g (the archive's measured mass), lighter than the old 2.4 g draft.
 - 55 Cancri as built: b 3.36, c 3.79, f 3.51 (breather), d 4.42 (finale), all within a few
   hundredths of the targets (3.35 / 3.7 / 3.55 / 4.4); the system rules hold.
 - **Par for the new levels** follows the GDD formula (route estimate × 1.6 + 0.8 s per moving
