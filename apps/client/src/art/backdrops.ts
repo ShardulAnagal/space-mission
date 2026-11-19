@@ -205,7 +205,9 @@ export const BACKDROPS: Readonly<Record<string, Backdrop>> = {
     extraStars: [{ x: 260, y: 140, r: 9, scroll: 0.02, star: 'trappist1' }],
     planet: { art: 'cancriF', horizon: true, x: 840, y: 1700, r: 1150, scroll: 0.03 },
     moons: [{ art: 'cancriD', x: 420, y: 240, r: 34, scroll: 0.045 }],
-    near: 'clouds',
+    // No ambient clouds: in this windy level, haze would read as a dust storm and hide the
+    // wind streaks (as on Neptune, streaks always mean a wind zone).
+    near: 'none',
     nearColour: '#ffe8c0',
   },
   '55cnc-d': {

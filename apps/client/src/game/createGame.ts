@@ -13,7 +13,7 @@ export type GameOptions = { mode: 'preview' } | { mode: 'flight'; launch: Flight
 /** Creates the Phaser game inside the given DOM element. Call `game.destroy(true)` to clean up. */
 export function createGame(parent: HTMLElement, options: GameOptions): Phaser.Game {
   const flight = options.mode === 'flight';
-  return new Phaser.Game({
+  const game = new Phaser.Game({
     // AUTO picks WebGL (the Canvas renderer is deprecated in Phaser 4 and only a fallback).
     type: Phaser.AUTO,
     parent,
@@ -46,6 +46,40 @@ export function createGame(parent: HTMLElement, options: GameOptions): Phaser.Ga
     },
     // Scene order = render order: the HUD draws on top of the flight scene.
     scene: flight ? [FlightScene, HudScene] : [StarfieldScene],
+  });
+  releaseWebGLOnExit(game);
+  return game;
+}
+
+/**
+ * Frees the game's WebGL context as soon as the game is destroyed or the page is left, instead
+ * of waiting for garbage collection. Browsers cap live WebGL contexts (Chrome: 16), so a long
+ * session of many levels, or a host page that reloads the game in an iframe, could otherwise hit
+ * "Too many active WebGL contexts".
+ */
+function releaseWebGLOnExit(game: Phaser.Game): void {
+  const loseContext = (gl: WebGLRenderingContext | null | undefined) =>
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  const webgl = () =>
+    game.renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer ? game.renderer : undefined;
+  // Leaving the page: Phaser's handler would warn "WebGL Context lost", but this loss is
+  // intentional, so detach it first.
+  const onPageHide = () => {
+    const renderer = webgl();
+    if (!renderer?.gl) return;
+    renderer.canvas.removeEventListener(
+      'webglcontextlost',
+      renderer.contextLostHandler as EventListener,
+    );
+    loseContext(renderer.gl);
+  };
+  window.addEventListener('pagehide', onPageHide);
+  // Destroyed (screen change): DESTROY fires just before the renderer is torn down, so keep the
+  // context and release it right after Phaser has finished with it.
+  game.events.once(Phaser.Core.Events.DESTROY, () => {
+    window.removeEventListener('pagehide', onPageHide);
+    const gl = webgl()?.gl;
+    setTimeout(() => loseContext(gl), 0);
   });
 }
 
