@@ -76,3 +76,26 @@ describe('respawnPoint', () => {
     expect(respawnPoint(undefined, 2600, start)).toEqual(start);
   });
 });
+
+describe('one-time hints', () => {
+  const hints: TutorialPrompt[] = [
+    { id: 'wells', text: 'Gravity wells pull', fromX: 1000, toX: 1500, once: true },
+    { id: 'plain', text: 'Plain prompt', fromX: 2000, toX: 2500 },
+  ];
+
+  it('shows a hint in range, then never again once the ship has passed it', () => {
+    const progress = new TutorialProgress();
+    progress.retirePassedHints(hints, 1200);
+    expect(activePrompt(hints, 1200, progress.completed)?.id).toBe('wells');
+    // The ship flies on past the hint…
+    progress.retirePassedHints(hints, 1600);
+    // …then crashes and respawns behind it: the hint stays gone.
+    expect(activePrompt(hints, 1200, progress.completed)).toBeNull();
+  });
+
+  it('leaves ordinary prompts alone (they show whenever the ship is in range)', () => {
+    const progress = new TutorialProgress();
+    progress.retirePassedHints(hints, 3000);
+    expect(activePrompt(hints, 2200, progress.completed)?.id).toBe('plain');
+  });
+});

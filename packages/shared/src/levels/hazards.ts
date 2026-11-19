@@ -70,10 +70,33 @@ export function wellWeight(t: number): number {
 /** Largest value of wellWeight (at t = WELL_CORE), used to bound the pull. */
 export const WELL_PEAK_WEIGHT = wellWeight(WELL_CORE);
 
+/**
+ * Centre of a well at time t. A moving well glides out to (x + dx, y + dy) and back once per
+ * period, eased (1 − cos) so it starts and turns gently: its peak speed is π·|d| ÷ period.
+ */
+export function wellCentre(well: WellZone, t: number): Vec2 {
+  if (!well.move) return { x: well.x, y: well.y };
+  const k = (1 - Math.cos((2 * Math.PI * t) / well.move.periodSeconds)) / 2;
+  return { x: well.x + well.move.dx * k, y: well.y + well.move.dy * k };
+}
+
+/** Peak speed of a moving well's centre, px/s (0 for a still well). */
+export function wellMoveSpeed(well: WellZone): number {
+  if (!well.move) return 0;
+  return (Math.PI * Math.hypot(well.move.dx, well.move.dy)) / well.move.periodSeconds;
+}
+
+/** Leftmost and rightmost x a well's centre ever reaches. */
+export function wellCentreRangeX(well: WellZone): [number, number] {
+  const end = well.x + (well.move?.dx ?? 0);
+  return [Math.min(well.x, end), Math.max(well.x, end)];
+}
+
 /** Pull (px/s²) of one well on a point at (x, y), time t: towards the centre. */
 export function wellPull(well: WellZone, x: number, y: number, t: number): Vec2 {
-  const dx = well.x - x;
-  const dy = well.y - y;
+  const centre = wellCentre(well, t);
+  const dx = centre.x - x;
+  const dy = centre.y - y;
   const d = Math.hypot(dx, dy);
   if (d === 0 || d >= well.radius) return { x: 0, y: 0 };
   const k =
@@ -150,9 +173,11 @@ export function fastestPossibleSeconds(level: LevelDefinition): number {
   for (let x = level.start.x; x < endX; x += step) {
     let tailwind = 0;
     for (const zone of level.hazards ?? []) {
-      // A well can pull forwards anywhere left of its centre, by at most its full strength.
+      // A well can pull forwards anywhere left of its centre (wherever a moving centre may be),
+      // by at most its full strength.
       if (zone.type === 'well') {
-        if (x >= zone.x - zone.radius && x < zone.x) tailwind += zone.strength;
+        const [minX, maxX] = wellCentreRangeX(zone);
+        if (x >= minX - zone.radius && x < maxX) tailwind += zone.strength;
         continue;
       }
       if (zone.type !== 'wind' && zone.type !== 'dust') continue;

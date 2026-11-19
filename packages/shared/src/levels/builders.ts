@@ -17,6 +17,7 @@ import type {
   PatrolPath,
   TutorialAction,
   TutorialPrompt,
+  WellMove,
   WellZone,
   WindZone,
 } from './levelTypes.js';
@@ -66,6 +67,14 @@ export function prompt(
   completeOn?: TutorialAction,
 ): TutorialPrompt {
   return completeOn ? { id, fromX, toX, text, completeOn } : { id, fromX, toX, text };
+}
+
+/**
+ * A one-time hint shown while the ship is between fromX and toX, the first time only: once the
+ * ship has passed toX it never shows again in that attempt (not even after a respawn).
+ */
+export function hint(id: string, fromX: number, toX: number, text: string): TutorialPrompt {
+  return { id, fromX, toX, text, once: true };
 }
 
 /** Sets the visual kind of obstacles (satellites, ice, debris). */
@@ -143,7 +152,7 @@ export function well(
   y: number,
   radius: number,
   strength: number,
-  options: { gust?: Gust } = {},
+  options: { gust?: Gust; move?: WellMove } = {},
 ): WellZone {
   return { type: 'well', id, x, y, radius, strength, ...options };
 }

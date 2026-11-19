@@ -1,6 +1,10 @@
 /** Maps catalogue planet ids to their level definitions. */
 import type { LevelId } from '../types.js';
+import { cancri55b } from './data/55cnc-b.js';
+import { cancri55c } from './data/55cnc-c.js';
+import { cancri55d } from './data/55cnc-d.js';
 import { cancri55e } from './data/55cnc-e.js';
+import { cancri55f } from './data/55cnc-f.js';
 import { hr8799b } from './data/hr8799-b.js';
 import { hr8799c } from './data/hr8799-c.js';
 import { hr8799d } from './data/hr8799-d.js';
@@ -31,6 +35,10 @@ const ALL_LEVELS: readonly LevelDefinition[] = [
   hr8799c,
   hr8799b,
   cancri55e,
+  cancri55b,
+  cancri55c,
+  cancri55f,
+  cancri55d,
   trappist1b,
   kepler90b,
 ];

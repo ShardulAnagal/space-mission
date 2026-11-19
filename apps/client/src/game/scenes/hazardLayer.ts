@@ -4,6 +4,7 @@ import {
   gustFactor,
   LEVEL_GROUND_Y,
   rampWeight,
+  wellCentre,
   type DustZone,
   type Hazard,
   type WellZone,
@@ -95,14 +96,28 @@ export class HazardLayer {
           .setOrigin(0)
           .setDepth(3);
         const graphics = scene.add.graphics().setDepth(4);
-        const dir = Math.sign(zone.force.x) || 1;
-        const edgeX = dir > 0 ? zone.fromX - 34 : zone.toX + 34;
+        // Chevrons point the way the wind pushes (sideways, or down/up for a downdraft or an
+        // updraft), at the zone's upwind edge for sideways wind and its left (entry) edge for
+        // vertical wind, so they come into view before the push starts.
+        const length = Math.hypot(zone.force.x, zone.force.y) || 1;
+        const ux = zone.force.x / length;
+        const uy = zone.force.y / length;
+        const sideways = Math.abs(zone.force.x) >= Math.abs(zone.force.y);
+        const edgeX = sideways && ux < 0 ? zone.toX + 34 : zone.fromX - 34;
         // Below the HUD band, so the arrows never cover the coin counter.
         for (let y = Math.max(top + 50, HUD_BAND_BOTTOM); y < bottom - 30; y += 110) {
           for (let k = 0; k < 2; k++) {
-            const x = edgeX + k * 16 * dir;
+            const x = edgeX + k * 16 * ux;
+            const cy = y + k * 16 * uy;
             graphics.fillStyle(windTint, 1);
-            graphics.fillTriangle(x - 9 * dir, y - 14, x - 9 * dir, y + 14, x + 9 * dir, y);
+            graphics.fillTriangle(
+              x - 9 * ux - 14 * uy,
+              cy - 9 * uy + 14 * ux,
+              x - 9 * ux + 14 * uy,
+              cy - 9 * uy - 14 * ux,
+              x + 9 * ux,
+              cy + 9 * uy,
+            );
           }
         }
         this.chevrons.push({ graphics, zone });
@@ -202,17 +217,18 @@ export class HazardLayer {
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(0.7)
       .setDepth(3);
-    const ring = scene.add.graphics().setDepth(3);
+    // Drawn around (0, 0) and positioned each frame, so a moving well's ring glides with it.
+    const ring = scene.add.graphics().setDepth(3).setPosition(zone.x, zone.y);
     // Dashed ring: the edge of the pull.
     const dashes = Math.max(24, Math.round(zone.radius / 9));
     for (let i = 0; i < dashes; i += 1) {
       const a0 = (i / dashes) * Math.PI * 2;
       const a1 = a0 + (Math.PI * 2) / dashes / 2;
       ring.lineStyle(3, 0xc9b8ff, 0.8).beginPath();
-      ring.arc(zone.x, zone.y, zone.radius, a0, a1);
+      ring.arc(0, 0, zone.radius, a0, a1);
       ring.strokePath();
     }
-    ring.fillStyle(0xffffff, 0.8).fillCircle(zone.x, zone.y, 4);
+    ring.fillStyle(0xffffff, 0.8).fillCircle(0, 0, 4);
     const specks = Array.from({ length: Math.round(zone.radius / 16) }, () => ({
       image: scene.add
         .image(zone.x, zone.y, ATLAS, FRAMES.dot)
@@ -229,6 +245,11 @@ export class HazardLayer {
   update(t: number, dt: number, shipX: number, shipY: number): void {
     const still = gameSettings.get().reducedMotion;
     for (const w of this.wells) {
+      // A moving well's position is gameplay (its pull moves with it), so it glides even with
+      // reduced motion; only the decorative spin and specks stop.
+      const centre = wellCentre(w.zone, t);
+      w.ring.setPosition(centre.x, centre.y);
+      w.swirl.setPosition(centre.x, centre.y);
       const pulse = gustFactor(w.zone.gust, t);
       w.ring.setAlpha(0.55 + 0.45 * pulse);
       w.swirl.setAlpha(0.35 + 0.45 * pulse);
@@ -242,7 +263,7 @@ export class HazardLayer {
         s.angle += (1.2 / Math.max(0.15, s.t)) * dt;
         const rr = s.t * w.zone.radius;
         s.image
-          .setPosition(w.zone.x + Math.cos(s.angle) * rr, w.zone.y + Math.sin(s.angle) * rr)
+          .setPosition(centre.x + Math.cos(s.angle) * rr, centre.y + Math.sin(s.angle) * rr)
           .setScale(0.35 + 0.4 * (1 - s.t))
           .setAlpha(0.8 * Math.min(1, (1 - s.t) * 3));
       }

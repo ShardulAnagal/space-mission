@@ -41,6 +41,23 @@ rules that need a system's last level or average wait until the system is comple
 the giant planets. A visible ring marks the edge and a swirl turns inside; the pull fades to
 zero at the ring and at the very centre, so it bends the ship's path but can never hold it
 (the pull adds a drift of at most strength ÷ 2 px/s, always weaker than the ship's own speed).
+Wells can also **glide** slowly out and back (`move`, eased, at most 90 px/s, period ≥ 6 s) and
+**pulse** (`gust`: the pull, ring and swirl swell and fade together). With reduced motion the
+swirl and specks stop turning, but a gliding well still moves (its pull moves with it). The HUD
+announces each well ("Gravity well ahead") and 55 Cancri b shows a one-time hint before the first
+one.
+
+Tuning used in 55 Cancri (limits: pull ≤ 650 px/s², radius 120–420 px):
+
+| Level | Wells | Radius px | Pull px/s² (drift at full pull) | Moving / pulsing                                   |
+| ----- | ----- | --------- | ------------------------------- | -------------------------------------------------- |
+| b     | 4     | 250–260   | 340–380 (170–190 px/s)          | 1 glides 280 px up and down, 12 s (73 px/s peak)   |
+| c     | 4     | 240–300   | 360–400 (180–200 px/s)          | –                                                  |
+| f     | 5     | 200–300   | 340–420 (170–210 px/s)          | 1 glides 400 px sideways, 16 s (79 px/s peak)      |
+| d     | 6     | 220–260   | 400–420 (200–210 px/s)          | 4 pulse (30–100 %, 4–4.5 s), 1 glides 260 px, 12 s |
+
+The ship's top speed is 560 px/s across and 520 px/s climbing, so even the strongest well here
+(drift 210 px/s) leaves it well over half its speed to fly out.
 
 **Darkness** (TRAPPIST-1, part 2): the outer planets are far from a dim star and tidally
 locked; dark zones reuse the dust-visibility layer as darkness with a soft light around the
@@ -65,10 +82,10 @@ Scores marked _(built)_ are measured; the rest are targets. Par is the 3-star ti
 | 11  | hr8799-c         | HR 8799 c               | HR 8799    | The calm gap between the belts: huge slow chunks and gravity            | Big drifting chunks | –                   | 3           | 3.36 _(built)_ | 36      |
 | 12  | hr8799-b         | HR 8799 b               | HR 8799    | Outer belt: big slow ice chunks mixed with fast streams (system finale) | –                   | –                   | 3           | 3.94 _(built)_ | 39      |
 | 13  | 55cnc-e          | 55 Cancri e (Janssen)   | 55 Cancri  | Lava geysers: single → pairs → with movers                              | Geysers             | geyser              | 3           | 3.11 _(built)_ | 38      |
-| 14  | 55cnc-b          | 55 Cancri b (Galileo)   | 55 Cancri  | Gravity wells, one at a time in open space                              | **Gravity wells**   | well                | 3           | 3.35           | 34      |
-| 15  | 55cnc-c          | 55 Cancri c (Brahe)     | 55 Cancri  | Wells that pull you towards debris streams                              | –                   | well                | 3           | 3.7            | 36      |
-| 16  | 55cnc-f          | 55 Cancri f (Harriot)   | 55 Cancri  | Wells in the wind, wide open sky (breather)                             | –                   | well, wind          | 3           | 3.55           | 35      |
-| 17  | 55cnc-d          | 55 Cancri d (Lipperhey) | 55 Cancri  | Pulsing wells, movers and wind under heavy gravity (system finale)      | Pulsing wells       | well, wind          | 4           | 4.4            | 42      |
+| 14  | 55cnc-b          | 55 Cancri b (Galileo)   | 55 Cancri  | Gravity wells, one at a time in open space                              | **Gravity wells**   | well                | 3           | 3.36 _(built)_ | 37      |
+| 15  | 55cnc-c          | 55 Cancri c (Brahe)     | 55 Cancri  | Wells that pull you towards debris streams                              | –                   | well                | 3           | 3.79 _(built)_ | 37      |
+| 16  | 55cnc-f          | 55 Cancri f (Harriot)   | 55 Cancri  | Wells in the wind, wide open sky (breather)                             | –                   | well, wind          | 3           | 3.51 _(built)_ | 44      |
+| 17  | 55cnc-d          | 55 Cancri d (Lipperhey) | 55 Cancri  | Pulsing wells, movers and wind under heavy gravity (system finale)      | Pulsing wells       | well, wind          | 4           | 4.42 _(built)_ | 47      |
 | 18  | trappist1-b      | TRAPPIST-1 b            | TRAPPIST-1 | Flares: hide in metal shelters' shadows                                 | **Flares**          | flare               | 3           | 3.21 _(built)_ | 40      |
 | 19  | trappist1-c      | TRAPPIST-1 c            | TRAPPIST-1 | Flares with moving shelters                                             | Moving shade        | flare               | 3           | 3.5            | 38      |
 | 20  | trappist1-d      | TRAPPIST-1 d            | TRAPPIST-1 | Flares + debris streams, light gravity (0.62 g)                         | –                   | flare               | 3           | 3.8            | 40      |
@@ -91,8 +108,8 @@ Scores marked _(built)_ are measured; the rest are targets. Par is the 3-star ti
 | ---------- | ----- | ---- | ------- | --------------- | -------------------------------------------------------------------------- |
 | Solar      | 1.44  | 3.63 | 2.45    | Saturn          | –                                                                          |
 | HR 8799    | 2.53  | 3.94 | 3.26    | none (4 levels) | 2.53 > 1.44 and < 3.63 ✓; average 3.26 > 2.45 ✓                            |
-| 55 Cancri  | 3.11  | 4.40 | 3.62    | f               | 3.11 > 2.53 and < 3.94 ✓; average 3.62 > 3.26 ✓                            |
-| TRAPPIST-1 | 3.21  | 5.00 | 4.01    | f               | 3.21 > 3.11 and < 4.40 ✓; average 4.01 > 3.62 ✓                            |
+| 55 Cancri  | 3.11  | 4.42 | 3.64    | f               | 3.11 > 2.53 and < 3.94 ✓; average 3.64 > 3.26 ✓                            |
+| TRAPPIST-1 | 3.21  | 5.00 | 4.01    | f               | 3.21 > 3.11 and < 4.42 ✓; average 4.01 > 3.64 ✓                            |
 | Kepler-90  | 4.04  | 6.00 | 4.91    | f               | 4.04 > 3.21 and < 5.00 ✓; average 4.91 > 4.01 ✓; h is the galaxy maximum ✓ |
 
 Notes:
@@ -106,6 +123,12 @@ Notes:
 - Kepler-90 b keeps its layout: at 4.04 it already sits between TRAPPIST-1 b (3.21) and the
   planned TRAPPIST-1 h (5.0), as the gentle start of the Kepler-90 system.
 - No Solar System level gets harder.
+- 55 Cancri as built: b 3.36, c 3.79, f 3.51 (breather), d 4.42 (finale), all within a few
+  hundredths of the targets (3.35 / 3.7 / 3.55 / 4.4); the system rules hold.
+- **Par for the new levels** follows the GDD formula (route estimate × 1.6 + 0.8 s per moving
+  obstacle + 0.2 s per static one + 1.5 s per hazard zone + 2 s), counting **each debris stream as
+  one moving obstacle** (a stream reads as one thing). That is why f, the breather, has a generous
+  44 s: it has 8 wind and well zones. The minimum plausible time is 90% of the fastest possible run.
 
 ## Star thresholds
 
@@ -148,3 +171,51 @@ Checkpoints at x 1400, 3550 and 5700. Few obstacles, but the heavy pull makes ev
 3. Fast streams crossing around a giant ice block: go over it or under it.
 
 Checkpoints at x 1400, 3500 and 5700.
+
+### 55 Cancri b, Galileo: wells, one at a time (score 3.36, par 37 s, min 11 s)
+
+7,600 px, 1.37 g (estimated), cloud-deck floor, 17 coins. A **one-time hint** at the first well:
+"Gravity wells pull your ship: steer against the swirl".
+
+1. One well (r 250, pull 340) around a rock high in the sky; a wide, calm lane underneath.
+2. Two wells (r 260, pull 380), one high and one low: slip through the gap between their rings,
+   past two slow rocks.
+3. A well (r 250, pull 380) gliding 280 px up and down every 12 s between two rocks.
+
+Checkpoints at x 1450, 2950 and 5000.
+
+### 55 Cancri c, Brahe: wells on debris streams (score 3.79, par 37 s, min 11.3 s)
+
+7,800 px, 0.75 g (estimated), cloud-deck floor, 18 coins. One prompt: "These wells sit on debris
+streams: steer against the pull".
+
+1. A gently swaying stream runs through a high well (r 280, pull 360): fly the lane underneath.
+2. Two drifting streams, high and low, each with a well on it (r 240, pull 400): weave through
+   the middle while each well tugs towards its rocks.
+3. A diagonal stream through a big well (r 300, pull 380), with moving rocks on both sides.
+
+Checkpoints at x 1450, 3150 and 5300.
+
+### 55 Cancri f, Harriot: wells in the wind, breather (score 3.51, par 44 s, min 10.7 s)
+
+7,800 px, 0.78 g (estimated), cloud-deck floor, 16 coins, hardly any rocks.
+
+1. A steady tailwind (320) towards a big well (r 300) and a smaller low one: over or under.
+2. A gusty headwind (−340, easing to 20%) between two wells, high and low: hold the middle lane.
+3. A gentle downdraft (200) while a well glides 400 px sideways every 16 s, then a wide gate of
+   two rocks.
+
+Checkpoints at x 1400, 3400 and 5400.
+
+### 55 Cancri d, Lipperhey: pulsing wells, finale (score 4.42, par 47 s, min 12.7 s)
+
+8,800 px, 2.0 g (gameplay: the real estimate is about 7.3 g), cloud-deck floor, 20 coins,
+4 checkpoints. One prompt: "Pulsing wells swell and fade: pass while the swirl dims".
+
+1. One pulsing well (r 260, pull 400, 30–100% every 4 s) around a rock, a calm lane underneath.
+2. Two pulsing wells taking turns (opposite phases), high and low, in a gusty headwind (−260),
+   with a moving rock by each.
+3. A gliding well between two moving rocks and a debris stream.
+4. The finale: a downdraft (200), two pulsing wells taking turns (pull 420) and two moving rocks.
+
+Checkpoints at x 1350, 2600, 4800 and 5950.

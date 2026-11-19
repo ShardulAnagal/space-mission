@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { coins, dust, flare, geyser, well, wind } from './builders.js';
 import { DEFAULT_LEVEL_START, HAZARD_LIMITS, type LevelDefinition } from './levelTypes.js';
-import { validateLevel } from './validateLevel.js';
+import { hazardSpan, validateLevel } from './validateLevel.js';
 import {
   dustDensityAt,
   fastestPossibleSeconds,
@@ -14,6 +14,8 @@ import {
   rampWeight,
   stepDrift,
   WELL_PEAK_WEIGHT,
+  wellCentre,
+  wellMoveSpeed,
   wellPull,
   wellWeight,
   windAt,
@@ -260,5 +262,46 @@ describe('gravity wells', () => {
     ).toContain('never pushes');
     expect(check(well('a', 500, 450, 250, 300))).toContain('too close to the start');
     expect(check(well('a', 3700, 450, 250, 300))).toContain('past the finish');
+  });
+
+  it('glides out and back smoothly when it moves, and the pull moves with it', () => {
+    const mover = well('m', 2000, 300, 200, 400, { move: { dx: 0, dy: 300, periodSeconds: 12 } });
+    expect(wellCentre(mover, 0)).toEqual({ x: 2000, y: 300 });
+    expect(wellCentre(mover, 6).y).toBeCloseTo(600, 6); // half a period: fully out
+    expect(wellCentre(mover, 12).y).toBeCloseTo(300, 6); // back where it started
+    expect(wellCentre(mover, 3).y).toBeCloseTo(450, 6); // eased: halfway at a quarter
+    expect(wellMoveSpeed(mover)).toBeCloseTo((Math.PI * 300) / 12, 6);
+    expect(wellMoveSpeed(w)).toBe(0);
+    // At t = 6 the centre is at y 600: a point at y 650 is pulled upwards, towards it.
+    expect(wellPull(mover, 2000, 650, 6).y).toBeLessThan(0);
+    expect(wellPull(mover, 2000, 650, 0)).toEqual({ x: 0, y: 0 }); // out of range at t = 0
+  });
+
+  it('validates a moving well: speed, period and the whole path inside the level', () => {
+    const base: LevelDefinition = {
+      id: 'well-move-test',
+      width: 4000,
+      start: DEFAULT_LEVEL_START,
+      finish: { x: 3750, width: 60 },
+      coins: coins([[800, 400]]),
+      asteroids: [],
+      parTimeSeconds: 30,
+      minPlausibleTimeSeconds: 5,
+    };
+    const check = (zone: ReturnType<typeof well>) =>
+      validateLevel({ ...base, hazards: [zone] }).join();
+    const ok = well('a', 2000, 300, 200, 300, { move: { dx: 400, dy: 0, periodSeconds: 16 } });
+    expect(check(ok)).toBe('');
+    expect(hazardSpan(ok)).toEqual([1800, 2600]);
+    const fast = well('a', 2000, 300, 200, 300, { move: { dx: 400, dy: 0, periodSeconds: 8 } });
+    expect(check(fast)).toContain(`faster than ${HAZARD_LIMITS.maxWellMoveSpeed}`);
+    const short = well('a', 2000, 300, 200, 300, { move: { dx: 50, dy: 0, periodSeconds: 3 } });
+    expect(check(short)).toContain('move period');
+    const deep = well('a', 2000, 300, 300, 300, { move: { dx: 0, dy: 600, periodSeconds: 30 } });
+    expect(check(deep)).toContain('inside the sky');
+    const pastGate = well('a', 3000, 300, 200, 300, {
+      move: { dx: 700, dy: 0, periodSeconds: 30 },
+    });
+    expect(check(pastGate)).toContain('past the finish');
   });
 });

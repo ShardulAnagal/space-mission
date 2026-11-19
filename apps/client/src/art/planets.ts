@@ -159,6 +159,43 @@ export const PLANET_ART: Readonly<Record<string, PlanetArt>> = {
     atmosphere: { colour: '#ff6a2a', strength: 0.8 },
     seed: 111,
   },
+  /** 55 Cancri b: a hot Jupiter close to its orange star, banded in amber and rust. */
+  cancriB: {
+    stops: ['#4a1e0e', '#9a4a1e', '#e08a3a', '#ffd89a'],
+    pattern: 'bands',
+    bands: 9,
+    detail: 1.4,
+    storms: [{ x: 0.3, y: 0.35, r: 0.09, colour: '#7a2a10', squash: 0.6 }],
+    atmosphere: { colour: '#ffb060', strength: 0.85 },
+    seed: 112,
+  },
+  /** 55 Cancri c: a light, Saturn-mass giant with soft rose-coloured bands. */
+  cancriC: {
+    stops: ['#4a1a2a', '#8a3a52', '#d07a8a', '#ffd0c8'],
+    pattern: 'bands',
+    bands: 12,
+    detail: 1.7,
+    atmosphere: { colour: '#ff9ab0', strength: 0.7 },
+    seed: 113,
+  },
+  /** 55 Cancri f: a giant in the habitable zone, cooler, with creamy swirling clouds. */
+  cancriF: {
+    stops: ['#5a3a1a', '#a8784a', '#e0c08a', '#fff0d0'],
+    pattern: 'clouds',
+    detail: 1.8,
+    atmosphere: { colour: '#ffe0a0', strength: 0.6 },
+    seed: 114,
+  },
+  /** 55 Cancri d: the far, massive giant: cool mauve-bronze bands and a big dark storm. */
+  cancriD: {
+    stops: ['#1c1218', '#4a2c38', '#8e6058', '#d8b09a'],
+    pattern: 'bands',
+    bands: 8,
+    detail: 1.2,
+    storms: [{ x: -0.25, y: -0.5, r: 0.14, colour: '#3a1a10', squash: 0.55 }],
+    atmosphere: { colour: '#d8a0a0', strength: 0.6 },
+    seed: 115,
+  },
   trappistB: {
     stops: ['#2a1410', '#5a2a1e', '#8a4a32', '#b87a5a'],
     pattern: 'patches',
@@ -227,6 +264,10 @@ export const PLANET_ART_BY_ID: Readonly<Record<string, keyof typeof PLANET_ART>>
   'hr8799-c': 'hrGiantC',
   'hr8799-b': 'hrGiantOuter',
   '55cnc-e': 'lava',
+  '55cnc-b': 'cancriB',
+  '55cnc-c': 'cancriC',
+  '55cnc-f': 'cancriF',
+  '55cnc-d': 'cancriD',
   'trappist1-b': 'trappistB',
   'kepler90-b': 'keplerB',
 };

@@ -79,6 +79,11 @@ export interface TutorialPrompt {
   fromX: number;
   toX: number;
   completeOn?: TutorialAction;
+  /**
+   * A one-time hint (no action needed): shown while the ship is in range, then never again in
+   * this attempt once the ship has passed `toX`, even after a respawn behind it.
+   */
+  once?: boolean;
 }
 
 /** Smoothly varying strength: the factor swings between `minFactor` and 1 (sine wave). */
@@ -168,6 +173,15 @@ export interface WellZone {
   strength: number;
   /** Optional pulsing (the strength swings between minFactor and 1 as a sine wave). */
   gust?: Gust;
+  /** Optional slow movement: the centre glides to (x + dx, y + dy) and back, smoothly. */
+  move?: WellMove;
+}
+
+/** A well's back-and-forth glide: out to (dx, dy) and back once per period (eased, no jerks). */
+export interface WellMove {
+  dx: number;
+  dy: number;
+  periodSeconds: number;
 }
 
 export type Hazard = WindZone | DustZone | GeyserZone | FlareZone | WellZone;
@@ -299,6 +313,10 @@ export const HAZARD_LIMITS = {
   maxWellPull: 650,
   minWellRadius: 120,
   maxWellRadius: 420,
+  /** A moving well glides at most this fast (peak speed of its centre), px/s. */
+  maxWellMoveSpeed: 90,
+  /** A moving well takes at least this long to go out and back, s. */
+  minWellMovePeriodSeconds: 6,
 } as const;
 
 /** Limits for enemy waves, power-ups and the boss. */

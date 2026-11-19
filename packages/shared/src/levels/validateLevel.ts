@@ -1,5 +1,5 @@
 import { enemyIdsOf, isWaveEnemyType } from '../combat.js';
-import { fastestPossibleSeconds } from './hazards.js';
+import { fastestPossibleSeconds, wellCentreRangeX, wellMoveSpeed } from './hazards.js';
 import {
   COIN_RADIUS,
   COMBAT_LIMITS,
@@ -93,7 +93,10 @@ export function largestGapAt(x: number, rocks: readonly AsteroidSpawn[]): number
 /** Horizontal extent of a hazard zone, px. */
 export function hazardSpan(zone: Hazard): [number, number] {
   if (zone.type === 'geyser') return [zone.x - zone.width / 2, zone.x + zone.width / 2];
-  if (zone.type === 'well') return [zone.x - zone.radius, zone.x + zone.radius];
+  if (zone.type === 'well') {
+    const [minX, maxX] = wellCentreRangeX(zone);
+    return [minX - zone.radius, maxX + zone.radius];
+  }
   return [zone.fromX, zone.toX];
 }
 
@@ -272,8 +275,20 @@ export function validateLevel(level: LevelDefinition): string[] {
       if (!(zone.strength > 0 && zone.strength <= H.maxWellPull)) {
         errors.push(`${name} pull must be in (0, ${H.maxWellPull}]`);
       }
-      if (zone.y - zone.radius < -200 || zone.y + zone.radius > LEVEL_GROUND_Y + 200) {
+      const ys = [zone.y, zone.y + (zone.move?.dy ?? 0)];
+      if (
+        Math.min(...ys) - zone.radius < -200 ||
+        Math.max(...ys) + zone.radius > LEVEL_GROUND_Y + 200
+      ) {
         errors.push(`${name} must mostly lie inside the sky`);
+      }
+      if (zone.move) {
+        if (!(zone.move.periodSeconds >= H.minWellMovePeriodSeconds)) {
+          errors.push(`${name} move period must be at least ${H.minWellMovePeriodSeconds}s`);
+        }
+        if (!(wellMoveSpeed(zone) <= H.maxWellMoveSpeed)) {
+          errors.push(`${name} moves faster than ${H.maxWellMoveSpeed}px/s`);
+        }
       }
       if (zone.gust) {
         if (!(zone.gust.periodSeconds >= H.minGustPeriodSeconds)) {

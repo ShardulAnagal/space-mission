@@ -9,7 +9,13 @@
  * one extra hazard per screen each count about as much as a full point.
  */
 import { getPlanetById } from '../catalogueQueries.js';
-import { LEVEL_GROUND_Y, type AsteroidSpawn, type LevelDefinition } from './levelTypes.js';
+import { wellMoveSpeed } from './hazards.js';
+import {
+  HAZARD_LIMITS,
+  LEVEL_GROUND_Y,
+  type AsteroidSpawn,
+  type LevelDefinition,
+} from './levelTypes.js';
 import { largestGapAt } from './validateLevel.js';
 
 /** One screen of level, px. */
@@ -37,8 +43,10 @@ export interface DifficultyReport {
   moving: number;
   /** Fastest moving obstacle, px/s (0 if none). */
   fastestMover: number;
-  /** Hazard zones (wind, dust, geysers, flares). */
+  /** Hazard zones (wind, dust, geysers, flares, gravity wells). */
   hazards: number;
+  /** Gravity wells among them (moving or pulsing ones included). */
+  wells: number;
   /** Obstacles whose bottom edge is within 150 px of the ground (stops free ground-hugging). */
   lowObstacles: number;
   /** Narrowest free vertical gap left by static obstacles anywhere on the route, px. */
@@ -58,7 +66,9 @@ function hazardWeight(level: LevelDefinition): number {
     if (zone.type === 'well') {
       // Bigger, stronger and pulsing wells bend the path more.
       const pulsing = zone.gust ? 1 + (1 - zone.gust.minFactor) * 0.5 : 1;
-      total += (zone.strength / 400) * (zone.radius / 250) * pulsing;
+      // A moving well is harder to read: up to +40% at the fastest allowed glide.
+      const moving = 1 + 0.4 * (wellMoveSpeed(zone) / HAZARD_LIMITS.maxWellMoveSpeed);
+      total += (zone.strength / 400) * (zone.radius / 250) * pulsing * moving;
       continue;
     }
     const screens = zone.type === 'geyser' ? 0 : (zone.toX - zone.fromX) / SCREEN;
@@ -123,6 +133,7 @@ export function difficultyReport(level: LevelDefinition): DifficultyReport {
     moving: movers.length,
     fastestMover,
     hazards: level.hazards?.length ?? 0,
+    wells: level.hazards?.filter((zone) => zone.type === 'well').length ?? 0,
     lowObstacles,
     narrowestGap: Math.round(narrowestGap),
     checkpoints: level.checkpoints?.length ?? 0,
@@ -136,11 +147,11 @@ export function difficultyReport(level: LevelDefinition): DifficultyReport {
 /** The report as a Markdown table (for the CLI script and docs). */
 export function difficultyTable(reports: readonly DifficultyReport[]): string {
   const header =
-    '| Level | Length px | Obstacles | Moving | Fastest px/s | Low | Hazards | Narrowest gap px | Checkpoints | Coins | Par s | Gravity | Score |';
-  const rule = '|' + ' --- |'.repeat(13);
+    '| Level | Length px | Obstacles | Moving | Fastest px/s | Low | Hazards | Wells | Narrowest gap px | Checkpoints | Coins | Par s | Gravity | Score |';
+  const rule = '|' + ' --- |'.repeat(14);
   const rows = reports.map(
     (r) =>
-      `| ${r.id} | ${r.length} | ${r.obstacles} | ${r.moving} | ${r.fastestMover} | ${r.lowObstacles} | ${r.hazards} | ${r.narrowestGap} | ${r.checkpoints} | ${r.coins} | ${r.parSeconds} | ${r.gravity} | ${r.score.toFixed(2)} |`,
+      `| ${r.id} | ${r.length} | ${r.obstacles} | ${r.moving} | ${r.fastestMover} | ${r.lowObstacles} | ${r.hazards} | ${r.wells} | ${r.narrowestGap} | ${r.checkpoints} | ${r.coins} | ${r.parSeconds} | ${r.gravity} | ${r.score.toFixed(2)} |`,
   );
   return [header, rule, ...rows].join('\n');
 }

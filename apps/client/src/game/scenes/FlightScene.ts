@@ -139,6 +139,9 @@ function hazardWarning(hazards: readonly Hazard[] | undefined, x: number): strin
     if (zone.type === 'dust') return 'Dust storm ahead';
     if (zone.type === 'geyser') return 'Lava geysers ahead';
     if (zone.type === 'flare') return 'Flare zone ahead: find shadows';
+    if (Math.abs(zone.force.y) > Math.abs(zone.force.x)) {
+      return zone.force.y > 0 ? 'Downdraft ahead ↓' : 'Updraft ahead ↑';
+    }
     const arrow = zone.force.x < 0 ? '←' : '→';
     return zone.gust && zone.gust.minFactor < 0.5
       ? `Gusty wind ahead ${arrow}`
@@ -794,6 +797,7 @@ export class FlightScene extends Phaser.Scene {
   }
 
   private updateTutorial(input: FlightInput, dt: number): void {
+    this.tutorial.retirePassedHints(this.level.tutorialPrompts, this.furthestX);
     const prompt = activePrompt(this.level.tutorialPrompts, this.ship.x, this.tutorial.completed);
     const events = this.tutorialEvents;
     const done = this.tutorial.update(

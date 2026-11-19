@@ -43,6 +43,16 @@ export class TutorialProgress {
   private trackedId: string | undefined;
 
   /**
+   * Retires one-time hints (`once`) the ship has flown past, so they never show again in this
+   * attempt, not even after a respawn behind them. Call every frame with the ship's furthest x.
+   */
+  retirePassedHints(prompts: readonly TutorialPrompt[] | undefined, furthestX: number): void {
+    for (const prompt of prompts ?? []) {
+      if (prompt.once && furthestX >= prompt.toX) this.completed.add(prompt.id);
+    }
+  }
+
+  /**
    * Call every frame with the active prompt and what the player did this frame.
    * Returns the prompt that was just completed (for "Nice!" feedback), if any.
    */

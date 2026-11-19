@@ -18,7 +18,7 @@ import { ANDROMEDA_DRAFTS, isDraftLevelId } from './drafts/andromeda/index.js';
 import { flarePhase, geyserHeightAt, inGeyser, isShadowed } from './hazards.js';
 import { DEFAULT_LEVEL_START, LEVEL_GROUND_Y, type LevelDefinition } from './levelTypes.js';
 import { getAllLevels, getLevel, LEVELS } from './registry.js';
-import { validateLevel } from './validateLevel.js';
+import { hazardSpan, validateLevel } from './validateLevel.js';
 
 describe('level registry', () => {
   it('has a level for every MVP planet', () => {
@@ -231,6 +231,36 @@ describe('difficulty curve (rising sawtooth)', () => {
     const report = difficultyReport(getLevel('sol-earth')!);
     expect(report).toMatchObject({ id: 'sol-earth', checkpoints: 2, coins: 15, parSeconds: 24 });
     expect(report.narrowestGap).toBeGreaterThan(0);
+    expect(difficultyReport(getLevel('55cnc-d')!).wells).toBe(6);
+  });
+});
+
+describe('55 Cancri gravity wells', () => {
+  const wellsOf = (id: string) => (getLevel(id)?.hazards ?? []).filter((z) => z.type === 'well');
+
+  it('gives every 55 Cancri giant gravity wells (e keeps its lava geysers)', () => {
+    for (const id of ['55cnc-b', '55cnc-c', '55cnc-f', '55cnc-d']) {
+      expect(wellsOf(id).length, id).toBeGreaterThanOrEqual(3);
+    }
+    expect(wellsOf('55cnc-e')).toHaveLength(0);
+  });
+
+  it('introduces wells gently on b: one still well first, a one-time hint before it', () => {
+    const level = getLevel('55cnc-b')!;
+    const [first, second] = wellsOf('55cnc-b');
+    expect(first?.type === 'well' && !first.move && !first.gust).toBe(true);
+    expect(second?.type === 'well' && !second.move && !second.gust).toBe(true);
+    expect(wellsOf('55cnc-b').some((z) => z.type === 'well' && z.move)).toBe(true);
+    const hint = level.tutorialPrompts?.find((p) => p.once);
+    expect(hint?.text).toMatch(/gravity well/i);
+    expect(hint!.fromX).toBeLessThan(hazardSpan(first!)[0]);
+  });
+
+  it('saves pulsing wells for the finale, d', () => {
+    const pulsing = (id: string) => wellsOf(id).filter((z) => z.type === 'well' && z.gust);
+    for (const id of ['55cnc-b', '55cnc-c', '55cnc-f']) expect(pulsing(id), id).toHaveLength(0);
+    expect(pulsing('55cnc-d').length).toBeGreaterThanOrEqual(3);
+    expect(getLevel('55cnc-d')!.checkpoints).toHaveLength(4);
   });
 });
 

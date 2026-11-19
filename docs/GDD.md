@@ -97,16 +97,20 @@ Planets from the star outwards: **e, d, c, b**. A young system with four huge, g
 
 Binary star system. Planets from the star outwards:
 
-| Planet | Name      | Notes                    |
-| ------ | --------- | ------------------------ |
-| e      | Janssen   | Lava world (first level) |
-| b      | Galileo   |                          |
-| c      | Brahe     |                          |
-| f      | Harriot   |                          |
-| d      | Lipperhey | System boss              |
+| Planet | Name      | Notes                                                   |
+| ------ | --------- | ------------------------------------------------------- |
+| e      | Janssen   | Lava world (first level): lava geysers                  |
+| b      | Galileo   | Gravity wells introduced, one at a time (one-time hint) |
+| c      | Brahe     | Wells sitting on debris streams                         |
+| f      | Harriot   | Wells in the wind (the system's breather)               |
+| d      | Lipperhey | Pulsing wells, movers and wind, heavy gravity (finale)  |
 
-- Theme: orange/pink lava palette, two suns in the sky.
-- Hazards: **lava geysers**, always announced by a bubbling glow and a warning sound (level e, §5.11).
+- Theme: orange/pink lava palette, two suns in the sky (the orange star shrinks with each planet's
+  distance; the red-dwarf companion stays a small red point). b, c, f and d are gas giants with
+  cloud-deck floors.
+- Hazards: **lava geysers** on e, always announced by a bubbling glow and a warning sound (§5.11);
+  **gravity wells** on b–d, the system's signature (see
+  [LEVELS-MILKY-WAY.md](LEVELS-MILKY-WAY.md) for the full design and tuning).
 
 ### 3.4 TRAPPIST-1 (7 levels)
 
@@ -343,15 +347,15 @@ Principles:
 
 - **One new thing at a time:** a new hazard first appears in a safe, easy section, with a short prompt.
 - **Then combine** it with what the player already knows.
-- **The first level of a new star system is welcoming:** HR 8799 e is easier than Neptune before it. (Each exoplanet system has one MVP level, so 55 Cancri e, TRAPPIST-1 b and Kepler-90 b each open gently and then build up; the overall curve still rises to the finale.)
+- **The first level of a new star system is welcoming:** easier than the previous system's last level, but harder than the previous system's first (a rising sawtooth; the full rules and every level's target are in [LEVELS-MILKY-WAY.md](LEVELS-MILKY-WAY.md), and a unit test checks them).
 - **Finishing is for everyone; 3 stars is a real challenge.** Checkpoints make finishing achievable for casual players; 3 stars needs every coin, par and no crashes.
 - **Breathers after hard levels:** Saturn is easier than Jupiter.
 
-Target curve: Earth very easy → Mars easy → Jupiter medium (heavy gravity is its challenge, so the layout stays simple) → Saturn a breather → Uranus medium → Neptune medium-hard (the Solar System finale) → HR 8799 e easier than Neptune → 55 Cancri e → TRAPPIST-1 b → Kepler-90 b, the hardest.
+Target curve: Earth very easy → Mars easy → Jupiter medium (heavy gravity is its challenge, so the layout stays simple) → Saturn a breather → Uranus medium → Neptune medium-hard (the Solar System finale) → HR 8799 e easier than Neptune, rising through d and c to b → 55 Cancri e easier than HR 8799 b, rising through b and c, f a breather, d the finale → TRAPPIST-1 → Kepler-90, ending with Kepler-90 h, the hardest.
 
 The rebalance (from a non-gamer playtest: mostly 1 star; best coins Earth 13/15, Mars 15/16, Jupiter 5/15, Saturn 9/15, Uranus 4/15, Neptune 7/18) widened gaps, slowed moving obstacles, removed forced near-misses, put coins on natural flight paths, softened winds and dust, and added low obstacles so the floor is not a free route.
 
-A **difficulty report** (`npm run report:difficulty`, `packages/shared/src/levels/difficulty.ts`) gives each level's length, obstacles, moving obstacles, fastest mover, low obstacles, hazards, narrowest static gap, checkpoints, coins, par and gravity, plus a composite score. A unit test checks that the scores follow the curve above, breathers included.
+A **difficulty report** (`npm run report:difficulty`, `packages/shared/src/levels/difficulty.ts`) gives each level's length, obstacles, moving obstacles, fastest mover, low obstacles, hazards, gravity wells, narrowest static gap, checkpoints, coins, par and gravity, plus a composite score. A unit test checks that the scores follow the curve above, breathers included.
 
 ### 5.11 The four Milky Way exoplanet levels
 

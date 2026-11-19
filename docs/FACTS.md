@@ -78,6 +78,32 @@ card avoids the exact number.
 - "Outermost of the four": b has the largest orbit of HR 8799 b, c, d and e (68 AU vs 38, 24
   and 16.4 AU on the same NASA pages).
 
+| Planet                  | Card says                                                                                                             | NASA wording (summary sentence)                                                                                                                       | Source                                                    |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| 55 Cancri b (Galileo)   | gas giant a little lighter than Jupiter; announced 1996, first planet found around the star, by its wobble; 14.7 days | "a gas giant … Its mass is 0.8306 Jupiters, it takes 14.7 days to complete one orbit … Its discovery was announced in 1996"; method "Radial Velocity" | <https://science.nasa.gov/exoplanet-catalog/55-cancri-b/> |
+| 55 Cancri c (Brahe)     | gas giant about a sixth of Jupiter's mass (~54 Earths); ~44 days; announced 2004                                      | "Its mass is 0.1714 Jupiters, it takes 44.4 days to complete one orbit … announced in 2004"                                                           | <https://science.nasa.gov/exoplanet-catalog/55-cancri-c/> |
+| 55 Cancri f (Harriot)   | gas giant about half Saturn's mass; a year of ~260 days; announced 2007, the fifth planet found                       | "Its mass is 0.141 Jupiters, it takes 259.9 days to complete one orbit … announced in 2007"                                                           | <https://science.nasa.gov/exoplanet-catalog/55-cancri-f/> |
+| 55 Cancri d (Lipperhey) | almost 4 Jupiter masses; farthest known planet from its star, ~6 times Earth's distance; well over a decade per orbit | "Its mass is 3.878 Jupiters, it takes 15.3 years to complete one orbit … and is 5.957 AU from its star … announced in 2002"                           | <https://science.nasa.gov/exoplanet-catalog/55-cancri-d/> |
+
+- **Where the NASA pages disagree with themselves**, the cards stay vague. Every one of the four
+  pages gives a different orbital distance in its data field than in its summary (b 0.118 vs
+  0.1134 AU, c 0.247 vs 0.2373, f 0.802 vs 0.7708, d 5.6 vs 5.957), so no card quotes an exact
+  distance; d says "about 6 times" (5.6–5.96 AU). f's period is 259.9 days in the summary and
+  260.6 in the field ("about 260 days"); d's is 15.3 years in the summary and 13.1 in the field
+  ("well over a decade").
+- Arithmetic on the cards: 0.1714 × 317.8 ≈ 54 Earth masses (c); 0.141 Jupiters ≈ 45 Earth masses,
+  about half of Saturn's 95 (f); 0.8306 Jupiters is "a little lighter than Jupiter" (b).
+- Discovery order (from the same pages): b 1996, d 2002, c and e 2004, f 2007, so b is the first
+  and f the fifth. "Farthest known planet": d's orbit (5.6–5.96 AU) is far larger than f's
+  (0.77–0.80 AU), the next one out.
+- The removed draft claim that Harriot lies in the habitable zone is not on NASA's page, so it is
+  not on the card.
+- **Names** (Copernicus for the star; Galileo, Brahe, Lipperhey, Janssen, Harriot for b, c, d, e,
+  f) are the IAU NameExoWorlds 2015 names, listed on
+  <https://www.nameexoworlds.iau.org/2015approved-names>. That page shows its table as an image,
+  so the names could not be checked from its text in this pass; it does confirm the spelling
+  "Lipperhey" (corrected from "Lippershey" on 15 January 2016). Worth a manual look.
+
 ## Gravity
 
 Source: **NASA Planetary Fact Sheet**, <https://nssdc.gsfc.nasa.gov/planetary/factsheet/> (row
@@ -101,12 +127,23 @@ effect of rotation). The game now follows NASA's fact sheet.
 
 ### Exoplanets
 
-| Planet       | Data (NASA)                                                                             | Multiplier             | Source                                                         |
-| ------------ | --------------------------------------------------------------------------------------- | ---------------------- | -------------------------------------------------------------- |
-| 55 Cancri e  | 7.99 Earth masses, 1.875 Earth radii → 7.99 ÷ 1.875² ≈ 2.27 g                           | **2.27** (was 2.2)     | <https://science.nasa.gov/exoplanet-catalog/55-cancri-e/>      |
-| TRAPPIST-1 b | 1.374 Earth masses, 1.116 Earth radii → ≈ 1.10 g                                        | 1.1 (unchanged)        | <https://science.nasa.gov/exoplanet-catalog/trappist-1-b/>     |
-| HR 8799 e    | 10 Jupiter masses, 1.17 Jupiter radii (a gas giant; the real value would be about 17 g) | 1.6, marked `gameplay` | <https://science.nasa.gov/exoplanet-catalog/hr-8799-e/>        |
-| Kepler-90 b  | radius 1.31 Earth radii, **no mass published**                                          | 1.3, marked `gameplay` | <https://exoplanetarchive.ipac.caltech.edu/overview/Kepler-90> |
+| Planet       | Data (NASA)                                                                                                 | Multiplier                            | Source                                                         |
+| ------------ | ----------------------------------------------------------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------- |
+| 55 Cancri e  | 7.99 Earth masses, 1.875 Earth radii → 7.99 ÷ 1.875² ≈ 2.27 g                                               | **2.27** (was 2.2)                    | <https://science.nasa.gov/exoplanet-catalog/55-cancri-e/>      |
+| TRAPPIST-1 b | 1.374 Earth masses, 1.116 Earth radii → ≈ 1.10 g                                                            | 1.1 (unchanged)                       | <https://science.nasa.gov/exoplanet-catalog/trappist-1-b/>     |
+| HR 8799 e    | 10 Jupiter masses, 1.17 Jupiter radii (a gas giant; the real value would be about 17 g)                     | 1.6, marked `gameplay`                | <https://science.nasa.gov/exoplanet-catalog/hr-8799-e/>        |
+| Kepler-90 b  | radius 1.31 Earth radii, **no mass published**                                                              | 1.3, marked `gameplay`                | <https://exoplanetarchive.ipac.caltech.edu/overview/Kepler-90> |
+| 55 Cancri b  | 0.8306 Jupiter masses (264 Earths), radius 1.24 Jupiter (13.9 Earths, NASA estimate) → 264 ÷ 13.9² ≈ 1.37 g | **1.37**, `estimated` (was 1.3 draft) | <https://science.nasa.gov/exoplanet-catalog/55-cancri-b/>      |
+| 55 Cancri c  | 0.1714 Jupiter masses (54.5 Earths), radius 0.76 Jupiter (8.52 Earths, estimate) → ≈ 0.75 g                 | **0.75**, `estimated` (was 1.0 draft) | <https://science.nasa.gov/exoplanet-catalog/55-cancri-c/>      |
+| 55 Cancri f  | 0.141 Jupiter masses (44.8 Earths), radius 0.677 Jupiter (7.59 Earths, estimate) → ≈ 0.78 g                 | **0.78**, `estimated` (was 1.0 draft) | <https://science.nasa.gov/exoplanet-catalog/55-cancri-f/>      |
+| 55 Cancri d  | 3.878 Jupiter masses (1,233 Earths), radius 1.16 Jupiter (13.0 Earths, estimate) → ≈ 7.3 g                  | 2.0, marked `gameplay`                | <https://science.nasa.gov/exoplanet-catalog/55-cancri-d/>      |
+
+The 55 Cancri giants use NASA's masses with its **estimated** radii (the pages label the radius
+"estimate": none of these planets has been seen to transit), the same mass ÷ radius² method as
+55 Cancri e, with 1 Jupiter mass = 317.83 Earth masses and 1 Jupiter radius = 11.21 Earth radii.
+For gas giants this is gravity at the estimated cloud-top radius. 55 Cancri d would be about 7.3 g,
+far beyond playable, so it keeps a heavy-but-flyable **gameplay** 2.0 (it is still the heaviest
+of the system, as in reality).
 
 HR 8799 e and Kepler-90 b keep chosen gameplay values (`gravitySource: 'gameplay'` in the catalogue).
 A real value is either unknown or would make the level unplayable. **These two numbers are gameplay

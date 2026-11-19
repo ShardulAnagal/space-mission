@@ -2,8 +2,9 @@
  * The full Milky Way content catalogue.
  *
  * - Planet order within each system: demos first, then levels from the star outwards.
- * - `inMvp` marks the 12 MVP stages: Mercury + Venus demos, the 6 Solar System levels,
- *   and the first planet of each exoplanet system.
+ * - `inMvp` marks the playable stages (built levels): the Mercury + Venus demos, the Solar System,
+ *   HR 8799, 55 Cancri, and the first planet of TRAPPIST-1 and Kepler-90 (the rest are "coming
+ *   soon"; see docs/LEVELS-MILKY-WAY.md).
  * - The Milky Way has no combat (`combatEnabled: false` everywhere): flying, coins, dodging and
  *   hazards only. Combat (Phase 5) is parked as Andromeda drafts for the next galaxy.
  * - Star thresholds are computed, not hand-set: `floor(STAR_THRESHOLD_FACTOR × playable
@@ -12,8 +13,8 @@
  *   revisited with playtest data. Unlocks are computed, never stored, so changing them is safe.
  * - Gravity multipliers for Solar System bodies are real surface gravity relative to Earth.
  *   Exoplanet values are rounded estimates or gameplay choices (see `gravitySource`).
- * - Facts for the 12 MVP stages, gravity and every system distance were checked against NASA
- *   sources (Phases 4 and 5; see docs/FACTS.md). `gravitySource: 'gameplay'` marks values that are
+ * - Facts for every playable stage, gravity and every system distance were checked against NASA
+ *   sources (see docs/FACTS.md). `gravitySource: 'gameplay'` marks values that are
  *   chosen for play, not measured. Fact text for planets that are not in the MVP is still a draft.
  */
 import type { Galaxy, Palette, Planet, StarSystem } from './types.js';
@@ -232,41 +233,45 @@ const cancri55: StarSystem = {
       id: '55cnc-b',
       name: '55 Cancri b (Galileo)',
       shortName: 'b',
-      gravityMultiplier: 1.3,
-      gravitySource: 'gameplay',
+      inMvp: true,
+      gravityMultiplier: 1.37,
+      gravitySource: 'estimated',
       combatEnabled: false,
-      hazard: 'Erupting lava columns.',
-      fact: 'Galileo (55 Cancri b) was the first planet discovered in this system, in 1996.',
+      hazard: 'Gravity wells, one at a time: steer against the swirl.',
+      fact: 'Galileo (55 Cancri b) is a gas giant a little lighter than Jupiter. Announced in 1996, it was the first planet found around this star, spotted by the tiny wobble its pull gives the star. It races around in just 14.7 days.',
     },
     {
       id: '55cnc-c',
       name: '55 Cancri c (Brahe)',
       shortName: 'c',
-      gravityMultiplier: 1.0,
-      gravitySource: 'gameplay',
+      inMvp: true,
+      gravityMultiplier: 0.75,
+      gravitySource: 'estimated',
       combatEnabled: false,
-      hazard: 'Ash clouds.',
-      fact: 'Brahe (55 Cancri c) is a gas giant much lighter than Jupiter, orbiting its star in about 44 days.',
+      hazard: 'Gravity wells that pull you towards debris streams.',
+      fact: 'Brahe (55 Cancri c) is a gas giant only about a sixth of the mass of Jupiter, roughly 54 times the mass of Earth. It circles its star in about 44 days, and its discovery was announced in 2004.',
     },
     {
       id: '55cnc-f',
       name: '55 Cancri f (Harriot)',
       shortName: 'f',
-      gravityMultiplier: 1.0,
-      gravitySource: 'gameplay',
+      inMvp: true,
+      gravityMultiplier: 0.78,
+      gravitySource: 'estimated',
       combatEnabled: false,
-      hazard: 'Magma meteor showers.',
-      fact: "Harriot (55 Cancri f) orbits within its star's habitable zone, where liquid water could exist on a rocky moon.",
+      hazard: 'Gravity wells in the wind, under a wide open sky.',
+      fact: 'Harriot (55 Cancri f) is a gas giant about half the mass of Saturn. One of its years lasts about 260 Earth days, and it was announced in 2007, the fifth planet found in the system.',
     },
     {
       id: '55cnc-d',
       name: '55 Cancri d (Lipperhey)',
       shortName: 'd',
+      inMvp: true,
       gravityMultiplier: 2.0,
       gravitySource: 'gameplay',
       combatEnabled: false,
-      hazard: 'Binary-star glare.',
-      fact: 'Lipperhey (55 Cancri d) is a giant several times the mass of Jupiter that takes over a decade to orbit its star.',
+      hazard: 'Pulsing gravity wells, moving rocks and wind under heavy gravity.',
+      fact: "Lipperhey (55 Cancri d) is the system's heavyweight, almost 4 times the mass of Jupiter. It is the farthest known planet from its star, about 6 times farther out than Earth is from the Sun, and one orbit takes well over a decade.",
     },
   ]),
 };
