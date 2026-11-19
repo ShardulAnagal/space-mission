@@ -90,6 +90,97 @@ async function finishLevel() {
   return layout;
 }
 
+/**
+ * The once-per-save "Milky Way complete" celebration, checked as a guest with the server cut off
+ * (every /api/ request fails): a save with every stage but Kepler-90 h completed, then a real
+ * finish of h (coins by teleport, slower than its minimum time) shows the celebration once; the
+ * save remembers it, so finishing h again goes straight to the results.
+ */
+async function milkyWayComplete() {
+  const { getLevel, getPlanetById } = await import('../packages/shared/dist/index.js');
+  const context2 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await context2.route('**/api/**', (route) => route.abort());
+  const p = await context2.newPage();
+  p.on('console', (msg) => {
+    if (msg.type() !== 'error' && msg.type() !== 'warning') return;
+    const where = msg.location()?.url ?? '';
+    // The server is cut off on purpose: the browser's own failed-request lines are expected.
+    if (msg.text().startsWith('Failed to load resource') && where.includes('/api/')) return;
+    problems.push(`[offline guest console.${msg.type()}] ${msg.text()}`);
+  });
+  p.on('pageerror', (err) => problems.push(`[offline guest pageerror] ${err.message}`));
+  const levels = {};
+  for (const id of PLAYABLE.filter((levelId) => levelId !== 'kepler90-h')) {
+    const level = getLevel(id);
+    levels[id] = {
+      bestStars: getPlanetById(id).isDemo ? 0 : 3,
+      bestTimeMs: level.parTimeSeconds * 1000 - 500,
+      bestCoins: level.coins.length,
+      bestScore: level.coins.length * 100,
+      completions: 1,
+    };
+  }
+  const now = new Date().toISOString();
+  const save = JSON.stringify({
+    version: 2,
+    guestId: '2b6c1e3a-5d4f-4a7b-9c8d-1e2f3a4b5c6d',
+    createdAt: now,
+    updatedAt: now,
+    progress: { levels },
+  });
+  await p.goto(`${url}/`, { waitUntil: 'networkidle' });
+  await p.evaluate((data) => localStorage.setItem('space-mission:save', data), save);
+  const finishFinale = async () => {
+    await p.goto(`${url}/play/kepler90-h`, { waitUntil: 'networkidle' });
+    await p.waitForFunction(
+      () => window.__SPACE_MISSION_DEBUG__?.snapshot().status === 'playing',
+      null,
+      { timeout: 15000 },
+    );
+    const layout = await p.evaluate(() => window.__SPACE_MISSION_DEBUG__.layout());
+    for (const coin of layout.coins) {
+      await p.evaluate(([x, y]) => window.__SPACE_MISSION_DEBUG__.teleport(x, y), [coin.x, coin.y]);
+      await p.waitForTimeout(120);
+    }
+    await p.waitForFunction(
+      (ms) => window.__SPACE_MISSION_DEBUG__.snapshot().elapsedMs > ms,
+      layout.minPlausibleTimeSeconds * 1000 + 300,
+      { timeout: 25000 },
+    );
+    await p.evaluate(
+      (x) => window.__SPACE_MISSION_DEBUG__.teleport(x, 450),
+      layout.finish.x + layout.finish.width / 2,
+    );
+  };
+  await finishFinale();
+  const celebration = await p.waitForSelector('[data-testid="milky-way-complete"]', {
+    timeout: 8000,
+  });
+  const text = await celebration.innerText();
+  expect(text.includes('Milky Way complete!'), 'celebration title');
+  expect(text.includes('90 / 90 stars'), `celebration stars: ${text}`);
+  expect(text.includes('From Earth'), 'celebration journey line');
+  expect(
+    text.includes('Weapons unlock in the next galaxy. Coming soon.'),
+    'celebration Andromeda teaser',
+  );
+  await p.waitForTimeout(1600); // let the chime play
+  await p.screenshot({ path: path.join(outDir, 'milky-way-complete.png') });
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('[data-testid="results"][data-outcome="complete"]', { timeout: 5000 });
+  const saved = await p.evaluate(() => localStorage.getItem('space-mission:save'));
+  expect(saved?.includes('"kepler90-h"'), 'the finale was not saved locally');
+  // Remembered: a second finish of the finale shows the results, not the celebration.
+  await finishFinale();
+  await p.waitForSelector('[data-testid="results"][data-outcome="complete"]', { timeout: 8000 });
+  expect(
+    !(await p.$('[data-testid="milky-way-complete"]')),
+    'the celebration must show only once per save',
+  );
+  await context2.close();
+  console.log('Milky Way complete: shown once for an offline guest (90 / 90 stars), remembered');
+}
+
 async function fillAuth(path, username, password) {
   await page.goto(`${url}${path}`, { waitUntil: 'networkidle' });
   await page.fill('[data-testid="auth-username"]', username);
@@ -153,6 +244,18 @@ try {
         if (id === 'kepler90') await shot('system-review-kepler90');
       }
       expect(open === mvp.size, `review mode: ${open} of ${mvp.size} playable levels on the maps`);
+      expect(mvp.size === 32, `the whole Milky Way should be playable (${mvp.size} of 32 stages)`);
+      for (const id of systemIds) {
+        await page.goto(`${url}/system/${id}`, { waitUntil: 'networkidle' });
+        await page.waitForSelector('[data-testid^="planet-"]');
+        const soon = await page.$$('[data-status="coming-soon"]');
+        expect(soon.length === 0, `${id}: ${soon.length} planet(s) still "coming soon"`);
+        expect(
+          !(await page.textContent('.map-hint'))?.includes('Coming soon'),
+          `${id}: the map still mentions "Coming soon"`,
+        );
+      }
+      console.log('all 32 Milky Way stages playable; no "Coming soon" left on any map');
       await page.goto(`${url}/galaxy`, { waitUntil: 'networkidle' });
       await page.waitForSelector('[data-testid="system-sol"]');
     } else {
@@ -574,6 +677,8 @@ try {
     expect(shown === '3000', `tuning slider did not update (shows ${shown})`);
     await shot('tuning');
     console.log('dev tools OK (debug, pause, gravity override, crash and respawn, R, tuning)');
+    // Milky Way complete: a guest, offline, finishes Kepler-90 h for the first time.
+    await milkyWayComplete();
     console.log(`screenshots -> ${outDir}`);
   }
 } catch (error) {

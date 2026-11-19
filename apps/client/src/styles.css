@@ -1413,3 +1413,42 @@ kbd {
   color: var(--text);
   resize: vertical;
 }
+
+/* ── Milky Way complete (once per save, after the first clear of Kepler-90 h) ── */
+
+.milky-way-complete {
+  border-color: #ffd23f;
+  box-shadow: 0 0 40px rgba(255, 210, 63, 0.25);
+}
+
+.milky-way-kicker {
+  margin: 0;
+  color: #ffd23f;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.milky-way-stars {
+  margin: 8px 0 4px;
+  color: #ffd23f;
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+
+.milky-way-journey {
+  margin: 8px auto 14px;
+  max-width: 46ch;
+  color: #cfdcf3;
+  line-height: 1.5;
+}
+
+.milky-way-teaser {
+  margin: 0 auto 6px;
+  max-width: 46ch;
+  padding: 10px 14px;
+  border: 1px dashed rgba(182, 92, 255, 0.6);
+  border-radius: 10px;
+  color: #d8c8ff;
+}

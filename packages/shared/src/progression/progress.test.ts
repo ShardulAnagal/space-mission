@@ -7,7 +7,10 @@ import {
   allPlayablePlanets,
   applyRunResult,
   canPlay,
+  completesMilkyWay,
   EMPTY_PROGRESS,
+  galaxyStarsAvailable,
+  milkyWayFinaleId,
   getLevelStatus,
   getSystemStatus,
   mergeLevelRecord,
@@ -147,6 +150,10 @@ describe('star system unlocking', () => {
       before += sys.planets.filter((p) => p.inMvp && !p.isDemo).length;
     }
     expect(system('hr8799').starsRequiredToUnlock).toBe(7);
+  });
+
+  it('is 0 / 7 / 12 / 18 / 27 now that every Milky Way level exists', () => {
+    expect(getStarSystems().map((s) => s.starsRequiredToUnlock)).toEqual([0, 7, 12, 18, 27]);
   });
 
   it('gives 7 / 12 / 18 / 27 once every Milky Way level is playable', () => {
@@ -428,5 +435,28 @@ describe('nextPlayableAfter', () => {
     expect(nextPlayableAfter('kepler90-c')?.id).toBe('kepler90-i');
     expect(nextPlayableAfter('kepler90-g')?.id).toBe('kepler90-h');
     expect(nextPlayableAfter('kepler90-h')).toBeUndefined();
+  });
+});
+
+describe('Milky Way complete', () => {
+  it('names Kepler-90 h as the finale and counts every star in the galaxy', () => {
+    expect(milkyWayFinaleId()).toBe('kepler90-h');
+    expect(galaxyStarsAvailable()).toBe(30 * 3);
+  });
+
+  it('is the first clear of the finale only: once per save', () => {
+    const allButFinale = allPlayablePlanets()
+      .map((p) => p.id)
+      .filter((id) => id !== 'kepler90-h');
+    const before = completeAll(allButFinale, 1);
+    const first = complete(before, 'kepler90-h', 1);
+    expect(first.firstClear).toBe(true);
+    expect(completesMilkyWay('kepler90-h', first)).toBe(true);
+    // Replaying the finale (even for more stars) never celebrates again: the save remembers.
+    const again = complete(first.progress, 'kepler90-h', 3);
+    expect(completesMilkyWay('kepler90-h', again)).toBe(false);
+    // Other levels, unsaved runs and crashes never count.
+    expect(completesMilkyWay('kepler90-g', complete(EMPTY_PROGRESS, 'kepler90-g', 1))).toBe(false);
+    expect(completesMilkyWay('kepler90-h', null)).toBe(false);
   });
 });

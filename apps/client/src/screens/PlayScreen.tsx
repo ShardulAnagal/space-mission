@@ -3,8 +3,11 @@ import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
 import type Phaser from 'phaser';
 import {
   canPlay,
+  completesMilkyWay,
+  galaxyStarsAvailable,
   getDraftLevel,
   ResultValidationError,
+  totalStars,
   type RunOutcome,
 } from '@space-mission/shared';
 import { MuteButton } from '../components/MuteButton';
@@ -18,6 +21,7 @@ import { browserStorage } from '../progress/LocalStorageProgressRepository';
 import { recordAttempt, recordCrash } from '../progress/playStats';
 import { useProgress } from '../progress/progressContext';
 import { getLevelInfo, nextLevelFor } from './levelInfo';
+import { MilkyWayComplete } from './MilkyWayComplete';
 import { ResultsPanel } from './ResultsPanel';
 import { unsavedNoteFor } from './unsavedNote';
 
@@ -55,6 +59,7 @@ function PlayScreen({ levelId }: { levelId: string }) {
   const { snapshot, unlockOptions, recordRun } = useProgress();
   const gameRef = useRef<Phaser.Game | null>(null);
   const [finished, setFinished] = useState<Finished | null>(null);
+  const [celebrated, setCelebrated] = useState(false);
 
   const info = getLevelInfo(levelId);
   const isTest = import.meta.env.DEV && levelId === TEST_LEVEL_ID;
@@ -148,7 +153,13 @@ function PlayScreen({ levelId }: { levelId: string }) {
       </header>
       <section className="play-frame" aria-label="Game">
         <PhaserGame options={options} gameRef={gameRef} />
-        {finished && (
+        {finished?.outcome && completesMilkyWay(levelId, finished.outcome) && !celebrated ? (
+          <MilkyWayComplete
+            totalStars={totalStars(finished.outcome.progress)}
+            starsAvailable={galaxyStarsAvailable()}
+            onContinue={() => setCelebrated(true)}
+          />
+        ) : finished ? (
           <ResultsPanel
             report={finished.report}
             outcome={finished.outcome}
@@ -171,7 +182,7 @@ function PlayScreen({ levelId }: { levelId: string }) {
             onNext={goNext}
             onMap={goMap}
           />
-        )}
+        ) : null}
       </section>
       {TuningPanel && (
         <Suspense fallback={null}>

@@ -109,6 +109,25 @@ export function systemStarsAvailable(system: StarSystem): number {
   return playablePlanets(system).filter((p) => !p.isDemo).length * MAX_STARS_PER_LEVEL;
 }
 
+/** Stars available across the whole galaxy (every playable, star-earning level × 3). */
+export function galaxyStarsAvailable(): number {
+  return getStarSystems().reduce((sum, system) => sum + systemStarsAvailable(system), 0);
+}
+
+/** The galaxy's last stage in play order (Kepler-90 h): its first clear completes the Milky Way. */
+export function milkyWayFinaleId(): LevelId | undefined {
+  return allPlayablePlanets().at(-1)?.id;
+}
+
+/**
+ * True when this run completed the Milky Way: the first ever clear of its last stage. Derived
+ * from the run's outcome (which compares against the save), so the celebration shows exactly
+ * once per save, for guests and accounts alike, online or offline, with nothing extra stored.
+ */
+export function completesMilkyWay(levelId: LevelId, outcome: RunOutcome | null): boolean {
+  return outcome !== null && outcome.firstClear && levelId === milkyWayFinaleId();
+}
+
 /** Total stars across the galaxy. Only catalogue levels count (stale ids in a save are ignored). */
 export function totalStars(progress: ProgressState): number {
   return getStarSystems().reduce((sum, system) => sum + systemStarsEarned(progress, system), 0);

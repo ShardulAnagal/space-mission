@@ -311,6 +311,7 @@ Every scored (non-demo) level awards **0–3 stars**. The best rating is kept.
 
 While some levels are still "coming soon", the numbers are lower (they only count playable levels). The full level plan is in [LEVELS-MILKY-WAY.md](LEVELS-MILKY-WAY.md).
 
+- **Milky Way complete:** the first clear of the galaxy's last stage (Kepler-90 h) shows a celebration before the results: total stars out of 90, a line about the journey from Earth to Kepler-90, and the Andromeda teaser ("Weapons unlock in the next galaxy. Coming soon."). It is derived from the run's `firstClear` (`completesMilkyWay` in `progress.ts`), so the save itself remembers it and nothing new is stored: once per save, for guests and accounts, online or offline.
 - Unlock state is **derived** from progress and the catalogue (never stored separately), so changing thresholds never corrupts saves. Implemented as pure functions in `packages/shared/src/progression/progress.ts`, with unit tests.
 - Guest progress is saved in the browser (localStorage) with a random guest id, ready to merge into an account in Phase 3.
 
