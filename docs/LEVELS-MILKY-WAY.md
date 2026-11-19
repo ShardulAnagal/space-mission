@@ -1,0 +1,114 @@
+# Milky Way levels: the plan (all 32 stages)
+
+> **Status:** source of truth for the Milky Way's level list, each level's one idea and its
+> difficulty target. Part 1 builds HR 8799 d, c, b and 55 Cancri b, c, f, d; part 2 builds
+> TRAPPIST-1 c–h and Kepler-90 c–h. Update this document when a level is built or re-tuned.
+>
+> **Difficulty scores are a heuristic** (`packages/shared/src/levels/difficulty.ts`,
+> `npm run report:difficulty`): they add up crowding, moving obstacles, gap tightness, hazard
+> load and gravity. They keep the curve honest while building, but **human playtests decide**.
+
+## The rules (a rising sawtooth)
+
+Enforced by the curve test in `packages/shared/src/levels/levels.test.ts` for every built,
+star-earning level (training levels are outside the curve):
+
+1. **Inside a system:** its first level is the easiest of the system and its last level the
+   hardest. Difficulty rises level by level, with **at most one breather** (a level easier than
+   the one before it), only in systems with 5+ levels and never as the first or last step.
+2. **Across systems:** each system's first level is harder than the previous system's first
+   level, but easier than the previous system's last level (a welcoming start to every world).
+3. **Each system's average** is higher than the previous system's.
+4. **Kepler-90 h** is the hardest level in the galaxy.
+5. **One new idea at a time:** each system has one signature mechanic, introduced gently in its
+   first level, then varied and combined with what the player already knows. Each level has one
+   clear idea, so no two feel copy-pasted. At most one new hazard type per system.
+
+While a system is only partly built, the test applies the rules to the levels that exist:
+rules that need a system's last level or average wait until the system is complete.
+
+## Signature mechanics
+
+| System     | Signature                                                        | Introduced (gently)                       | Then varied and combined with                                                       |
+| ---------- | ---------------------------------------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------- |
+| Solar      | One hazard per planet (debris, dust, wind…)                      | Earth → Neptune                           | Each other, in Neptune                                                              |
+| HR 8799    | **Debris belts** (drifting streams)                              | e: sparse stream → dense → crossing       | d mixed speeds, c big slow chunks in the gap between belts, b chunks + fast streams |
+| 55 Cancri  | **Gravity wells** (new hazard type) on b–d                       | b: one well alone, then two, then a mover | c streams, f wind, d everything + heavy gravity. (e keeps its lava geysers.)        |
+| TRAPPIST-1 | **Darkness** (new: low visibility, light around the ship) on e–h | e: one dark zone with a wide lane         | f wells in the dark, g flares + dark, h icy finale. (b–d keep flares.)              |
+| Kepler-90  | **Remix** of the whole galaxy (no new hazard)                    | b: a gentle mix                           | Every level remixes earlier mechanics at higher difficulty; h is the galaxy finale  |
+
+**Gravity wells** (55 Cancri): circular pull zones created by the distant companion star and
+the giant planets. A visible ring marks the edge and a swirl turns inside; the pull fades to
+zero at the ring and at the very centre, so it bends the ship's path but can never hold it
+(the pull adds a drift of at most strength ÷ 2 px/s, always weaker than the ship's own speed).
+
+**Darkness** (TRAPPIST-1, part 2): the outer planets are far from a dim star and tidally
+locked; dark zones reuse the dust-visibility layer as darkness with a soft light around the
+ship, so obstacles and coins near the ship stay readable. Always announced ("Darkness ahead").
+
+## All 32 stages
+
+Scores marked _(built)_ are measured; the rest are targets. Par is the 3-star time.
+
+| #   | id               | Name                    | System     | The level's one idea                                                    | New element         | Hazards             | Checkpoints | Score          | Par (s) |
+| --- | ---------------- | ----------------------- | ---------- | ----------------------------------------------------------------------- | ------------------- | ------------------- | ----------- | -------------- | ------- |
+| 1   | sol-mercury-demo | Mercury (training)      | Solar      | Thrust, steer, collect                                                  | Flying              | –                   | 2           | – (training)   | 13      |
+| 2   | sol-venus-demo   | Venus (training)        | Solar      | Dodge static, then moving rocks                                         | Obstacles           | –                   | 3           | – (training)   | 17      |
+| 3   | sol-earth        | Earth                   | Solar      | Slow satellites, wide gaps                                              | Moving obstacles    | –                   | 2           | 1.44 _(built)_ | 24      |
+| 4   | sol-mars         | Mars                    | Solar      | Dust storms hide the sky                                                | Dust                | dust                | 3           | 2.14 _(built)_ | 34      |
+| 5   | sol-jupiter      | Jupiter                 | Solar      | Heavy gravity, simple layout                                            | Wind, heavy gravity | wind                | 3           | 3.19 _(built)_ | 30      |
+| 6   | sol-saturn       | Saturn                  | Solar      | Ring bands with wide lanes (breather)                                   | –                   | –                   | 3           | 1.89 _(built)_ | 30      |
+| 7   | sol-uranus       | Uranus                  | Solar      | Slow diagonal movers                                                    | Diagonal paths      | –                   | 3           | 2.42 _(built)_ | 32      |
+| 8   | sol-neptune      | Neptune                 | Solar      | Winds + movers (Solar finale)                                           | Gusts that ease     | wind                | 3           | 3.63 _(built)_ | 38      |
+| 9   | hr8799-e         | HR 8799 e               | HR 8799    | Debris belts: sparse → dense → crossing                                 | **Debris streams**  | –                   | 3           | 2.53 _(built)_ | 33      |
+| 10  | hr8799-d         | HR 8799 d               | HR 8799    | Dense inner-belt streams at mixed speeds                                | Fast streams        | –                   | 3           | 2.9            | 34      |
+| 11  | hr8799-c         | HR 8799 c               | HR 8799    | The calm gap between the belts: huge slow chunks and gravity            | Big drifting chunks | –                   | 3           | 3.25           | 36      |
+| 12  | hr8799-b         | HR 8799 b               | HR 8799    | Outer belt: big slow ice chunks mixed with fast streams (system finale) | –                   | –                   | 3           | 3.8            | 39      |
+| 13  | 55cnc-e          | 55 Cancri e (Janssen)   | 55 Cancri  | Lava geysers: single → pairs → with movers                              | Geysers             | geyser              | 3           | 3.11 _(built)_ | 38      |
+| 14  | 55cnc-b          | 55 Cancri b (Galileo)   | 55 Cancri  | Gravity wells, one at a time in open space                              | **Gravity wells**   | well                | 3           | 3.35           | 34      |
+| 15  | 55cnc-c          | 55 Cancri c (Brahe)     | 55 Cancri  | Wells that pull you towards debris streams                              | –                   | well                | 3           | 3.7            | 36      |
+| 16  | 55cnc-f          | 55 Cancri f (Harriot)   | 55 Cancri  | Wells in the wind, wide open sky (breather)                             | –                   | well, wind          | 3           | 3.55           | 35      |
+| 17  | 55cnc-d          | 55 Cancri d (Lipperhey) | 55 Cancri  | Pulsing wells, movers and wind under heavy gravity (system finale)      | Pulsing wells       | well, wind          | 4           | 4.4            | 42      |
+| 18  | trappist1-b      | TRAPPIST-1 b            | TRAPPIST-1 | Flares: hide in metal shelters' shadows                                 | **Flares**          | flare               | 3           | 3.21 _(built)_ | 40      |
+| 19  | trappist1-c      | TRAPPIST-1 c            | TRAPPIST-1 | Flares with moving shelters                                             | Moving shade        | flare               | 3           | 3.5            | 38      |
+| 20  | trappist1-d      | TRAPPIST-1 d            | TRAPPIST-1 | Flares + debris streams, light gravity (0.62 g)                         | –                   | flare               | 3           | 3.8            | 40      |
+| 21  | trappist1-e      | TRAPPIST-1 e            | TRAPPIST-1 | Into the dark: one dark zone at a time                                  | **Darkness**        | dark                | 3           | 4.1            | 40      |
+| 22  | trappist1-f      | TRAPPIST-1 f            | TRAPPIST-1 | Gentle wells in the dark, icy world (breather)                          | –                   | dark, well          | 3           | 3.95           | 41      |
+| 23  | trappist1-g      | TRAPPIST-1 g            | TRAPPIST-1 | Flares and darkness taking turns                                        | –                   | dark, flare         | 4           | 4.5            | 43      |
+| 24  | trappist1-h      | TRAPPIST-1 h            | TRAPPIST-1 | Icy finale: dark, wells, ice streams, light gravity (system finale)     | –                   | dark, well, flare   | 4           | 5.0            | 46      |
+| 25  | kepler90-b       | Kepler-90 b             | Kepler-90  | A gentle remix: streams, geysers, flares, wind in short sections        | (remix)             | geyser, flare, wind | 3           | 4.04 _(built)_ | 44      |
+| 26  | kepler90-c       | Kepler-90 c             | Kepler-90  | Remix of the Solar System: dust, wind, diagonal movers                  | –                   | dust, wind          | 3           | 4.3            | 42      |
+| 27  | kepler90-i       | Kepler-90 i             | Kepler-90  | Heat: geysers and flares together                                       | –                   | geyser, flare       | 3           | 4.6            | 44      |
+| 28  | kepler90-d       | Kepler-90 d             | Kepler-90  | Wells and debris streams (the first giant)                              | –                   | well                | 3           | 4.9            | 45      |
+| 29  | kepler90-e       | Kepler-90 e             | Kepler-90  | Darkness with movers                                                    | –                   | dark, wind          | 4           | 5.1            | 46      |
+| 30  | kepler90-f       | Kepler-90 f             | Kepler-90  | Wide wells and wind (breather)                                          | –                   | well, wind          | 3           | 4.95           | 45      |
+| 31  | kepler90-g       | Kepler-90 g             | Kepler-90  | A puffy giant: big wells, dust, streams                                 | –                   | well, dust          | 4           | 5.4            | 48      |
+| 32  | kepler90-h       | Kepler-90 h             | Kepler-90  | The galaxy finale: everything, heavy gravity (2.4 g)                    | –                   | all                 | 4           | 6.0 (hardest)  | 52      |
+
+### Checking the plan against the rules
+
+| System     | First | Last | Average | Breather        | Rules                                                                      |
+| ---------- | ----- | ---- | ------- | --------------- | -------------------------------------------------------------------------- |
+| Solar      | 1.44  | 3.63 | 2.45    | Saturn          | –                                                                          |
+| HR 8799    | 2.53  | 3.80 | 3.12    | none (4 levels) | 2.53 > 1.44 and < 3.63 ✓; average 3.12 > 2.45 ✓                            |
+| 55 Cancri  | 3.11  | 4.40 | 3.62    | f               | 3.11 > 2.53 and < 3.80 ✓; average 3.62 > 3.12 ✓                            |
+| TRAPPIST-1 | 3.21  | 5.00 | 4.01    | f               | 3.21 > 3.11 and < 4.40 ✓; average 4.01 > 3.62 ✓                            |
+| Kepler-90  | 4.04  | 6.00 | 4.91    | f               | 4.04 > 3.21 and < 5.00 ✓; average 4.91 > 4.01 ✓; h is the galaxy maximum ✓ |
+
+Notes:
+
+- HR 8799 has 4 levels, so it gets no breather: c "feels" calm (wide space, slow chunks) but
+  scores a little higher than d because of its big chunks and 1.5 g.
+- Kepler-90 b keeps its layout: at 4.04 it already sits between TRAPPIST-1 b (3.21) and the
+  planned TRAPPIST-1 h (5.0), as the gentle start of the Kepler-90 system.
+- No Solar System level gets harder.
+
+## Star thresholds
+
+Computed from the catalogue: **floor(1.25 × the number of playable star-earning levels before
+the system)**, plus the previous system completed. With every level built: HR 8799 7,
+55 Cancri 12, TRAPPIST-1 18, Kepler-90 27. To be revisited with playtest data.
+
+## Level notes (built levels)
+
+Filled in as levels are built: the sections, checkpoints and par of each new level.
