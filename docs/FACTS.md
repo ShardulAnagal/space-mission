@@ -102,7 +102,15 @@ card avoids the exact number.
   f) are the IAU NameExoWorlds 2015 names, listed on
   <https://www.nameexoworlds.iau.org/2015approved-names>. That page shows its table as an image,
   so the names could not be checked from its text in this pass; it does confirm the spelling
-  "Lipperhey" (corrected from "Lippershey" on 15 January 2016). Worth a manual look.
+  "Lipperhey" (corrected from "Lippershey" on 15 January 2016).
+  **Tried again in part 2 (19 November 2026), still not confirmed from text:** the IAU press release
+  (<https://www.iau.org/news/pressreleases/detail/iau1514/>, also without `www`) and the IAU
+  naming page and image-detail pages for the result tables (iau1514a, iau1514c) all return "not
+  found"; Wikipedia's NameExoWorlds article (a secondary source) only links out to the results;
+  NASA's 55 Cancri e page gives no names; the NameExoWorlds list above still shows its table as an
+  image. So the names stay as they are (they match the well-known 2015 results) but remain
+  **unverified from a text source**: a person should open the image table on the NameExoWorlds
+  page to confirm them.
 
 ### TRAPPIST-1 c–h (part 2)
 
