@@ -291,8 +291,9 @@ if (only !== 'B') {
     console.error('No production build: run "npm run build" first.');
     process.exit(1);
   }
-  // Each page load asks the server a few things once (/config, /auth/me, /health); the cap
-  // catches any retry loop.
+  // Each page load asks the server a few things once (/config, /auth/me, /health): about two
+  // requests per level opened, plus the menus. The cap grows with the level count and still
+  // catches any retry loop (one would add many requests per page).
   await runCase({
     name: 'A-production-api-down',
     dir,
@@ -301,7 +302,7 @@ if (only !== 'B') {
     iframe: false,
     hash: false,
     strict: false,
-    maxApiRequests: 60,
+    maxApiRequests: 25 + 2 * LEVELS.length,
   });
 }
 if (only !== 'A') {
