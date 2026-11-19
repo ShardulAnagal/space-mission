@@ -43,13 +43,14 @@ describe('unlock rules with the review-mode bypass', () => {
       expect(getSystemStatus(EMPTY_PROGRESS, s, off).unlocked).toBe(true);
   });
 
-  it('locks off: planets without a level stay "coming soon"', () => {
-    const comingSoon = getAllPlanets().filter((p) => !isPlayable(p));
-    expect(comingSoon.length).toBeGreaterThan(0);
-    for (const p of comingSoon) {
-      expect(getLevelStatus(EMPTY_PROGRESS, p, off)).toBe('coming-soon');
-      expect(canPlay(EMPTY_PROGRESS, p.id, off)).toBe(false);
-    }
+  it('the whole Milky Way is playable: no planet is "coming soon" any more', () => {
+    expect(getAllPlanets().filter((p) => !isPlayable(p))).toEqual([]);
+    expect(allPlayablePlanets()).toHaveLength(32);
+  });
+
+  it('locks off: a planet without a level would still be "coming soon"', () => {
+    const unbuilt = { ...getAllPlanets()[0]!, inMvp: false };
+    expect(getLevelStatus(EMPTY_PROGRESS, unbuilt, off)).toBe('coming-soon');
   });
 
   it('locks on: identical to calling the rules with no options', () => {

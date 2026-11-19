@@ -72,12 +72,12 @@ describe('normally-locked levels', () => {
     expect(Object.keys(progress.levels).sort()).toEqual([...lockedLevels].sort());
   });
 
-  it('locks off: progress reports every MVP level open, coming-soon planets closed', async () => {
+  it('locks off: progress reports every Milky Way level open, the finale included', async () => {
     const client = await pilot(open);
     const body = (await client.get('/api/progress')).json<ProgressResponse>();
     expect(body.unlocks.levels['kepler90-b']).toBe('unlocked');
     expect(body.unlocks.levels['sol-venus-demo']).toBe('unlocked');
-    expect(body.unlocks.levels['kepler90-h']).toBe('coming-soon');
+    expect(body.unlocks.levels['kepler90-h']).toBe('unlocked');
     expect(body.unlocks.systems.kepler90?.unlocked).toBe(true);
   });
 
@@ -97,11 +97,6 @@ describe('normally-locked levels', () => {
 describe.each(modes)('other validation rules ($name)', ({ app }) => {
   const cases: [string, RunSubmission, string][] = [
     ['unknown level', { ...validRun('sol-earth'), levelId: 'pluto' }, 'UNKNOWN_LEVEL'],
-    [
-      'coming-soon planet',
-      { ...runFor('sol-earth', 0), levelId: 'kepler90-h' },
-      'LEVEL_NOT_PLAYABLE',
-    ],
     [
       'invalid coin id',
       { ...validRun('sol-mars'), collectedCoinIds: ['c01', 'c99'] },

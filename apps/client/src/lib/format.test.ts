@@ -19,7 +19,8 @@ describe('client helpers', () => {
     expect(planetTags(getPlanetById('sol-mercury-demo')!)).toEqual(['Demo', 'MVP']);
     // The Milky Way has no combat any more, so no planet gets the Combat tag.
     expect(planetTags(getPlanetById('hr8799-e')!)).toEqual(['MVP']);
-    expect(planetTags(getPlanetById('kepler90-h')!)).toEqual([]);
+    expect(planetTags(getPlanetById('kepler90-h')!)).toEqual(['MVP']); // every stage is playable
+    expect(planetTags({ ...getPlanetById('kepler90-h')!, inMvp: false })).toEqual([]);
   });
 
   it('uses a 1600x900 logical resolution', () => {

@@ -111,7 +111,8 @@ function draftFor(levelId: string) {
 
 /**
  * Planets with no solid surface: their floor is drawn as a glowing cloud deck. All four HR 8799
- * giants and 55 Cancri b, c, f and d are gas giants too (NASA), so they get the same look.
+ * giants, 55 Cancri b, c, f and d and Kepler-90 d–h are gas giants or Neptune-like (NASA), so
+ * they get the same look.
  */
 const GAS_GIANTS = new Set([
   'sol-jupiter',
@@ -126,6 +127,11 @@ const GAS_GIANTS = new Set([
   '55cnc-c',
   '55cnc-f',
   '55cnc-d',
+  'kepler90-d',
+  'kepler90-e',
+  'kepler90-f',
+  'kepler90-g',
+  'kepler90-h',
 ]);
 
 /** How far ahead (px) the HUD announces a hazard. */

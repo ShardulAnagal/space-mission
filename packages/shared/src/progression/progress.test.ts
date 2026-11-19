@@ -114,23 +114,28 @@ describe('level-by-level unlocking', () => {
 });
 
 describe('coming soon planets', () => {
+  // Every Milky Way planet is playable now, so this uses a planet marked as not yet built.
+  const unbuilt = { ...planet('kepler90-h'), inMvp: false };
+
   it('are never playable, even with unlock-all', () => {
-    expect(status(EMPTY_PROGRESS, 'kepler90-h')).toBe('coming-soon');
-    expect(getLevelStatus(EMPTY_PROGRESS, planet('kepler90-h'), { unlockAll: true })).toBe(
-      'coming-soon',
-    );
-    expect(canPlay(EMPTY_PROGRESS, 'kepler90-h', { unlockAll: true })).toBe(false);
+    expect(getLevelStatus(EMPTY_PROGRESS, unbuilt)).toBe('coming-soon');
+    expect(getLevelStatus(EMPTY_PROGRESS, unbuilt, { unlockAll: true })).toBe('coming-soon');
   });
 
-  it('cannot record results', () => {
+  it('cannot record results for ids outside the catalogue', () => {
     expect(() =>
       applyRunResult(EMPTY_PROGRESS, {
-        levelId: 'kepler90-h',
+        levelId: 'kepler90-z',
         completed: true,
         collectedCoinIds: [],
         timeMs: 99_000,
       }),
-    ).toThrow('not playable');
+    ).toThrow();
+  });
+
+  it('the Milky Way finale is playable once reached (and with unlock-all)', () => {
+    expect(status(EMPTY_PROGRESS, 'kepler90-h')).toBe('locked');
+    expect(canPlay(EMPTY_PROGRESS, 'kepler90-h', { unlockAll: true })).toBe(true);
   });
 });
 
@@ -202,7 +207,7 @@ describe('star system unlocking', () => {
     expect(sol.starsAvailable).toBe(18);
     expect(sol.levelsCompleted).toBe(3);
     expect(sol.levelsPlayable).toBe(8);
-    expect(getSystemStatus(progress, system('kepler90')).starsAvailable).toBe(3);
+    expect(getSystemStatus(progress, system('kepler90')).starsAvailable).toBe(24);
   });
 
   it('unlock-all opens every system and MVP level', () => {
@@ -392,11 +397,11 @@ describe('mergeGuestProgress', () => {
       'kepler90-h': rec(),
       nonsense: rec(),
     });
-    expect(Object.keys(result.progress.levels)).toEqual(['sol-earth']);
+    // Kepler-90 h is a real level now, so its (plausible) record is kept.
+    expect(Object.keys(result.progress.levels)).toEqual(['sol-earth', 'kepler90-h']);
     expect(result.rejected).toEqual([
       { levelId: 'sol-mars', code: 'TIME_TOO_FAST' },
       { levelId: 'sol-jupiter', code: 'TOO_MANY_COINS' },
-      { levelId: 'kepler90-h', code: 'LEVEL_NOT_PLAYABLE' },
       { levelId: 'nonsense', code: 'UNKNOWN_LEVEL' },
     ]);
   });
@@ -418,6 +423,10 @@ describe('nextPlayableAfter', () => {
     expect(nextPlayableAfter('sol-neptune')?.id).toBe('hr8799-e');
     expect(nextPlayableAfter('hr8799-e')?.id).toBe('hr8799-d');
     expect(nextPlayableAfter('hr8799-b')?.id).toBe('55cnc-e');
-    expect(nextPlayableAfter('kepler90-b')).toBeUndefined();
+    expect(nextPlayableAfter('trappist1-h')?.id).toBe('kepler90-b');
+    expect(nextPlayableAfter('kepler90-b')?.id).toBe('kepler90-c');
+    expect(nextPlayableAfter('kepler90-c')?.id).toBe('kepler90-i');
+    expect(nextPlayableAfter('kepler90-g')?.id).toBe('kepler90-h');
+    expect(nextPlayableAfter('kepler90-h')).toBeUndefined();
   });
 });

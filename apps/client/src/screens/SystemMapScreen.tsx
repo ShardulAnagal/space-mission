@@ -142,8 +142,9 @@ export function SystemMapScreen() {
         </ol>
       </section>
       <p className="map-hint">
-        {systemStatus.levelsCompleted} / {systemStatus.levelsPlayable} playable levels completed.
-        Planets marked “Coming soon” arrive in later updates.
+        {systemStatus.levelsCompleted} / {systemStatus.levelsPlayable} levels completed.
+        {statuses.includes('coming-soon') &&
+          ' Planets marked “Coming soon” arrive in later updates.'}
       </p>
     </main>
   );

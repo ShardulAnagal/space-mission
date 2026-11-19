@@ -10,6 +10,13 @@ import { hr8799c } from './data/hr8799-c.js';
 import { hr8799d } from './data/hr8799-d.js';
 import { hr8799e } from './data/hr8799-e.js';
 import { kepler90b } from './data/kepler90-b.js';
+import { kepler90c } from './data/kepler90-c.js';
+import { kepler90d } from './data/kepler90-d.js';
+import { kepler90e } from './data/kepler90-e.js';
+import { kepler90f } from './data/kepler90-f.js';
+import { kepler90g } from './data/kepler90-g.js';
+import { kepler90h } from './data/kepler90-h.js';
+import { kepler90i } from './data/kepler90-i.js';
 import { earth } from './data/sol-earth.js';
 import { jupiter } from './data/sol-jupiter.js';
 import { mars } from './data/sol-mars.js';
@@ -53,6 +60,13 @@ const ALL_LEVELS: readonly LevelDefinition[] = [
   trappist1g,
   trappist1h,
   kepler90b,
+  kepler90c,
+  kepler90i,
+  kepler90d,
+  kepler90e,
+  kepler90f,
+  kepler90g,
+  kepler90h,
 ];
 
 /** Every playable Milky Way level, keyed by planet id (Andromeda drafts are separate). */

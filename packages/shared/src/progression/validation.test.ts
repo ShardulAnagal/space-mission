@@ -28,9 +28,9 @@ describe('validateCompletedRun', () => {
     expect(result.ok && [result.coinsCollected, result.stars, result.score]).toEqual([11, 2, 1100]);
   });
 
-  it('rejects unknown and coming-soon levels', () => {
+  it('rejects unknown levels and accepts every Milky Way level, the finale included', () => {
     expect(code({ levelId: 'nope' })).toBe('UNKNOWN_LEVEL');
-    expect(code({ levelId: 'kepler90-h' })).toBe('LEVEL_NOT_PLAYABLE');
+    expect(code({ levelId: 'kepler90-h', timeMs: 30_000 })).toBe('OK');
   });
 
   it('rejects times faster than the level allows, including exactly at the boundary', () => {

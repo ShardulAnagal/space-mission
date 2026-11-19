@@ -127,6 +127,32 @@ value used) and NASA's TRAPPIST-1 overview, <https://science.nasa.gov/exoplanets
   density", "may hold large amounts of water or ice", "coldest") were replaced by the supported
   facts above.
 
+### Kepler-90 c–h and i (part 2)
+
+NASA's catalogue pages for Kepler-90 use unhyphenated addresses (`kepler-90c`, …); the
+hyphenated ones return "not found". Masses on the pages for b–f are NASA catalogue values; the
+NASA Exoplanet Archive's default parameter set (host KOI-351) publishes **no measured mass** for
+b–f and i, and measured masses only for g (15 Earths) and h (203 Earths).
+
+| Planet      | Card says                                                                                                                    | NASA                                                                                                                                                                                                                   | Source                                                                                                                      |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Kepler-90 c | super-Earth ~1.2 times Earth's width; ~8.7 days; announced 2013                                                              | "super Earth … it takes 8.7 days … announced in 2013"; radius 1.19 Earth                                                                                                                                               | <https://science.nasa.gov/exoplanet-catalog/kepler-90c/>                                                                    |
+| Kepler-90 i | found in 2017 with machine learning from Google; Kepler-90 first to tie our eight planets; sizzling hot and rocky, 14.4 days | NASA release 17-098 (14 Dec 2017): "found using machine learning from Google"; "the first to tie with our solar system in number of planets"; "a sizzling hot, rocky planet that orbits its star once every 14.4 days" | <https://www.nasa.gov/news-release/artificial-intelligence-nasa-data-used-to-discover-eighth-planet-circling-distant-star/> |
+| Kepler-90 d | Neptune-like, nearly three times Earth's width; year ~60 days                                                                | "Neptune-like … 59.7 days"; radius 0.256 Jupiter (2.87 Earth; archive 2.87)                                                                                                                                            | <https://science.nasa.gov/exoplanet-catalog/kepler-90d/>                                                                    |
+| Kepler-90 e | Neptune-like, ~2.7 times Earth's width; year ~92 days                                                                        | "Neptune-like … 91.9 days"; radius 0.237 Jupiter (2.66 Earth)                                                                                                                                                          | <https://science.nasa.gov/exoplanet-catalog/kepler-90e/>                                                                    |
+| Kepler-90 f | Neptune-like, nearly three times Earth's width; ~125 days; a little farther out than Mercury                                 | "Neptune-like … 124.9 days … 0.48 AU" (Mercury: 0.39 AU); radius 0.257 Jupiter (2.88 Earth)                                                                                                                            | <https://science.nasa.gov/exoplanet-catalog/kepler-90f/>                                                                    |
+| Kepler-90 g | big planet about two-thirds as wide as Jupiter; ~210 days; about Venus's distance                                            | radius field 0.689 Jupiter; period 210.6 (summary) / 210.7 (field) days; 0.71 AU (Venus: 0.72 AU)                                                                                                                      | <https://science.nasa.gov/exoplanet-catalog/kepler-90g/>                                                                    |
+| Kepler-90 h | gas giant about as wide as Jupiter, outermost of eight; ~332 days; at a similar distance as Earth from the Sun               | "gas giant … 331.6 days"; radius 1.004 Jupiter; release 17-098: "orbits at a similar distance to its star as Earth does to the Sun"                                                                                    | <https://science.nasa.gov/exoplanet-catalog/kepler-90h/>                                                                    |
+
+- **Conflicts avoided.** Kepler-90 g's page calls it a "gas giant" of "0.8 Jupiters" in its summary
+  but "Neptune-like" with "15 Earths" in its fields, so the card names neither its type nor its
+  mass. Kepler-90 h's summary gives "1.2 Jupiters" and "1.01 AU" but its fields give 0.639 Jupiters
+  and 0.971 AU, so the card quotes neither (it uses NASA's own release wording for the distance).
+- Kepler-90 b's card is unchanged (checked in Phase 5); its page now also lists 2.27 Earth masses.
+- The old draft cards ("small, hot world", "a sub-Neptune", "puffy gas giant with an unusually low
+  density", "Jupiter-sized giant") were replaced; "unusually low density" can't be supported while
+  NASA's two masses for g disagree.
+
 ## Gravity
 
 Source: **NASA Planetary Fact Sheet**, <https://nssdc.gsfc.nasa.gov/planetary/factsheet/> (row
@@ -150,22 +176,30 @@ effect of rotation). The game now follows NASA's fact sheet.
 
 ### Exoplanets
 
-| Planet       | Data (NASA)                                                                                                 | Multiplier                            | Source                                                         |
-| ------------ | ----------------------------------------------------------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------- |
-| 55 Cancri e  | 7.99 Earth masses, 1.875 Earth radii → 7.99 ÷ 1.875² ≈ 2.27 g                                               | **2.27** (was 2.2)                    | <https://science.nasa.gov/exoplanet-catalog/55-cancri-e/>      |
-| TRAPPIST-1 b | 1.374 Earth masses, 1.116 Earth radii → ≈ 1.10 g                                                            | 1.1 (unchanged)                       | <https://science.nasa.gov/exoplanet-catalog/trappist-1-b/>     |
-| HR 8799 e    | 10 Jupiter masses, 1.17 Jupiter radii (a gas giant; the real value would be about 17 g)                     | 1.6, marked `gameplay`                | <https://science.nasa.gov/exoplanet-catalog/hr-8799-e/>        |
-| Kepler-90 b  | radius 1.31 Earth radii, **no mass published**                                                              | 1.3, marked `gameplay`                | <https://exoplanetarchive.ipac.caltech.edu/overview/Kepler-90> |
-| TRAPPIST-1 c | 1.308 Earth masses, 1.097 Earth radii → ≈ 1.09 g                                                            | 1.09, `estimated` (unchanged)         | <https://science.nasa.gov/exoplanet-catalog/trappist-1-c/>     |
-| TRAPPIST-1 d | 0.388 Earth masses, 0.788 Earth radii → ≈ 0.62 g                                                            | 0.62, `estimated` (unchanged)         | <https://science.nasa.gov/exoplanet-catalog/trappist-1-d/>     |
-| TRAPPIST-1 e | 0.692 Earth masses, 0.92 Earth radii → ≈ 0.82 g                                                             | 0.82, `estimated` (unchanged)         | <https://science.nasa.gov/exoplanet-catalog/trappist-1-e/>     |
-| TRAPPIST-1 f | 1.039 Earth masses, 1.045 Earth radii → ≈ 0.95 g                                                            | **0.95**, `estimated` (was 0.85)      | <https://science.nasa.gov/exoplanet-catalog/trappist-1-f/>     |
-| TRAPPIST-1 g | 1.321 Earth masses, 1.129 Earth radii → ≈ 1.04 g                                                            | **1.04**, `estimated` (was 0.87)      | <https://science.nasa.gov/exoplanet-catalog/trappist-1-g/>     |
-| TRAPPIST-1 h | 0.326 Earth masses, 0.755 Earth radii → ≈ 0.57 g                                                            | 0.57, `estimated` (unchanged)         | <https://science.nasa.gov/exoplanet-catalog/trappist-1-h/>     |
-| 55 Cancri b  | 0.8306 Jupiter masses (264 Earths), radius 1.24 Jupiter (13.9 Earths, NASA estimate) → 264 ÷ 13.9² ≈ 1.37 g | **1.37**, `estimated` (was 1.3 draft) | <https://science.nasa.gov/exoplanet-catalog/55-cancri-b/>      |
-| 55 Cancri c  | 0.1714 Jupiter masses (54.5 Earths), radius 0.76 Jupiter (8.52 Earths, estimate) → ≈ 0.75 g                 | **0.75**, `estimated` (was 1.0 draft) | <https://science.nasa.gov/exoplanet-catalog/55-cancri-c/>      |
-| 55 Cancri f  | 0.141 Jupiter masses (44.8 Earths), radius 0.677 Jupiter (7.59 Earths, estimate) → ≈ 0.78 g                 | **0.78**, `estimated` (was 1.0 draft) | <https://science.nasa.gov/exoplanet-catalog/55-cancri-f/>      |
-| 55 Cancri d  | 3.878 Jupiter masses (1,233 Earths), radius 1.16 Jupiter (13.0 Earths, estimate) → ≈ 7.3 g                  | 2.0, marked `gameplay`                | <https://science.nasa.gov/exoplanet-catalog/55-cancri-d/>      |
+| Planet       | Data (NASA)                                                                                                          | Multiplier                                                    | Source                                                         |
+| ------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------- |
+| 55 Cancri e  | 7.99 Earth masses, 1.875 Earth radii → 7.99 ÷ 1.875² ≈ 2.27 g                                                        | **2.27** (was 2.2)                                            | <https://science.nasa.gov/exoplanet-catalog/55-cancri-e/>      |
+| TRAPPIST-1 b | 1.374 Earth masses, 1.116 Earth radii → ≈ 1.10 g                                                                     | 1.1 (unchanged)                                               | <https://science.nasa.gov/exoplanet-catalog/trappist-1-b/>     |
+| HR 8799 e    | 10 Jupiter masses, 1.17 Jupiter radii (a gas giant; the real value would be about 17 g)                              | 1.6, marked `gameplay`                                        | <https://science.nasa.gov/exoplanet-catalog/hr-8799-e/>        |
+| Kepler-90 b  | radius 1.31 Earth radii, **no mass published**                                                                       | 1.3, marked `gameplay`                                        | <https://exoplanetarchive.ipac.caltech.edu/overview/Kepler-90> |
+| TRAPPIST-1 c | 1.308 Earth masses, 1.097 Earth radii → ≈ 1.09 g                                                                     | 1.09, `estimated` (unchanged)                                 | <https://science.nasa.gov/exoplanet-catalog/trappist-1-c/>     |
+| TRAPPIST-1 d | 0.388 Earth masses, 0.788 Earth radii → ≈ 0.62 g                                                                     | 0.62, `estimated` (unchanged)                                 | <https://science.nasa.gov/exoplanet-catalog/trappist-1-d/>     |
+| TRAPPIST-1 e | 0.692 Earth masses, 0.92 Earth radii → ≈ 0.82 g                                                                      | 0.82, `estimated` (unchanged)                                 | <https://science.nasa.gov/exoplanet-catalog/trappist-1-e/>     |
+| TRAPPIST-1 f | 1.039 Earth masses, 1.045 Earth radii → ≈ 0.95 g                                                                     | **0.95**, `estimated` (was 0.85)                              | <https://science.nasa.gov/exoplanet-catalog/trappist-1-f/>     |
+| TRAPPIST-1 g | 1.321 Earth masses, 1.129 Earth radii → ≈ 1.04 g                                                                     | **1.04**, `estimated` (was 0.87)                              | <https://science.nasa.gov/exoplanet-catalog/trappist-1-g/>     |
+| TRAPPIST-1 h | 0.326 Earth masses, 0.755 Earth radii → ≈ 0.57 g                                                                     | 0.57, `estimated` (unchanged)                                 | <https://science.nasa.gov/exoplanet-catalog/trappist-1-h/>     |
+| Kepler-90 b  | 2.27 Earth masses (NASA page), 1.31 Earth radii → ≈ 1.32 g                                                           | **1.32**, `estimated` (was 1.3 `gameplay`)                    | <https://science.nasa.gov/exoplanet-catalog/kepler-90b/>       |
+| Kepler-90 c  | 1.81 Earth masses, 1.19 Earth radii → ≈ 1.28 g                                                                       | **1.28**, `estimated`                                         | <https://science.nasa.gov/exoplanet-catalog/kepler-90c/>       |
+| Kepler-90 i  | 2.3 Earth masses, 1.32 Earth radii → ≈ 1.32 g                                                                        | **1.32**, `estimated`                                         | <https://science.nasa.gov/exoplanet-catalog/kepler-90-i/>      |
+| Kepler-90 d  | 8.6 Earth masses, 2.87 Earth radii → ≈ 1.04 g                                                                        | **1.04**, `estimated`                                         | <https://science.nasa.gov/exoplanet-catalog/kepler-90d/>       |
+| Kepler-90 e  | 7.56 Earth masses, 2.66 Earth radii → ≈ 1.07 g                                                                       | **1.07**, `estimated`                                         | <https://science.nasa.gov/exoplanet-catalog/kepler-90e/>       |
+| Kepler-90 f  | 8.65 Earth masses, 2.88 Earth radii → ≈ 1.04 g                                                                       | **1.04**, `estimated`                                         | <https://science.nasa.gov/exoplanet-catalog/kepler-90f/>       |
+| Kepler-90 g  | two masses on one page (0.8 Jupiters / 15 Earths); the archive's measured 15 Earths with 7.72 Earth radii → ≈ 0.25 g | 0.38, marked `gameplay` (clamped to the lightest in the game) | <https://science.nasa.gov/exoplanet-catalog/kepler-90g/>       |
+| Kepler-90 h  | archive's measured 203 Earth masses (= the page's 0.639-Jupiter field), 11.25 Earth radii → ≈ 1.60 g                 | **1.6**, `estimated` (was 2.4 `gameplay`)                     | <https://exoplanetarchive.ipac.caltech.edu/overview/Kepler-90> |
+| 55 Cancri b  | 0.8306 Jupiter masses (264 Earths), radius 1.24 Jupiter (13.9 Earths, NASA estimate) → 264 ÷ 13.9² ≈ 1.37 g          | **1.37**, `estimated` (was 1.3 draft)                         | <https://science.nasa.gov/exoplanet-catalog/55-cancri-b/>      |
+| 55 Cancri c  | 0.1714 Jupiter masses (54.5 Earths), radius 0.76 Jupiter (8.52 Earths, estimate) → ≈ 0.75 g                          | **0.75**, `estimated` (was 1.0 draft)                         | <https://science.nasa.gov/exoplanet-catalog/55-cancri-c/>      |
+| 55 Cancri f  | 0.141 Jupiter masses (44.8 Earths), radius 0.677 Jupiter (7.59 Earths, estimate) → ≈ 0.78 g                          | **0.78**, `estimated` (was 1.0 draft)                         | <https://science.nasa.gov/exoplanet-catalog/55-cancri-f/>      |
+| 55 Cancri d  | 3.878 Jupiter masses (1,233 Earths), radius 1.16 Jupiter (13.0 Earths, estimate) → ≈ 7.3 g                           | 2.0, marked `gameplay`                                        | <https://science.nasa.gov/exoplanet-catalog/55-cancri-d/>      |
 
 The 55 Cancri giants use NASA's masses with its **estimated** radii (the pages label the radius
 "estimate": none of these planets has been seen to transit), the same mass ÷ radius² method as
@@ -174,9 +208,11 @@ For gas giants this is gravity at the estimated cloud-top radius. 55 Cancri d wo
 far beyond playable, so it keeps a heavy-but-flyable **gameplay** 2.0 (it is still the heaviest
 of the system, as in reality).
 
-HR 8799 e and Kepler-90 b keep chosen gameplay values (`gravitySource: 'gameplay'` in the catalogue).
-A real value is either unknown or would make the level unplayable. **These two numbers are gameplay
-values, not measurements**, and the level intro screen labels them "(gameplay value)".
+The HR 8799 giants, 55 Cancri d and Kepler-90 g keep chosen gameplay values (`gravitySource:
+'gameplay'` in the catalogue): a real value would make the level unplayable (HR 8799, 55 Cancri d)
+or NASA's own numbers disagree (Kepler-90 g). **These numbers are gameplay values, not
+measurements**, and the level intro screen labels them "(gameplay value)". Kepler-90 b now uses
+NASA's catalogue mass (1.32 g, `estimated`); Kepler-90 h uses the archive's measured mass.
 
 ## Distances (galaxy map)
 

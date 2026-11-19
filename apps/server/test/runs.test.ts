@@ -35,7 +35,7 @@ describe('GET /api/progress', () => {
     expect(body.wallet).toBe(0);
     expect(body.unlocks.levels['sol-mercury-demo']).toBe('unlocked');
     expect(body.unlocks.levels['sol-earth']).toBe('locked');
-    expect(body.unlocks.levels['kepler90-h']).toBe('coming-soon');
+    expect(body.unlocks.levels['kepler90-h']).toBe('locked');
     expect(body.unlocks.systems.hr8799).toEqual({ unlocked: false, starsMissing: 7 });
   });
 });
@@ -49,9 +49,9 @@ describe('POST /api/runs: validation', () => {
     expect(response.json().error.code).toBe(code);
   };
 
-  it('rejects unknown levels and coming-soon planets', async () => {
+  it('rejects unknown levels (the whole Milky Way is playable, so none is "coming soon")', async () => {
     await reject({ ...runFor('sol-earth', 3), levelId: 'pluto' }, 422, 'UNKNOWN_LEVEL');
-    await reject({ ...runFor('sol-earth', 0), levelId: 'kepler90-h' }, 422, 'LEVEL_NOT_PLAYABLE');
+    await reject({ ...runFor('sol-earth', 0), levelId: 'kepler90-z' }, 422, 'UNKNOWN_LEVEL');
   });
 
   it('rejects levels the player has not unlocked yet', async () => {

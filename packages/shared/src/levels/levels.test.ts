@@ -40,9 +40,10 @@ describe('level registry', () => {
     expect(getAllLevels().map((l) => l.id)).toEqual(getMvpPlanets().map((p) => p.id));
   });
 
-  it('returns undefined for planets without a level', () => {
+  it('returns undefined for ids without a level', () => {
     expect(getLevel('sol-earth')?.id).toBe('sol-earth');
-    expect(getLevel('kepler90-h')).toBeUndefined();
+    expect(getLevel('kepler90-h')?.id).toBe('kepler90-h');
+    expect(getLevel('kepler90-z')).toBeUndefined();
     expect(getLevel('toString')).toBeUndefined();
   });
 
@@ -85,7 +86,7 @@ describe('Milky Way levels', () => {
   it('keeps every level about as long as the Solar System levels', () => {
     for (const level of scored) {
       expect(level.width, level.id).toBeGreaterThanOrEqual(5800);
-      expect(level.width, level.id).toBeLessThanOrEqual(9400);
+      expect(level.width, level.id).toBeLessThanOrEqual(9500);
     }
   });
 

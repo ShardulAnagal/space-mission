@@ -93,7 +93,7 @@ describe('level leaderboards', () => {
 
   it('rejects unknown levels and bad queries', async () => {
     const guest = new Client(app);
-    expect((await guest.get('/api/leaderboards/levels/kepler90-h')).statusCode).toBe(404);
+    expect((await guest.get('/api/leaderboards/levels/kepler90-z')).statusCode).toBe(404);
     expect((await guest.get('/api/leaderboards/levels/sol-earth?type=speed')).statusCode).toBe(400);
     expect((await guest.get('/api/leaderboards/levels/sol-earth?limit=500')).statusCode).toBe(400);
   });

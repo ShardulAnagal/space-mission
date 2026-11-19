@@ -74,40 +74,40 @@ planets are tidally locked, so the "night side" is game flavour and is not on an
 
 Scores marked _(built)_ are measured; the rest are targets. Par is the 3-star time.
 
-| #   | id               | Name                    | System     | The level's one idea                                                    | New element         | Hazards             | Checkpoints | Score          | Par (s) |
-| --- | ---------------- | ----------------------- | ---------- | ----------------------------------------------------------------------- | ------------------- | ------------------- | ----------- | -------------- | ------- |
-| 1   | sol-mercury-demo | Mercury (training)      | Solar      | Thrust, steer, collect                                                  | Flying              | –                   | 2           | – (training)   | 13      |
-| 2   | sol-venus-demo   | Venus (training)        | Solar      | Dodge static, then moving rocks                                         | Obstacles           | –                   | 3           | – (training)   | 17      |
-| 3   | sol-earth        | Earth                   | Solar      | Slow satellites, wide gaps                                              | Moving obstacles    | –                   | 2           | 1.44 _(built)_ | 24      |
-| 4   | sol-mars         | Mars                    | Solar      | Dust storms hide the sky                                                | Dust                | dust                | 3           | 2.14 _(built)_ | 34      |
-| 5   | sol-jupiter      | Jupiter                 | Solar      | Heavy gravity, simple layout                                            | Wind, heavy gravity | wind                | 3           | 3.19 _(built)_ | 30      |
-| 6   | sol-saturn       | Saturn                  | Solar      | Ring bands with wide lanes (breather)                                   | –                   | –                   | 3           | 1.89 _(built)_ | 30      |
-| 7   | sol-uranus       | Uranus                  | Solar      | Slow diagonal movers                                                    | Diagonal paths      | –                   | 3           | 2.42 _(built)_ | 32      |
-| 8   | sol-neptune      | Neptune                 | Solar      | Winds + movers (Solar finale)                                           | Gusts that ease     | wind                | 3           | 3.63 _(built)_ | 38      |
-| 9   | hr8799-e         | HR 8799 e               | HR 8799    | Debris belts: sparse → dense → crossing                                 | **Debris streams**  | –                   | 3           | 2.53 _(built)_ | 33      |
-| 10  | hr8799-d         | HR 8799 d               | HR 8799    | Dense inner-belt streams at mixed speeds                                | Fast streams        | –                   | 3           | 3.21 _(built)_ | 34      |
-| 11  | hr8799-c         | HR 8799 c               | HR 8799    | The calm gap between the belts: huge slow chunks and gravity            | Big drifting chunks | –                   | 3           | 3.36 _(built)_ | 36      |
-| 12  | hr8799-b         | HR 8799 b               | HR 8799    | Outer belt: big slow ice chunks mixed with fast streams (system finale) | –                   | –                   | 3           | 3.94 _(built)_ | 39      |
-| 13  | 55cnc-e          | 55 Cancri e (Janssen)   | 55 Cancri  | Lava geysers: single → pairs → with movers                              | Geysers             | geyser              | 3           | 3.11 _(built)_ | 38      |
-| 14  | 55cnc-b          | 55 Cancri b (Galileo)   | 55 Cancri  | Gravity wells, one at a time in open space                              | **Gravity wells**   | well                | 3           | 3.36 _(built)_ | 37      |
-| 15  | 55cnc-c          | 55 Cancri c (Brahe)     | 55 Cancri  | Wells that pull you towards debris streams                              | –                   | well                | 3           | 3.79 _(built)_ | 37      |
-| 16  | 55cnc-f          | 55 Cancri f (Harriot)   | 55 Cancri  | Wells in the wind, wide open sky (breather)                             | –                   | well, wind          | 3           | 3.51 _(built)_ | 44      |
-| 17  | 55cnc-d          | 55 Cancri d (Lipperhey) | 55 Cancri  | Pulsing wells, movers and wind under heavy gravity (system finale)      | Pulsing wells       | well, wind          | 4           | 4.42 _(built)_ | 47      |
-| 18  | trappist1-b      | TRAPPIST-1 b            | TRAPPIST-1 | Flares: hide in metal shelters' shadows                                 | **Flares**          | flare               | 3           | 3.21 _(built)_ | 40      |
-| 19  | trappist1-c      | TRAPPIST-1 c            | TRAPPIST-1 | Flares with shorter warnings and smaller, moving shelters               | Moving shade        | flare               | 3           | 3.54 _(built)_ | 36      |
-| 20  | trappist1-d      | TRAPPIST-1 d            | TRAPPIST-1 | Flares + debris streams, light gravity (0.62 g)                         | –                   | flare               | 3           | 3.89 _(built)_ | 35      |
-| 21  | trappist1-e      | TRAPPIST-1 e            | TRAPPIST-1 | Into the night side: one dark zone at a time                            | **Darkness**        | dark                | 3           | 4.15 _(built)_ | 37      |
-| 22  | trappist1-f      | TRAPPIST-1 f            | TRAPPIST-1 | Gentle wells in the dark, wide sky (breather)                           | –                   | dark, well          | 3           | 3.76 _(built)_ | 41      |
-| 23  | trappist1-g      | TRAPPIST-1 g            | TRAPPIST-1 | Flares and darkness taking turns, with wells                            | –                   | dark, flare, well   | 4           | 4.48 _(built)_ | 45      |
-| 24  | trappist1-h      | TRAPPIST-1 h            | TRAPPIST-1 | Icy finale: dark, wells, ice streams, light gravity (system finale)     | –                   | dark, well, flare   | 4           | 4.91 _(built)_ | 46      |
-| 25  | kepler90-b       | Kepler-90 b             | Kepler-90  | A gentle remix: streams, geysers, flares, wind in short sections        | (remix)             | geyser, flare, wind | 3           | 4.04 _(built)_ | 44      |
-| 26  | kepler90-c       | Kepler-90 c             | Kepler-90  | Remix of the Solar System: dust, wind, diagonal movers                  | –                   | dust, wind          | 3           | 4.3            | –       |
-| 27  | kepler90-i       | Kepler-90 i             | Kepler-90  | Heat close to the star: flares and dust, a hot rocky world              | –                   | flare, dust         | 3           | 4.6            | –       |
-| 28  | kepler90-d       | Kepler-90 d             | Kepler-90  | Wells and debris streams (the first giant)                              | –                   | well                | 3           | 4.9            | –       |
-| 29  | kepler90-e       | Kepler-90 e             | Kepler-90  | Darkness with movers and wind                                           | –                   | dark, wind          | 4           | 5.2            | –       |
-| 30  | kepler90-f       | Kepler-90 f             | Kepler-90  | Wide wells and wind (breather)                                          | –                   | well, wind          | 3           | 4.95           | –       |
-| 31  | kepler90-g       | Kepler-90 g             | Kepler-90  | A puffy, floaty giant: big wells, dust, streams                         | –                   | well, dust          | 4           | 5.5            | –       |
-| 32  | kepler90-h       | Kepler-90 h             | Kepler-90  | The galaxy finale: everything, then a calm run to the gate              | –                   | all                 | 4           | 6.0 (hardest)  | –       |
+| #   | id               | Name                    | System     | The level's one idea                                                    | New element         | Hazards             | Checkpoints | Score                    | Par (s) |
+| --- | ---------------- | ----------------------- | ---------- | ----------------------------------------------------------------------- | ------------------- | ------------------- | ----------- | ------------------------ | ------- |
+| 1   | sol-mercury-demo | Mercury (training)      | Solar      | Thrust, steer, collect                                                  | Flying              | –                   | 2           | – (training)             | 13      |
+| 2   | sol-venus-demo   | Venus (training)        | Solar      | Dodge static, then moving rocks                                         | Obstacles           | –                   | 3           | – (training)             | 17      |
+| 3   | sol-earth        | Earth                   | Solar      | Slow satellites, wide gaps                                              | Moving obstacles    | –                   | 2           | 1.44 _(built)_           | 24      |
+| 4   | sol-mars         | Mars                    | Solar      | Dust storms hide the sky                                                | Dust                | dust                | 3           | 2.14 _(built)_           | 34      |
+| 5   | sol-jupiter      | Jupiter                 | Solar      | Heavy gravity, simple layout                                            | Wind, heavy gravity | wind                | 3           | 3.19 _(built)_           | 30      |
+| 6   | sol-saturn       | Saturn                  | Solar      | Ring bands with wide lanes (breather)                                   | –                   | –                   | 3           | 1.89 _(built)_           | 30      |
+| 7   | sol-uranus       | Uranus                  | Solar      | Slow diagonal movers                                                    | Diagonal paths      | –                   | 3           | 2.42 _(built)_           | 32      |
+| 8   | sol-neptune      | Neptune                 | Solar      | Winds + movers (Solar finale)                                           | Gusts that ease     | wind                | 3           | 3.63 _(built)_           | 38      |
+| 9   | hr8799-e         | HR 8799 e               | HR 8799    | Debris belts: sparse → dense → crossing                                 | **Debris streams**  | –                   | 3           | 2.53 _(built)_           | 33      |
+| 10  | hr8799-d         | HR 8799 d               | HR 8799    | Dense inner-belt streams at mixed speeds                                | Fast streams        | –                   | 3           | 3.21 _(built)_           | 34      |
+| 11  | hr8799-c         | HR 8799 c               | HR 8799    | The calm gap between the belts: huge slow chunks and gravity            | Big drifting chunks | –                   | 3           | 3.36 _(built)_           | 36      |
+| 12  | hr8799-b         | HR 8799 b               | HR 8799    | Outer belt: big slow ice chunks mixed with fast streams (system finale) | –                   | –                   | 3           | 3.94 _(built)_           | 39      |
+| 13  | 55cnc-e          | 55 Cancri e (Janssen)   | 55 Cancri  | Lava geysers: single → pairs → with movers                              | Geysers             | geyser              | 3           | 3.11 _(built)_           | 38      |
+| 14  | 55cnc-b          | 55 Cancri b (Galileo)   | 55 Cancri  | Gravity wells, one at a time in open space                              | **Gravity wells**   | well                | 3           | 3.36 _(built)_           | 37      |
+| 15  | 55cnc-c          | 55 Cancri c (Brahe)     | 55 Cancri  | Wells that pull you towards debris streams                              | –                   | well                | 3           | 3.79 _(built)_           | 37      |
+| 16  | 55cnc-f          | 55 Cancri f (Harriot)   | 55 Cancri  | Wells in the wind, wide open sky (breather)                             | –                   | well, wind          | 3           | 3.51 _(built)_           | 44      |
+| 17  | 55cnc-d          | 55 Cancri d (Lipperhey) | 55 Cancri  | Pulsing wells, movers and wind under heavy gravity (system finale)      | Pulsing wells       | well, wind          | 4           | 4.42 _(built)_           | 47      |
+| 18  | trappist1-b      | TRAPPIST-1 b            | TRAPPIST-1 | Flares: hide in metal shelters' shadows                                 | **Flares**          | flare               | 3           | 3.21 _(built)_           | 40      |
+| 19  | trappist1-c      | TRAPPIST-1 c            | TRAPPIST-1 | Flares with shorter warnings and smaller, moving shelters               | Moving shade        | flare               | 3           | 3.54 _(built)_           | 36      |
+| 20  | trappist1-d      | TRAPPIST-1 d            | TRAPPIST-1 | Flares + debris streams, light gravity (0.62 g)                         | –                   | flare               | 3           | 3.89 _(built)_           | 35      |
+| 21  | trappist1-e      | TRAPPIST-1 e            | TRAPPIST-1 | Into the night side: one dark zone at a time                            | **Darkness**        | dark                | 3           | 4.15 _(built)_           | 37      |
+| 22  | trappist1-f      | TRAPPIST-1 f            | TRAPPIST-1 | Gentle wells in the dark, wide sky (breather)                           | –                   | dark, well          | 3           | 3.76 _(built)_           | 41      |
+| 23  | trappist1-g      | TRAPPIST-1 g            | TRAPPIST-1 | Flares and darkness taking turns, with wells                            | –                   | dark, flare, well   | 4           | 4.48 _(built)_           | 45      |
+| 24  | trappist1-h      | TRAPPIST-1 h            | TRAPPIST-1 | Icy finale: dark, wells, ice streams, light gravity (system finale)     | –                   | dark, well, flare   | 4           | 4.91 _(built)_           | 46      |
+| 25  | kepler90-b       | Kepler-90 b             | Kepler-90  | A gentle remix: streams, geysers, flares, wind in short sections        | (remix)             | geyser, flare, wind | 3           | 4.07 _(built)_           | 44      |
+| 26  | kepler90-c       | Kepler-90 c             | Kepler-90  | Remix of the Solar System: dust, wind, diagonal movers                  | –                   | dust, wind          | 3           | 4.29 _(built)_           | 38      |
+| 27  | kepler90-i       | Kepler-90 i             | Kepler-90  | Heat close to the star: flares and dust, a hot rocky world              | –                   | flare, dust         | 3           | 4.48 _(built)_           | 38      |
+| 28  | kepler90-d       | Kepler-90 d             | Kepler-90  | Wells and debris streams (the first giant)                              | –                   | well                | 3           | 4.69 _(built)_           | 38      |
+| 29  | kepler90-e       | Kepler-90 e             | Kepler-90  | Darkness with movers and wind                                           | –                   | dark, wind          | 4           | 5.13 _(built)_           | 47      |
+| 30  | kepler90-f       | Kepler-90 f             | Kepler-90  | Wide wells and wind (breather)                                          | –                   | well, wind          | 3           | 4.61 _(built)_           | 43      |
+| 31  | kepler90-g       | Kepler-90 g             | Kepler-90  | A puffy, floaty giant: big wells, dust, streams                         | –                   | well, dust          | 4           | 5.18 _(built)_           | 42      |
+| 32  | kepler90-h       | Kepler-90 h             | Kepler-90  | The galaxy finale: everything, then a calm run to the gate              | –                   | all                 | 4           | 6.12 (hardest) _(built)_ | 47      |
 
 ### Checking the plan against the rules
 
@@ -117,7 +117,7 @@ Scores marked _(built)_ are measured; the rest are targets. Par is the 3-star ti
 | HR 8799    | 2.53  | 3.94 | 3.26    | none (4 levels) | 2.53 > 1.44 and < 3.63 ✓; average 3.26 > 2.45 ✓                            |
 | 55 Cancri  | 3.11  | 4.42 | 3.64    | f               | 3.11 > 2.53 and < 3.94 ✓; average 3.64 > 3.26 ✓                            |
 | TRAPPIST-1 | 3.21  | 4.91 | 3.97    | f               | 3.21 > 3.11 and < 4.42 ✓; average 3.97 > 3.64 ✓                            |
-| Kepler-90  | 4.04  | 6.00 | 4.94    | f               | 4.04 > 3.21 and < 4.91 ✓; average 4.94 > 3.97 ✓; h is the galaxy maximum ✓ |
+| Kepler-90  | 4.07  | 6.12 | 4.82    | f               | 4.07 > 3.21 and < 4.91 ✓; average 4.82 > 3.97 ✓; h is the galaxy maximum ✓ |
 
 Notes:
 
@@ -136,6 +136,12 @@ Notes:
   its layout stays as built; only its gravity becomes an estimate (1.32 g from NASA's mass and
   radius instead of a gameplay 1.3, about +0.02). Kepler-90 then climbs c 4.3 → i 4.6 → d 4.9 →
   e 5.2, breathes at f 4.95, then g 5.5 and h 6.0, the hardest level of the galaxy (average 4.94).
+- **Kepler-90 as built** (targets revised while building): the rules only need b to be the
+  system's easiest, the average to beat TRAPPIST-1's and h to be the galaxy's hardest, so the
+  middle levels climb more gently than first planned (which would have needed unfair densities):
+  b 4.07 → c 4.29 → i 4.48 → d 4.69 → e 5.13, f 4.61 (breather), g 5.18, h 6.12. Average 4.82.
+- TRAPPIST-1 as built: b 3.21 → c 3.54 → d 3.89 → e 4.15, f 3.76 (breather), g 4.48, h 4.91
+  (average 3.97, above 55 Cancri's 3.64).
 - Kepler-90 i is hot and rocky (NASA: over 800 °F, on par with Mercury), not a lava world, so it
   uses flares and dust rather than geysers.
 - Gravity for the new worlds follows part 1 (NASA mass ÷ radius², `estimated`): TRAPPIST-1 c 1.09,
@@ -280,3 +286,55 @@ debris.
 Ice streams in the dark → the last flare zone with small shelters over moving ice → two pulsing
 wells on ice streams in deep dark → the darkest stretch (0.9): a gliding well and moving ice, then
 a calm run to the gate.
+
+### Kepler-90 b: unchanged layout (score 4.07, par 44 s, min 13 s)
+
+Kept as built in Phase 5. Only its gravity changed (1.3 gameplay → 1.32 estimated from NASA's
+mass and radius), which moved its score from 4.04 to 4.07: still between TRAPPIST-1 b (3.21) and
+h (4.91), and the easiest Kepler-90 level. Its hazard line no longer calls it the finale.
+
+### Kepler-90 c: a Solar System remix (score 4.29, par 38 s, min 12.7 s)
+
+8,400 px, 1.28 g, 18 coins. A dust storm with rocks crossing diagonally (Mars + Uranus) → a gusty
+headwind over a diagonal drifting stream (Neptune) → a windy dust storm with a rock gate, diagonal
+movers and low rocks. Checkpoints at x 1400, 3350 and 5300.
+
+### Kepler-90 i: heat close to the star (score 4.48, par 38 s, min 12.7 s)
+
+8,400 px, 1.32 g, 18 coins. Hot and rocky (not a lava world, so no geysers): flares with metal
+shelters → a thick dust storm with diagonal movers, a drifting band and a rock gate → flares inside
+thin dust (2.1 s warnings, small shelters, drifting rocks). Checkpoints at x 1400, 3575 and 5475.
+
+### Kepler-90 d: the first giant (score 4.69, par 38 s, min 12.6 s)
+
+8,600 px, 1.04 g, cloud-deck floor, 18 coins. Wells (pull 440–460) on drifting streams: one well
+on a stream with a second stream low → two wells, high and low, each on a stream → a gliding well
+between crossing streams, then moving rocks. Checkpoints at x 1400, 3050 and 5150.
+
+### Kepler-90 e: night on a giant (score 5.13, par 47 s, min 14 s)
+
+9,200 px, 1.07 g, cloud-deck floor, 19 coins, 4 checkpoints (x 1400, 3150, 5050, 6950). Darkness
+returns with wind: dark with moving rocks and a drifting band → dark in a gusty headwind under a
+stream → dark with a downdraft over a low stream → the darkest stretch (0.9) with streams, moving
+rocks and an updraft that briefly reverses.
+
+### Kepler-90 f: wide wells and wind, breather (score 4.61, par 43 s, min 12 s)
+
+8,600 px, 1.04 g, cloud-deck floor, 17 coins. Open sky: a tailwind towards a big well (r 320) →
+a gusty headwind between two wells → a downdraft while a well glides 420 px sideways, then a wide
+rock gate. Slow drifting bands along the top and bottom.
+
+### Kepler-90 g: the floaty giant (score 5.18, par 42 s, min 13.4 s)
+
+9,200 px, 0.38 g (gameplay), cloud-deck floor, 18 coins, 4 checkpoints (x 1400, 3225, 4550,
+6650). Light gravity makes every pull count: dust over drifting streams → one huge well (r 400,
+pull 500) with a stream crossing its ring → a windy dust storm with drifting streams → two big
+wells (r 340–360) with fast moving rocks between them.
+
+### Kepler-90 h: the Milky Way finale (score 6.12, par 47 s, min 14.2 s)
+
+9,500 px, 1.6 g, cloud-deck floor, 20 coins, 4 checkpoints, one before each section (x 1400,
+3150, 5075, 6950). A tour of the journey: the Solar System (windy dust, diagonal movers) →
+TRAPPIST-1's day side (flares over a drifting stream) → the night side and 55 Cancri (pulsing wells
+on streams in the dark) → HR 8799 and everything (a downdraft, a gliding well, crossing streams).
+Then a calm last 750 px to the warp gate ("Well flown, pilot").

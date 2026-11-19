@@ -255,6 +255,70 @@ export const PLANET_ART: Readonly<Record<string, PlanetArt>> = {
     atmosphere: { colour: '#ffd8a0', strength: 0.25 },
     seed: 131,
   },
+  /** Kepler-90 c: a dusty super-Earth, tan and ochre. */
+  keplerC: {
+    stops: ['#4a3624', '#7a5a3a', '#b08a5a', '#e0c49a'],
+    pattern: 'patches',
+    detail: 2.5,
+    craters: 6,
+    atmosphere: { colour: '#ffd8a0', strength: 0.3 },
+    seed: 134,
+  },
+  /** Kepler-90 i: sizzling hot and rocky, scorched dark with a glowing day side. */
+  keplerI: {
+    stops: ['#2a1a14', '#5a3424', '#9a5a32', '#e09a52'],
+    pattern: 'patches',
+    detail: 2.8,
+    craters: 12,
+    atmosphere: { colour: '#ffb060', strength: 0.35 },
+    seed: 135,
+  },
+  /** Kepler-90 d: Neptune-like, teal bands. */
+  keplerD: {
+    stops: ['#123a4a', '#1f6a7a', '#4aa0a8', '#9ad8d8'],
+    pattern: 'bands',
+    bands: 7,
+    detail: 1.3,
+    atmosphere: { colour: '#8ae0e8', strength: 0.6 },
+    seed: 136,
+  },
+  /** Kepler-90 e: Neptune-like, deep blue. */
+  keplerE: {
+    stops: ['#14224a', '#24408a', '#4a72c0', '#9ab8ec'],
+    pattern: 'bands',
+    bands: 6,
+    detail: 1.2,
+    storms: [{ x: 0.2, y: 0.4, r: 0.1, colour: '#101a3a', squash: 0.6 }],
+    atmosphere: { colour: '#8ab0ff', strength: 0.6 },
+    seed: 137,
+  },
+  /** Kepler-90 f: Neptune-like, sea-green with soft cloud swirls. */
+  keplerF: {
+    stops: ['#123a32', '#22705a', '#52a88a', '#a8e0c8'],
+    pattern: 'clouds',
+    detail: 1.6,
+    atmosphere: { colour: '#9ae8c8', strength: 0.55 },
+    seed: 138,
+  },
+  /** Kepler-90 g: a big, pale, puffy giant. */
+  keplerG: {
+    stops: ['#5a5a4a', '#9a9a7a', '#d0ccaa', '#f4f0dc'],
+    pattern: 'bands',
+    bands: 9,
+    detail: 1.1,
+    atmosphere: { colour: '#f0ecc8', strength: 0.7 },
+    seed: 139,
+  },
+  /** Kepler-90 h: Jupiter-sized, warm bands and a big storm. */
+  keplerH: {
+    stops: ['#5a3a22', '#9a6a3e', '#d4a670', '#f4e0c0'],
+    pattern: 'bands',
+    bands: 12,
+    detail: 1.5,
+    storms: [{ x: -0.3, y: 0.35, r: 0.13, colour: '#a0462a', squash: 0.55 }],
+    atmosphere: { colour: '#ffdcb0', strength: 0.5 },
+    seed: 140,
+  },
   keplerGiant: {
     stops: ['#6a4a2a', '#a8805a', '#d8c09a', '#f4ead8'],
     pattern: 'bands',
@@ -300,6 +364,13 @@ export const PLANET_ART_BY_ID: Readonly<Record<string, keyof typeof PLANET_ART>>
   'trappist1-g': 'trappistG',
   'trappist1-h': 'trappistH',
   'kepler90-b': 'keplerB',
+  'kepler90-c': 'keplerC',
+  'kepler90-i': 'keplerI',
+  'kepler90-d': 'keplerD',
+  'kepler90-e': 'keplerE',
+  'kepler90-f': 'keplerF',
+  'kepler90-g': 'keplerG',
+  'kepler90-h': 'keplerH',
 };
 
 /** Generic art for planets without a hand-made look (exoplanets), from their palette colours. */

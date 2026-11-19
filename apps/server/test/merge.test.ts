@@ -89,7 +89,7 @@ describe('POST /api/progress/merge', () => {
           'sol-mercury-demo': rec(),
           'sol-earth': rec({ bestTimeMs: 50, bestCoins: 5, bestScore: 500 }),
           'sol-mars': rec({ bestCoins: 500, bestTimeMs: 40_000 }),
-          'kepler90-h': rec(),
+          pluto: rec(),
         },
       })
     ).json<MergeResponse>();
@@ -97,7 +97,7 @@ describe('POST /api/progress/merge', () => {
     expect(body.merge.rejected).toEqual([
       { levelId: 'sol-earth', code: 'TIME_TOO_FAST' },
       { levelId: 'sol-mars', code: 'TOO_MANY_COINS' },
-      { levelId: 'kepler90-h', code: 'LEVEL_NOT_PLAYABLE' },
+      { levelId: 'pluto', code: 'UNKNOWN_LEVEL' },
     ]);
     expect(Object.keys(body.progress.levels)).toEqual(['sol-mercury-demo']);
   });
