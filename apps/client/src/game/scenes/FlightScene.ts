@@ -37,6 +37,7 @@ import { stepFlight, type FlightInput } from '../logic/flightModel';
 import { seededRandom } from '../logic/random';
 import { activePrompt, TutorialProgress } from '../logic/tutorial';
 import { SOLAR_PLANETS, TEST_LEVEL_PLANET_ID } from '../planets';
+import { onSceneEnd } from '../sceneLifecycle';
 import { REGISTRY_KEYS, createRunState, type RunState, type RunStatus } from '../runState';
 import { SCENES } from '../sceneKeys';
 import {
@@ -357,7 +358,8 @@ export class FlightScene extends Phaser.Scene {
     this.lastScrollX = this.cameras.main.scrollX;
 
     if (!this.scene.isActive(SCENES.hud)) this.scene.launch(SCENES.hud);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => audio.setThrust(false));
+    // SHUTDOWN (restart) or DESTROY (React left the play screen while thrust was held).
+    onSceneEnd(this.events, () => audio.setThrust(false));
     this.installDebugHook();
   }
 
@@ -1376,7 +1378,7 @@ export class FlightScene extends Phaser.Scene {
       damageBoss: (amount: number) => this.combat?.devDamageBoss(amount),
     };
     window.__SPACE_MISSION_DEBUG__ = hook;
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+    onSceneEnd(this.events, () => {
       if (window.__SPACE_MISSION_DEBUG__ === hook) delete window.__SPACE_MISSION_DEBUG__;
     });
   }

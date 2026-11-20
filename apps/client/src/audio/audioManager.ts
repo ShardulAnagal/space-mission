@@ -55,6 +55,8 @@ interface PlayingTrack {
 const LOOKAHEAD_SECONDS = 0.35;
 const SCHEDULER_INTERVAL_MS = 60;
 const CROSSFADE_SECONDS = 1.2;
+/** Gestures that may unlock audio (pointerdown for mouse; click and touchend for touch). */
+const UNLOCK_EVENTS = ['pointerdown', 'keydown', 'click', 'touchend'] as const;
 
 function readSettings(): AudioSettings {
   try {
@@ -83,19 +85,23 @@ export class AudioManager {
 
   // ── Lifecycle ──────────────────────────────────────────────────────────────
 
-  /** Starts listening for the first user gesture. Safe to call many times. */
+  /**
+   * Starts listening for user gestures. Safe to call many times. The listeners stay until the
+   * audio context is actually running: not every gesture lets a page start audio (Esc, or a touch
+   * pointerdown, is not a "user activation"), so a context created on one of them starts suspended
+   * and needs a later gesture to resume.
+   */
   install(): void {
     if (this.unlockInstalled || typeof window === 'undefined') return;
     this.unlockInstalled = true;
     const unlock = () => {
-      this.unlock();
-      if (this.ctx) {
-        window.removeEventListener('pointerdown', unlock, true);
-        window.removeEventListener('keydown', unlock, true);
+      if (this.ctx?.state === 'running') {
+        for (const type of UNLOCK_EVENTS) window.removeEventListener(type, unlock, true);
+        return;
       }
+      this.unlock();
     };
-    window.addEventListener('pointerdown', unlock, true);
-    window.addEventListener('keydown', unlock, true);
+    for (const type of UNLOCK_EVENTS) window.addEventListener(type, unlock, true);
   }
 
   get unlocked(): boolean {
