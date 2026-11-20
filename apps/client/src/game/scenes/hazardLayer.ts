@@ -15,6 +15,8 @@ import { paintFog } from '../../art/sprites';
 import { hexToColour } from '../colours';
 import { seededRandom } from '../logic/random';
 import { ATLAS, ensureCanvasTexture, FRAMES } from '../textures';
+import { moteVelocity } from '../logic/dustMotes';
+import { speckSpin, swirlArmPoint, swirlSpin } from '../logic/wellSwirl';
 
 interface Streak {
   image: Phaser.GameObjects.Image;
@@ -200,11 +202,9 @@ export class HazardLayer {
         ctx.lineWidth = 5;
         ctx.beginPath();
         for (let i = 0; i <= 60; i++) {
-          const k = i / 60;
-          const a = arm * (Math.PI / 2) + k * Math.PI * 1.6;
-          const rr = 14 + k * 104;
-          const x = c + Math.cos(a) * rr;
-          const y = c + Math.sin(a) * rr;
+          const p = swirlArmPoint(arm, i / 60);
+          const x = c + p.x;
+          const y = c + p.y;
           if (i === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         }
@@ -253,14 +253,15 @@ export class HazardLayer {
       const pulse = gustFactor(w.zone.gust, t);
       w.ring.setAlpha(0.55 + 0.45 * pulse);
       w.swirl.setAlpha(0.35 + 0.45 * pulse);
-      if (!still) w.swirl.rotation -= (w.zone.strength / 100) * WELL_SPIN_PER_100 * pulse * dt;
+      // Clockwise, so the arms flow inwards with the pull and turn the same way as the specks.
+      if (!still) w.swirl.rotation += swirlSpin(w.zone.strength, WELL_SPIN_PER_100, pulse, dt);
       for (const s of w.specks) {
         s.image.setVisible(!still);
         if (still) continue;
         // Spiral in from the ring to the core, then start again at the ring.
         s.t -= s.speed * (0.4 + 0.6 * pulse) * dt;
         if (s.t <= 0.08) s.t += 0.92;
-        s.angle += (1.2 / Math.max(0.15, s.t)) * dt;
+        s.angle += speckSpin(s.t, dt);
         const rr = s.t * w.zone.radius;
         s.image
           .setPosition(centre.x + Math.cos(s.angle) * rr, centre.y + Math.sin(s.angle) * rr)
@@ -300,10 +301,9 @@ export class HazardLayer {
       w.image.setAlpha(w.zone.density * 0.75 * rampWeight(w.x, w.zone.fromX, w.zone.toX, 300));
     }
     for (const m of this.motes) {
-      const push = m.zone.push ?? { x: -120, y: 0 };
-      const factor = gustFactor(m.zone.gust, t);
-      m.x += (push.x * 0.8 * factor - 30) * m.speed * dt;
-      m.y += push.y * 0.4 * factor * m.speed * dt;
+      const v = moteVelocity(m.zone.push, gustFactor(m.zone.gust, t), m.speed);
+      m.x += v.x * dt;
+      m.y += v.y * dt;
       const span = m.zone.toX - m.zone.fromX;
       if (m.x < m.zone.fromX) m.x += span;
       if (m.x > m.zone.toX) m.x -= span;
