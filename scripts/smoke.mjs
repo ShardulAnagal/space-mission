@@ -12,6 +12,7 @@
 //              Works in both progression modes: it asks the server (GET /api/config) whether
 //              review mode is on (PROGRESSION_LOCKS_ENABLED=false) and checks the maps accordingly.
 // Needs `npm run dev` running with the database up (`npm run db:up`), since accounts are real.
+// The smoke_* account it creates is deleted again at the end, even when a check fails.
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
@@ -189,6 +190,32 @@ async function fillAuth(path, username, password) {
   await page.waitForURL('**/galaxy', { timeout: 10000 });
 }
 
+/** The smoke_* account this run creates; deleted again at the end (even after a failure). */
+let smokeAccount = null;
+
+/** Deletes the smoke account through the API (logs in first, in case the session is gone). */
+async function deleteSmokeAccount() {
+  if (!smokeAccount) return;
+  const status = await page
+    .evaluate(async ({ username, password }) => {
+      const headers = { 'content-type': 'application/json' };
+      await fetch('/api/auth/login', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ username, password }),
+      });
+      const response = await fetch('/api/auth/account', {
+        method: 'DELETE',
+        headers,
+        body: JSON.stringify({ password }),
+      });
+      return response.status;
+    }, smokeAccount)
+    .catch((error) => String(error));
+  if (status === 204) console.log(`account ${smokeAccount.username} deleted again`);
+  else problems.push(`[smoke] could not delete ${smokeAccount.username}: ${status}`);
+}
+
 try {
   await page.goto(url, { waitUntil: 'networkidle' });
   await page.waitForSelector('[data-testid="play"]', { timeout: 10000 });
@@ -364,6 +391,7 @@ try {
     const username = `smoke_${Date.now().toString(36)}`.slice(0, 20);
     const password = 'smoke test password';
     await fillAuth('/register', username, password);
+    smokeAccount = { username, password };
     const notice = await page.innerText('[data-testid="save-notice"]');
     expect(notice.includes('1 level'), `merge notice: ${notice}`);
     await page.click('[data-testid="system-sol"]');
@@ -685,6 +713,7 @@ try {
   problems.push(`[smoke] ${error instanceof Error ? error.message : String(error)}`);
   await shot('failure').catch(() => undefined);
 } finally {
+  await deleteSmokeAccount();
   await browser.close();
 }
 

@@ -1347,6 +1347,14 @@ export class FlightScene extends Phaser.Scene {
           }
         : null,
       cameraScrollX: this.cameras.main.scrollX,
+      // Live object counts, for the stress test (they must stay flat over a long run).
+      objects: {
+        flight: this.children.length,
+        hud: this.scene.get(SCENES.hud).children?.length ?? 0,
+        tweens: this.tweens.getTweens().length,
+        timers: (this.time as unknown as { _active: unknown[] })._active.length,
+        bodies: this.physics.world.bodies.size + this.physics.world.staticBodies.size,
+      },
     });
     const teleport = (x: number, y: number) => {
       this.velocity = { x: 0, y: 0 };

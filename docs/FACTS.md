@@ -98,19 +98,15 @@ card avoids the exact number.
   (0.77–0.80 AU), the next one out.
 - The removed draft claim that Harriot lies in the habitable zone is not on NASA's page, so it is
   not on the card.
-- **Names** (Copernicus for the star; Galileo, Brahe, Lipperhey, Janssen, Harriot for b, c, d, e,
-  f) are the IAU NameExoWorlds 2015 names, listed on
-  <https://www.nameexoworlds.iau.org/2015approved-names>. That page shows its table as an image,
-  so the names could not be checked from its text in this pass; it does confirm the spelling
-  "Lipperhey" (corrected from "Lippershey" on 15 January 2016).
-  **Tried again in part 2 (19 November 2026), still not confirmed from text:** the IAU press release
-  (<https://www.iau.org/news/pressreleases/detail/iau1514/>, also without `www`) and the IAU
-  naming page and image-detail pages for the result tables (iau1514a, iau1514c) all return "not
-  found"; Wikipedia's NameExoWorlds article (a secondary source) only links out to the results;
-  NASA's 55 Cancri e page gives no names; the NameExoWorlds list above still shows its table as an
-  image. So the names stay as they are (they match the well-known 2015 results) but remain
-  **unverified from a text source**: a person should open the image table on the NameExoWorlds
-  page to confirm them.
+- **Names: verified** (20 November 2026). Source: IAU press release **iau1514** (December 2015),
+  the NameExoWorlds results: the star 55 Cancri is **Copernicus**; its planets are b **Galileo**,
+  c **Brahe**, d **Lipperhey**, e **Janssen** and f **Harriot**. "Lipperhey" is the corrected
+  spelling (changed from "Lippershey" on 15 January 2016). The game uses exactly these spellings
+  (`catalogue.ts`, the level files; the star's name does not appear in the game). The project
+  owner supplied the press-release details after the automated fetches failed: the IAU pages
+  (<https://www.iau.org/news/pressreleases/detail/iau1514/>, iau1514a, iau1514c) returned "not
+  found" to the tools on 19 November 2026, and
+  <https://www.nameexoworlds.iau.org/2015approved-names> shows its table only as an image.
 
 ### TRAPPIST-1 c–h (part 2)
 

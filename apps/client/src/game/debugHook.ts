@@ -37,6 +37,8 @@ export interface DebugSnapshot {
     lastShotVelocity: { x: number; y: number } | null;
   } | null;
   cameraScrollX: number;
+  /** Live counts: display objects (flight, HUD), tweens, timer events, physics bodies. */
+  objects: { flight: number; hud: number; tweens: number; timers: number; bodies: number };
 }
 
 export interface DebugHook {
