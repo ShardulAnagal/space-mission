@@ -33,6 +33,8 @@ export interface DebugSnapshot {
     bulletsActive: number;
     fragments: number;
     bossAlive: boolean;
+    /** Velocity of the latest player shot (null before the first). */
+    lastShotVelocity: { x: number; y: number } | null;
   } | null;
   cameraScrollX: number;
 }

@@ -154,6 +154,8 @@ export class CombatSystem {
   readonly destroyedEnemyIds: string[] = [];
   shotsFired = 0;
   rocksDestroyed = 0;
+  /** Velocity of the most recent player shot (debug hook / smoke test). */
+  lastShotVelocity: Vec2 | null = null;
   gateLocked: boolean;
 
   private readonly rocks: RockState[];
@@ -288,6 +290,7 @@ export class CombatSystem {
       radius: 6,
     });
     this.shotsFired += 1;
+    this.lastShotVelocity = shot.velocity;
     audio.play('shot');
   }
 
@@ -1035,6 +1038,7 @@ export class CombatSystem {
       bulletsActive: this.bullets.length,
       fragments: this.fragments.length,
       bossAlive: this.boss !== undefined,
+      lastShotVelocity: this.lastShotVelocity,
     };
   }
 }

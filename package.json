@@ -30,7 +30,8 @@
     "check:size": "node scripts/check-size.mjs",
     "check:no-dev": "node scripts/check-no-dev.mjs",
     "build:playtest": "node scripts/build-playtest.mjs",
-    "smoke:offline": "node scripts/smoke-offline.mjs"
+    "smoke:offline": "node scripts/smoke-offline.mjs",
+    "smoke:levels": "node scripts/smoke-levels.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
