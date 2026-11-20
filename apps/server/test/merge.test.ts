@@ -46,6 +46,7 @@ describe('POST /api/progress/merge', () => {
       levelsMerged: 3,
       coinsBanked: 28,
       rejected: [],
+      endlessMerged: false,
     });
     expect(body.progress.wallet).toBe(28);
     expect(body.progress.totalStars).toBe(2);
@@ -63,6 +64,7 @@ describe('POST /api/progress/merge', () => {
       levelsMerged: 0,
       coinsBanked: 0,
       rejected: [],
+      endlessMerged: false,
     });
     expect(again.progress.wallet).toBe(28);
     expect(await db.levelProgress.findMany({ orderBy: { levelId: 'asc' } })).toEqual(snapshot);

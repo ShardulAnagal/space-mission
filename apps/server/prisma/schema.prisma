@@ -30,6 +30,7 @@ model User {
   walletTransactions WalletTransaction[]
   mergedGuests       MergedGuest[]
   upgrades           UserUpgrade[]
+  endlessBest        EndlessBest?
 
   @@map("users")
 }
@@ -109,6 +110,8 @@ model Run {
 
 enum WalletTransactionReason {
   LEVEL_BEST
+  /// Coins from an accepted Deep Space Run (capped per UTC day).
+  ENDLESS_RUN
   GUEST_MERGE
   SHOP_PURCHASE
   ADMIN_ADJUSTMENT
@@ -133,6 +136,25 @@ model WalletTransaction {
 
   @@index([userId, createdAt])
   @@map("wallet_transactions")
+}
+
+/// A player's Deep Space Run (endless mode) bests: one row per user, updated by accepted runs
+/// (server-validated against the course regenerated from the seed) and by guest merges.
+model EndlessBest {
+  userId        String   @id @map("user_id") @db.Uuid
+  bestScore     Int      @map("best_score")
+  bestDistanceM Int      @map("best_distance_m")
+  /// Furthest zone index reached (0 = Mercury; 12 starts the second lap).
+  furthestZone  Int      @map("furthest_zone")
+  runs          Int
+  /// When the best score was set (for a future leaderboard's tie-break).
+  bestScoreAt   DateTime @default(now()) @map("best_score_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([bestScore(sort: Desc), bestScoreAt])
+  @@map("endless_bests")
 }
 
 /// Guest saves already merged into an account. A guest id can be merged only once.

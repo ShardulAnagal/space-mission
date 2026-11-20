@@ -16,7 +16,7 @@ export function testDb(): Db {
 
 export async function resetDb(db: Db): Promise<void> {
   await db.$executeRawUnsafe(
-    'TRUNCATE users, sessions, level_progress, runs, wallet_transactions, merged_guests, user_upgrades CASCADE',
+    'TRUNCATE users, sessions, level_progress, runs, wallet_transactions, merged_guests, user_upgrades, endless_bests CASCADE',
   );
 }
 

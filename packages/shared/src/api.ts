@@ -1,4 +1,5 @@
 /** Shared API contracts between the client and the server. */
+import type { EndlessStats } from './endless/validation.js';
 import type { LevelRecord, LevelStatus, NewBest } from './progression/progress.js';
 import type { ResultRejection } from './progression/validation.js';
 import type { LevelId, StarRating, StarSystemId } from './types.js';
@@ -57,6 +58,8 @@ export interface ProgressResponse {
   totalStars: number;
   /** Wallet balance (derived from the coin ledger). */
   wallet: number;
+  /** Deep Space Run bests (all zero / furthestZone −1 before the first run). */
+  endless: EndlessStats;
   /** Computed from progress with the shared rules on every request; never stored. */
   unlocks: {
     levels: Record<LevelId, LevelStatus>;
@@ -99,6 +102,11 @@ export interface MergeRequest {
   /** The guest save's UUID. Each guest id is merged at most once. */
   guestId: string;
   levels: Record<LevelId, LevelRecord>;
+  /**
+   * The guest's Deep Space Run bests and the endless coins it banked locally (the server carries
+   * at most ENDLESS.mergeCoinCap of them). Optional: older clients don't send it.
+   */
+  endless?: { stats: EndlessStats; coins: number };
 }
 
 export interface MergeResponse {
@@ -107,9 +115,28 @@ export interface MergeResponse {
     /** True if this guest id had already been merged (nothing changed). */
     alreadyMerged: boolean;
     levelsMerged: number;
+    /** Level coins plus carried-over endless coins. */
     coinsBanked: number;
     rejected: { levelId: LevelId; code: ResultRejection }[];
+    /** The guest's endless bests were merged (false if absent or implausible). */
+    endlessMerged: boolean;
   };
+}
+
+// ── Deep Space Run (endless mode) ────────────────────────────────────────────
+
+/** POST /api/endless/runs response. Every number is computed by the server. */
+export interface EndlessRunResponse {
+  result: {
+    score: number;
+    distanceM: number;
+    furthestZone: number;
+    coins: number;
+    /** Coins that went into the wallet (the rest was over the day's cap). */
+    coinsBanked: number;
+    newBest: { score: boolean; distance: boolean; zone: boolean };
+  };
+  progress: ProgressResponse;
 }
 
 // ── Leaderboards ─────────────────────────────────────────────────────────────

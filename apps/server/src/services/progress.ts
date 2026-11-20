@@ -6,6 +6,11 @@
 import {
   applyRunResult,
   canPlay,
+  EMPTY_ENDLESS_STATS,
+  ENDLESS,
+  mergeEndlessStats,
+  plausibleEndlessStats,
+  type EndlessStats,
   getAllPlanets,
   getLevelStatus,
   getStarSystems,
@@ -27,6 +32,7 @@ import {
 import type { Db } from '../db.js';
 import { HttpError } from '../errors.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { loadEndless, saveEndless } from './endless.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -37,7 +43,7 @@ export class RunRejected extends HttpError {
   }
 }
 
-async function loadProgress(tx: Tx | Db, userId: string): Promise<ProgressState> {
+export async function loadProgress(tx: Tx | Db, userId: string): Promise<ProgressState> {
   const rows = await tx.levelProgress.findMany({ where: { userId } });
   const levels: Record<string, LevelRecord> = {};
   for (const row of rows) {
@@ -74,6 +80,7 @@ export function toProgressResponse(
   progress: ProgressState,
   wallet: number,
   unlock: UnlockOptions = {},
+  endless: EndlessStats = EMPTY_ENDLESS_STATS,
 ): ProgressResponse {
   const levels: ProgressResponse['unlocks']['levels'] = {};
   for (const planet of getAllPlanets())
@@ -87,6 +94,7 @@ export function toProgressResponse(
     levels: { ...progress.levels },
     totalStars: totalStars(progress),
     wallet,
+    endless: { ...endless },
     unlocks: { levels, systems },
   };
 }
@@ -96,11 +104,12 @@ export async function getProgress(
   userId: string,
   unlock: UnlockOptions = {},
 ): Promise<ProgressResponse> {
-  const [progress, wallet] = await Promise.all([
+  const [progress, wallet, endless] = await Promise.all([
     loadProgress(db, userId),
     walletBalance(db, userId),
+    loadEndless(db, userId),
   ]);
-  return toProgressResponse(progress, wallet, unlock);
+  return toProgressResponse(progress, wallet, unlock, endless);
 }
 
 /** Writes one level's merged record (bestTimeAt / bestScoreAt move only when that best improved). */
@@ -186,7 +195,12 @@ export async function submitRun(
         unlockedLevelIds: outcome.unlockedLevelIds,
         unlockedSystemIds: outcome.unlockedSystemIds,
       },
-      progress: toProgressResponse(outcome.progress, await walletBalance(tx, userId), unlock),
+      progress: toProgressResponse(
+        outcome.progress,
+        await walletBalance(tx, userId),
+        unlock,
+        await loadEndless(tx, userId),
+      ),
     };
   });
 }
@@ -214,13 +228,20 @@ export async function mergeGuest(
             'This guest save belongs to another account.',
           );
         }
-        const [progress, wallet] = await Promise.all([
+        const [progress, wallet, endless] = await Promise.all([
           loadProgress(tx, userId),
           walletBalance(tx, userId),
+          loadEndless(tx, userId),
         ]);
         return {
-          progress: toProgressResponse(progress, wallet, unlock),
-          merge: { alreadyMerged: true, levelsMerged: 0, coinsBanked: 0, rejected: [] },
+          progress: toProgressResponse(progress, wallet, unlock, endless),
+          merge: {
+            alreadyMerged: true,
+            levelsMerged: 0,
+            coinsBanked: 0,
+            rejected: [],
+            endlessMerged: false,
+          },
         };
       }
 
@@ -251,21 +272,47 @@ export async function mergeGuest(
           });
         }
       }
+      // Deep Space Run: bests field by field (if plausible at all) and capped endless coins.
+      let endless = await loadEndless(tx, userId);
+      let endlessMerged = false;
+      let endlessCoins = 0;
+      const guestEndless = request.endless;
+      if (guestEndless && plausibleEndlessStats(guestEndless.stats)) {
+        const before = endless;
+        endless = mergeEndlessStats(before, guestEndless.stats);
+        endlessMerged = guestEndless.stats.runs > 0;
+        if (endlessMerged) {
+          await saveEndless(tx, userId, endless, endless.bestScore > before.bestScore, now);
+        }
+        endlessCoins = Math.max(0, Math.min(ENDLESS.mergeCoinCap, Math.floor(guestEndless.coins)));
+        if (endlessCoins > 0) {
+          await tx.walletTransaction.create({
+            data: { userId, amount: endlessCoins, reason: 'GUEST_MERGE', reference: 'endless' },
+          });
+        }
+      }
+      const coinsBanked = merged.coinsBanked + endlessCoins;
       await tx.mergedGuest.create({
         data: {
           guestId: request.guestId,
           userId,
           levelsCount: merged.changes.length,
-          coinsBanked: merged.coinsBanked,
+          coinsBanked,
         },
       });
       return {
-        progress: toProgressResponse(merged.progress, await walletBalance(tx, userId), unlock),
+        progress: toProgressResponse(
+          merged.progress,
+          await walletBalance(tx, userId),
+          unlock,
+          endless,
+        ),
         merge: {
           alreadyMerged: false,
           levelsMerged: merged.changes.length,
-          coinsBanked: merged.coinsBanked,
+          coinsBanked,
           rejected: merged.rejected,
+          endlessMerged,
         },
       };
     });

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  EMPTY_ENDLESS_STATS,
   getLevel,
   type ProgressResponse,
   type RunResponse,
@@ -18,7 +19,13 @@ const run = (timeMs = 9000) => ({
 });
 
 function progress(levels: ProgressResponse['levels'] = {}, wallet = 0): ProgressResponse {
-  return { levels, totalStars: 0, wallet, unlocks: { levels: {}, systems: {} } };
+  return {
+    levels,
+    totalStars: 0,
+    wallet,
+    endless: EMPTY_ENDLESS_STATS,
+    unlocks: { levels: {}, systems: {} },
+  };
 }
 const mercuryRecord = {
   bestStars: 0,

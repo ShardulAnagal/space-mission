@@ -50,7 +50,9 @@ export type EndlessRejection =
   | 'ENDLESS_DISTANCE'
   | 'ENDLESS_ZONES'
   | 'ENDLESS_COINS'
-  | 'ENDLESS_SCORE';
+  | 'ENDLESS_SCORE'
+  /** Server only: the player hasn't unlocked Deep Space Run (Earth not completed). */
+  | 'ENDLESS_LOCKED';
 
 export const ENDLESS_REJECTION_MESSAGES: Readonly<Record<EndlessRejection, string>> = {
   ENDLESS_VERSION: 'This run was made with a different course generator.',
@@ -59,6 +61,7 @@ export const ENDLESS_REJECTION_MESSAGES: Readonly<Record<EndlessRejection, strin
   ENDLESS_ZONES: 'Coins were reported for a zone the run never reached.',
   ENDLESS_COINS: 'More coins were reported than the course holds.',
   ENDLESS_SCORE: 'The score does not match the distance and coins.',
+  ENDLESS_LOCKED: 'Finish Earth to unlock Deep Space Run.',
 };
 
 export type EndlessCheck =
