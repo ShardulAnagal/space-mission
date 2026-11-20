@@ -500,9 +500,26 @@ Andromeda's star systems will be **fictional** (essentially no confirmed planets
 
 ---
 
-## 13. Deep Space Run (design note; not built)
+## 13. Deep Space Run (built)
 
-An **endless, seeded run** through the whole Milky Way in one flight. A candidate for the Layer 1 or Layer 2 engagement features (ROADMAP).
+An **endless, seeded run** through the whole Milky Way in one flight, unlocked by finishing Earth. The rules and the final numbers are in [DEEP-SPACE-RUN.md](DEEP-SPACE-RUN.md):
+
+- auto-scroll that starts slow (160 px/s) and rises smoothly to a cap below the ship's top speed;
+- density rising with distance;
+- obstacle types joining in campaign order;
+- one life with a rare shield;
+- score = metres + coins × 10 × a multiplier that grows by 0.25 per zone;
+- personal bests;
+- server-checked runs for accounts.
+
+The bullets below were the original design note. What changed when it was built:
+
+- One life, no checkpoints.
+- No flares, geysers or combat in v1.
+- No per-zone unlocks or trails yet.
+- Hazards join by zone in campaign order rather than strictly by theme.
+
+Original note:
 
 - **Same game, no surprises:** the controls, the flight physics and the gravity stay the same for the whole run (one fixed gravity, so the ship never suddenly feels different). Only the course changes.
 - **Rising challenge:** speed and obstacle density rise smoothly with distance. The course is generated from a seed (the planned seeded level generator), so a run can be replayed or shared, and a date seed gives a daily run.

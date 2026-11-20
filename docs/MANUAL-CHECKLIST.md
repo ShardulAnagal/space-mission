@@ -1,4 +1,4 @@
-# Manual checklist (about 15 minutes)
+# Manual checklist (about 20 minutes)
 
 Things the automated checks can't judge. Run them before a playtest build goes out. Tick each box;
 anything that feels wrong goes into [BUGS.md](BUGS.md) with the level and what you did.
@@ -55,8 +55,29 @@ Use a save with everything but Kepler-90 h done (or play there in review mode du
       teaser read well and the sound fits; Continue goes to the results.
 - [ ] Finishing it again goes straight to the results.
 
-## 6. Playtest zip extras (1 min)
+## 6. Deep Space Run (4 min)
 
-- [ ] "Copy my results" copies a readable summary (attempts and crashes look plausible).
+Use a save that has finished Earth, with locks on.
+
+- [ ] With a fresh save the title button reads "Finish Earth to unlock". After Earth it opens.
+      The how-to card shows once and can be skipped.
+- [ ] **Is the first minute easy?** Mercury and Venus should feel relaxed for someone who has only
+      played Earth. Nothing should hit you that you could not see coming.
+- [ ] **Is each zone change readable?** The banner ("Now passing …" plus one line) is readable,
+      the backdrop crossfades without a stutter, and the calm stretch with coins gives time to
+      breathe. The HR 8799 warp and the "Deep Space: lap 2" line feel special.
+- [ ] **Does it feel fair?** When you crash, it is clearly your mistake: no rock appears out of
+      nowhere, there is always a way through, the left edge only nudges you, and the right edge
+      doesn't feel like a wall.
+- [ ] **Is the "Your best" line motivating?** On the second run the faint line appears where you
+      crashed last time, and passing it shows "New best!".
+- [ ] Results: score, distance, "Furthest: …", coins and "My best". R / Enter starts a new run at
+      once and Esc goes to the title.
+- [ ] Auto-pause: switch tab mid-run. It waits on the pause screen, and the countdown pauses too.
+
+## 7. Playtest zip extras (1 min)
+
+- [ ] "Copy my results" copies a readable summary (attempts and crashes look plausible), with a
+      Deep Space Run line once it has been played.
 - [ ] "Send feedback" appears only when the build was made with `VITE_FEEDBACK_URL`.
 - [ ] Reload on the galaxy map, a system map and a level intro: you land on the same screen.

@@ -166,7 +166,7 @@ Each phase ends with: typecheck, lint, tests green; docs updated; a local git co
 - [ ] Date-seeded daily challenge
 - [ ] Achievements
 - [ ] Cosmetic ship skins
-- [ ] Candidate: **Deep Space Run** endless mode (GDD §13)
+- [x] **Deep Space Run** endless mode: built ahead of the rest of Layer 1 ([DEEP-SPACE-RUN.md](DEEP-SPACE-RUN.md)); a leaderboard, a daily seed and zone unlocks are not in v1
 
 ### Phase 7: Launch
 
@@ -177,7 +177,7 @@ Each phase ends with: typecheck, lint, tests green; docs updated; a local git co
 
 ### Layer 2
 
-- [ ] Deep Space Run (if not done in Layer 1)
+- [x] Deep Space Run (done; next for it: a leaderboard from `endless_bests`, a date-seeded daily run)
 - [ ] Side quests built from level modifiers
 - [ ] Weekly tournaments
 - [ ] Input replay + ghost racing (needs the fixed timestep from Phase 6)
