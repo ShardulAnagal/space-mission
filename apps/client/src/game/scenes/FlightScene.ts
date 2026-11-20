@@ -38,7 +38,8 @@ import { seededRandom } from '../logic/random';
 import { activePrompt, TutorialProgress } from '../logic/tutorial';
 import { SOLAR_PLANETS, TEST_LEVEL_PLANET_ID } from '../planets';
 import { onSceneEnd } from '../sceneLifecycle';
-import { REGISTRY_KEYS, createRunState, type RunState, type RunStatus } from '../runState';
+import { PauseController, watchPauseEvents } from '../pause';
+import { REGISTRY_KEYS, createRunState, type RunState } from '../runState';
 import { SCENES } from '../sceneKeys';
 import {
   ANIMS,
@@ -187,7 +188,7 @@ export class FlightScene extends Phaser.Scene {
   /** The planet whose gravity is used (the level's own unless a dev override is active). */
   private gravityPlanet!: Planet;
   private run!: RunState;
-  private statusBeforePause: RunStatus = 'countdown';
+  private pause!: PauseController;
   private countdownMs = 0;
   private reported = false;
   private training = false;
@@ -263,7 +264,15 @@ export class FlightScene extends Phaser.Scene {
       coinsTotal: this.level.coins.length,
     });
     this.registry.set(REGISTRY_KEYS.run, this.run);
-    this.statusBeforePause = 'countdown';
+    this.pause = new PauseController({
+      getStatus: () => this.run.status,
+      setStatus: (status) => (this.run.status = status),
+      freeze: (frozen) => {
+        if (frozen) this.tweens.pauseAll();
+        else this.tweens.resumeAll();
+        this.time.paused = frozen;
+      },
+    });
     this.countdownMs = 0;
     this.reported = false;
     this.asteroids = [];
@@ -360,6 +369,8 @@ export class FlightScene extends Phaser.Scene {
     if (!this.scene.isActive(SCENES.hud)) this.scene.launch(SCENES.hud);
     // SHUTDOWN (restart) or DESTROY (React left the play screen while thrust was held).
     onSceneEnd(this.events, () => audio.setThrust(false));
+    // Tab hidden or window blurred: pause (P / Esc or the Resume button resumes, never by itself).
+    watchPauseEvents(this.game.events, this.events, this.pause);
     this.installDebugHook();
   }
 
@@ -695,8 +706,8 @@ export class FlightScene extends Phaser.Scene {
     onPress('R', () => {
       if (!this.runEnded()) this.scene.restart();
     });
-    onPress('P', () => this.togglePause());
-    onPress('ESC', () => this.togglePause());
+    onPress('P', () => this.pause.toggle());
+    onPress('ESC', () => this.pause.toggle());
     if (import.meta.env.DEV) {
       onPress('BACKTICK', () => this.toggleDebug());
       PLANET_KEYS.forEach((keyName, index) => {
@@ -733,19 +744,6 @@ export class FlightScene extends Phaser.Scene {
 
   private runEnded(): boolean {
     return this.run.status === 'crashed' || this.run.status === 'complete';
-  }
-
-  private togglePause(): void {
-    if (this.run.status === 'paused') {
-      this.run.status = this.statusBeforePause;
-      this.tweens.resumeAll();
-      this.time.paused = false;
-    } else if (this.run.status === 'countdown' || this.run.status === 'playing') {
-      this.statusBeforePause = this.run.status;
-      this.run.status = 'paused';
-      this.tweens.pauseAll();
-      this.time.paused = true;
-    }
   }
 
   private readFlightInput(): FlightInput {

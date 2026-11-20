@@ -114,7 +114,7 @@ export const cancri55b: LevelDefinition = {
     checkpoint('cp3', 5000, 450),
   ],
   tutorialPrompts: [
-    hint('wells', 1450, 2000, 'Gravity wells pull your ship: steer against the swirl'),
+    hint('wells', 1450, 2000, 'Gravity wells pull you towards their centre: steer away from it'),
     prompt('wells2', 2950, 3350, 'Two wells: slip through the gap between their rings'),
     prompt('wells3', 5000, 5450, 'This well drifts up and down: watch it, then pass'),
   ],

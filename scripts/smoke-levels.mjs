@@ -1,7 +1,8 @@
 // Level smoke check: opens every Milky Way stage and every Andromeda draft in the dev build, flies
 // each for a few seconds, and fails on ANY browser console error or warning, page error, failed
 // network request or HTTP error response. In each draft it also turns the ship left and fires,
-// and checks the shot flies left (the missile-direction regression).
+// and checks the shot flies left (the missile-direction regression). On the first level it checks
+// auto-pause: a window blur pauses the countdown and the run, and only P / Resume resumes it.
 //
 // Needs `npm run dev` running (dev build: the debug hook, ?dev=1 and the drafts). No account is
 // created. Uses the locally installed Google Chrome (playwright-core).
@@ -46,6 +47,38 @@ page.on('response', (res) => {
 });
 
 const snap = () => page.evaluate(() => window.__SPACE_MISSION_DEBUG__.snapshot());
+
+/** Clicks a point given in game coordinates (1600 × 900) on the scaled canvas. */
+async function clickGame(x, y) {
+  const box = await page.locator('canvas').first().boundingBox();
+  await page.mouse.click(box.x + (x / 1600) * box.width, box.y + (y / 900) * box.height);
+}
+
+/** Auto-pause: blur pauses (countdown and play), nothing resumes by itself, P / Resume do. */
+async function checkAutoPause(id) {
+  const blur = () => page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  const status = async () => (await snap()).status;
+  await blur();
+  if ((await status()) !== 'paused') problems.push(`${id}: blur in the countdown did not pause`);
+  await page.waitForTimeout(800);
+  if ((await status()) !== 'paused') problems.push(`${id}: the countdown resumed by itself`);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.keyboard.press('KeyP');
+  if ((await status()) !== 'countdown') problems.push(`${id}: P did not resume the countdown`);
+  await page.waitForFunction(() => window.__SPACE_MISSION_DEBUG__.snapshot().status === 'playing');
+  await blur();
+  const before = await snap();
+  await page.waitForTimeout(800);
+  const after = await snap();
+  if (after.status !== 'paused' || after.elapsedMs !== before.elapsedMs) {
+    problems.push(
+      `${id}: blur while playing: ${after.status}, timer ${before.elapsedMs} → ${after.elapsedMs}`,
+    );
+  }
+  await clickGame(800, 454); // the overlay's Resume button
+  if ((await status()) !== 'playing') problems.push(`${id}: Resume did not resume the run`);
+  return 'auto-pause OK, ';
+}
 const results = [];
 const started = Date.now();
 
@@ -58,6 +91,7 @@ for (const id of ALL) {
     await page.waitForFunction(() => window.__SPACE_MISSION_DEBUG__?.ready === true, null, {
       timeout: 15000,
     });
+    const pauseNote = id === ALL[0] ? await checkAutoPause(id) : '';
     await page.waitForFunction(
       () => window.__SPACE_MISSION_DEBUG__?.snapshot().status === 'playing',
       null,
@@ -109,7 +143,9 @@ for (const id of ALL) {
       shot = `, shots left ${v ? Math.round(v.x) : '?'} / right ${w ? Math.round(w.x) : '?'} px/s`;
     }
     const ms = Date.now() - t0;
-    results.push(`${id}: flew to x=${Math.round(s.x)} in ${seconds}s${shot} (${ms} ms)`);
+    results.push(
+      `${id}: ${pauseNote}flew to x=${Math.round(s.x)} in ${seconds}s${shot} (${ms} ms)`,
+    );
   } catch (error) {
     problems.push(`${id}: [smoke] ${error instanceof Error ? error.message : String(error)}`);
     await page.keyboard.up('ArrowRight').catch(() => undefined);

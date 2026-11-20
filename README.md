@@ -6,7 +6,7 @@ A full-stack 2D space game. Fly a spaceship across the Milky Way, one planet at 
 
 **The plan:** the **Milky Way** (this game) has no combat: flying, coins, dodging and planet hazards, with checkpoints and a gentle difficulty curve, from our Solar System out to four real exoplanet systems. Combat (weapons, enemies, bosses) is saved for the next galaxy, **Andromeda**, whose star systems will be fictional. The Phase 5 combat levels are kept as dev-only "Andromeda drafts".
 
-> **Status:** Milky Way restructure done (12 non-combat MVP stages). Next: Phase 6 polish, Phase 7 launch, then Andromeda. See the [roadmap](docs/ROADMAP.md).
+> **Status:** the whole Milky Way is built (32 non-combat stages). Next: Phase 6 polish, Phase 7 launch, then Andromeda. See the [roadmap](docs/ROADMAP.md).
 
 ## Screenshots
 
@@ -60,12 +60,13 @@ Press **Play** on the title screen, pick a star system on the galaxy map, then a
 | -------------------- | ----------------------------------------------- |
 | ↑ / W / Space (hold) | Thrust upwards                                  |
 | ← → / A D            | Steer (acceleration, drag, capped speed)        |
-| P / Esc              | Pause / resume                                  |
+| P / Esc              | Pause / resume (also the Resume button)         |
 | R                    | Restart the whole level (also Retry on results) |
 | M                    | Mute / unmute (also the 🔊 button during play)  |
 | X / J (hold)         | Fire (Andromeda drafts only, dev builds)        |
 | Enter / Esc on menus | Confirm / go back                               |
 
+- **Auto-pause:** the game pauses by itself (countdown included) when the tab is hidden or the window loses focus, and waits for P / Esc or Resume.
 - **Checkpoints:** every level has 2–3 checkpoint beacons. If you crash, the ship respawns at the last one you passed (or the start) about a second later, blinking and safe for 2 seconds. Coins you already collected stay collected, and the timer keeps running. The HUD counts your crashes.
 - **Stars:** ★ finish, ★★ at least 70% of the coins, ★★★ every coin, at or under the par time, **without crashing**. The results screen says what's missing for the next star. The Mercury and Venus training levels give no stars but unlock Earth.
 - **Coin magnet:** coins very close to the ship drift into it, so near-misses still count.
@@ -73,7 +74,7 @@ Press **Play** on the title screen, pick a star system on the galaxy map, then a
 - **Milky Way complete:** finishing Kepler-90 h for the first time shows a short celebration (total stars, the journey from Earth to Kepler-90 and the Andromeda teaser). It shows once per save, for guests and accounts, online or offline.
 - **No server needed:** the game is fully playable offline as a guest. Accounts and leaderboards need the server; without it they show "Online features are unavailable right now".
 - **Saving:** as a guest, progress is saved in your browser (Settings → Reset progress wipes it). **Create account** on the title screen to save it to the cloud and appear on leaderboards: your guest progress is added to the account. Accounts need only a username and password; there is no password reset yet. Settings → Delete account removes the account and all its data (password required).
-- **Planets:** each planet has its own hazard. Earth has satellites and debris, Mars has dust storms, Jupiter and Neptune have wind zones (shown by faint streaks, with a warning before each), Saturn has icy ring bands, and Uranus has diagonal hazards. The four HR 8799 giants have drifting debris belts, 55 Cancri e has lava geysers (the vent bubbles and glows before each eruption), 55 Cancri b, c, f and d have gravity wells (a ring with a swirl that pulls the ship towards its centre; steer against the swirl), TRAPPIST-1 b, c and d have star flares (hide in the shadow of a metal shelter when the countdown ends), and TRAPPIST-1 e–h fly over dark night sides (your ship's light shows what is near, and outlines show what is coming). Kepler-90, "the mirror of our Solar System", remixes everything from the whole galaxy, and Kepler-90 h is the Milky Way finale. Mercury and Venus are training levels: prompts appear one step at a time.
+- **Planets:** each planet has its own hazard. Earth has satellites and debris, Mars has dust storms, Jupiter and Neptune have wind zones (shown by faint streaks, with a warning before each), Saturn has icy ring bands, and Uranus has diagonal hazards. The four HR 8799 giants have drifting debris belts, 55 Cancri e has lava geysers (the vent bubbles and glows before each eruption), 55 Cancri b, c, f and d have gravity wells (a ring with a swirl that pulls the ship towards its centre: steer away from it), TRAPPIST-1 b, c and d have star flares (hide in the shadow of a metal shelter when the countdown ends), and TRAPPIST-1 e–h fly over dark night sides (your ship's light shows what is near, and outlines show what is coming). Kepler-90, "the mirror of our Solar System", remixes everything from the whole galaxy, and Kepler-90 h is the Milky Way finale. Mercury and Venus are training levels: prompts appear one step at a time.
 - **Settings** has **Reduced motion** (no screen shake, fewer particles) and Auto-fire (used by the combat drafts).
 - **Sound:** music and effects are generated live and start after your first click or key press. Volumes and mute are in Settings.
 - **Coins:** you bank coins when you beat your best coin count on a level (only the extra coins), so replays can't farm them. The shop comes later.
@@ -81,7 +82,7 @@ Press **Play** on the title screen, pick a star system on the galaxy map, then a
 
 ### Dev tools (development builds only)
 
-- **Title → Dev tools** (`/dev`): unlock everything (a switch that doesn't touch your save), reset progress, a level jump list for all 12 levels plus the Phase 1 flight test level, and **Andromeda drafts (combat, dev only, not saved)**: the four Phase 5 combat levels (weapons, enemies, hull, power-ups, the mini-boss), kept for the future Andromeda galaxy. Draft runs are never saved or sent to the server.
+- **Title → Dev tools** (`/dev`): unlock everything (a switch that doesn't touch your save), reset progress, a level jump list for all 32 levels plus the Phase 1 flight test level, and **Andromeda drafts (combat, dev only, not saved)**: the four Phase 5 combat levels (weapons, enemies, hull, power-ups, the mini-boss), kept for the future Andromeda galaxy. Draft runs are never saved or sent to the server.
 - Inside a level: **1–8** replays the level with a Solar System planet's gravity (results aren't saved); **0** restores the level's own gravity. **\`** (backtick) toggles the debug overlay (hitboxes, stats, plus the gravity list and key help, which are hidden otherwise), and **◂ Tuning (dev)** (top right) changes the flight feel live. All tuning values live in [`apps/client/src/game/tuning.ts`](apps/client/src/game/tuning.ts).
 - Levels live in [`packages/shared/src/levels/data/`](packages/shared/src/levels/data/), one file each (including their hazards and checkpoints), and are validated by the tests.
 - Add `&clean` to a level URL to hide the dev HUD (for screenshots).
@@ -98,7 +99,7 @@ During development every built level can be opened without earning stars. One se
 | `apps/server/.env` | `PROGRESSION_LOCKS_ENABLED`      | `true`               | `false`     |
 | `apps/client/.env` | `VITE_PROGRESSION_LOCKS_ENABLED` | `true`               | `false`     |
 
-- With locks off, all 12 MVP levels and every star system are open for guests and accounts, the galaxy map shows **"Review mode: all levels unlocked"**, planets without a level stay "Coming soon", and the results screen shows no "unlocked" messages. Stars, bests, coins and leaderboards still work, and the server still runs every validation rule except "is this level unlocked".
+- With locks off, all 32 Milky Way levels and every star system are open for guests and accounts, the galaxy map shows **"Review mode: all levels unlocked"**, planets without a level stay "Coming soon", and the results screen shows no "unlocked" messages. Stars, bests, coins and leaderboards still work, and the server still runs every validation rule except "is this level unlocked".
 - **To turn locks back on:** set both variables to `true` and restart `npm run dev`. If the two disagree, the server's value wins, and a warning appears on the galaxy map in development.
 - A missing value means `true`. The `.env.example` templates say `true`, and production builds (`npm run build`) ignore `apps/client/.env` for this setting and default to `true`.
 - ⚠️ **`PROGRESSION_LOCKS_ENABLED` must be `true` (or unset) before any deployment.** A server running with `false` logs a warning at startup (an error with `NODE_ENV=production`).

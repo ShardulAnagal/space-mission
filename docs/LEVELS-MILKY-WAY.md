@@ -201,7 +201,7 @@ Checkpoints at x 1400, 3500 and 5700.
 ### 55 Cancri b, Galileo: wells, one at a time (score 3.36, par 37 s, min 11 s)
 
 7,600 px, 1.37 g (estimated), cloud-deck floor, 17 coins. A **one-time hint** at the first well:
-"Gravity wells pull your ship: steer against the swirl".
+"Gravity wells pull you towards their centre: steer away from it".
 
 1. One well (r 250, pull 340) around a rock high in the sky; a wide, calm lane underneath.
 2. Two wells (r 260, pull 380), one high and one low: slip through the gap between their rings,

@@ -24,13 +24,14 @@ folder) in a **private window** (fresh save, locks ON). Sound on, a normal desk 
 - [ ] Crash after the first checkpoint: the respawn (about 1 s) at the checkpoint isn't confusing;
       the blinking safe time is long enough to get going again.
 - [ ] P / Esc pause and resume cleanly; R restarts from the countdown.
-- [ ] Switch to another tab mid-level and back: nothing jumps (note: the game does not auto-pause).
+- [ ] Switch to another tab mid-level and back: the pause screen is up and the game waits; Resume
+      (button) or P continues with nothing jumping. Clicking outside the window pauses too.
 
 ## 3. Readability (3 min)
 
 - [ ] Jupiter / Neptune: wind streaks and arrows show the push direction before it hits.
 - [ ] 55 Cancri b: the gravity well's swirl flows **inwards** (towards the centre it pulls to),
-      and the hint "steer against the swirl" makes sense to you.
+      and the hint "Gravity wells pull you towards their centre: steer away from it" makes sense.
 - [ ] TRAPPIST-1 e–h (darkness): obstacles, coins and wells are visible early enough from their
       outlines; nothing hits you that you couldn't see.
 - [ ] TRAPPIST-1 b: the flare countdown and the shelter shadows are clear.

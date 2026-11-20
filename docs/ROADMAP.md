@@ -9,15 +9,15 @@
 
 ### In the MVP
 
-**Content: 12 stages** (flagged `inMvp: true` in [`catalogue.ts`](../packages/shared/src/catalogue.ts)):
+**Content: 32 stages** (flagged `inMvp: true` in [`catalogue.ts`](../packages/shared/src/catalogue.ts)); the MVP started with 12 and the whole Milky Way is now built:
 
-| System           | MVP stages                                                                                                  |
-| ---------------- | ----------------------------------------------------------------------------------------------------------- |
-| Our Solar System | Mercury demo, Venus demo, Earth, Mars, Jupiter, Saturn, Uranus, Neptune (all built, with signature hazards) |
-| HR 8799          | HR 8799 e (debris belts)                                                                                    |
-| 55 Cancri        | 55 Cancri e (Janssen) (lava geysers)                                                                        |
-| TRAPPIST-1       | TRAPPIST-1 b (star flares and metal shelters)                                                               |
-| Kepler-90        | Kepler-90 b (the Milky Way finale: everything combined)                                                     |
+| System           | Stages                                                                                              |
+| ---------------- | --------------------------------------------------------------------------------------------------- |
+| Our Solar System | Mercury demo, Venus demo, Earth, Mars, Jupiter, Saturn, Uranus, Neptune (8, with signature hazards) |
+| HR 8799          | e, d, c, b (4, debris belts)                                                                        |
+| 55 Cancri        | e (Janssen, lava geysers), b, c, f, d (gravity wells) (5)                                           |
+| TRAPPIST-1       | b, c, d (star flares and metal shelters), e, f, g, h (dark night sides) (7)                         |
+| Kepler-90        | b, c, i, d, e, f, g, h (8, remixes of everything; Kepler-90 h is the Milky Way finale)              |
 
 That way the **whole galaxy map works end to end**: every system can be unlocked and entered. The Milky Way has **no combat**; combat is kept for **Andromeda** (the Phase 5 combat levels are parked as dev-only Andromeda drafts).
 
@@ -78,7 +78,7 @@ Each phase ends with: typecheck, lint, tests green; docs updated; a local git co
 - [x] React ↔ Phaser bridge (`FlightLaunch` in the registry → `onRunFinished(RunReport)`; React restarts the scene for Retry)
 - [x] Routing with React Router (URLs per screen, browser back works)
 - [x] Local guest save: `ProgressRepository` interface + `LocalStorageProgressRepository` (versioned, migration hook, corruption-safe, guest UUID)
-- [x] Dev tools: unlock everything, reset progress, level jump menu (12 levels + test level)
+- [x] Dev tools: unlock everything, reset progress, level jump menu (every level + test level; 32 today)
 - [ ] Playtesting pass on level layouts and par times (designer)
 - [ ] Coin wallet reward rule (first clear vs replays). Coins are counted per run but not banked yet
 

@@ -439,10 +439,10 @@ Points are defined once in the shared package (`calculateScore`, `ENEMY_STATS`),
 
 ## 9. MVP content summary
 
-12 stages in total (see [ROADMAP.md](ROADMAP.md)):
+32 stages in total (see [ROADMAP.md](ROADMAP.md)); the MVP started with 12:
 
 - Mercury and Venus demos + the 6 Solar System levels (8 stages).
-- The first planet of each exoplanet system: **HR 8799 e**, **55 Cancri e (Janssen)**, **TRAPPIST-1 b**, **Kepler-90 b** (4 stages, non-combat since the Milky Way restructure). This makes the whole galaxy map work end to end.
+- HR 8799 (4), 55 Cancri (5), TRAPPIST-1 (7) and Kepler-90 (8): 24 exoplanet stages, all non-combat since the Milky Way restructure.
 
 ---
 

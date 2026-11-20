@@ -237,7 +237,7 @@ const cancri55: StarSystem = {
       gravityMultiplier: 1.37,
       gravitySource: 'estimated',
       combatEnabled: false,
-      hazard: 'Gravity wells, one at a time: steer against the swirl.',
+      hazard: 'Gravity wells pull you towards their centre: steer away from it.',
       fact: 'Galileo (55 Cancri b) is a gas giant a little lighter than Jupiter. Announced in 1996, it was the first planet found around this star, spotted by the tiny wobble its pull gives the star. It races around in just 14.7 days.',
     },
     {

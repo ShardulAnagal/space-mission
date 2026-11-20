@@ -3,6 +3,7 @@ import { getPlanetById } from '@space-mission/shared';
 import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
 import { formatRunTime } from '../../lib/format';
 import { planetLabel } from '../planets';
+import { RESUME_REQUEST } from '../pause';
 import { REGISTRY_KEYS, type RunState } from '../runState';
 import { SCENES } from '../sceneKeys';
 import type { DevHud } from './devHud';
@@ -44,6 +45,7 @@ export class HudScene extends Phaser.Scene {
   private messageText!: Phaser.GameObjects.Text;
   private warningText!: Phaser.GameObjects.Text;
   private pauseOverlay!: Phaser.GameObjects.Container;
+  private resumeButton!: Phaser.GameObjects.Text;
   /** Combat HUD (hull pips, shield, heat bar, boss bar, flare warning), redrawn each frame. */
   private combatGfx!: Phaser.GameObjects.Graphics;
   private heatLabel!: Phaser.GameObjects.Text;
@@ -190,7 +192,10 @@ export class HudScene extends Phaser.Scene {
     this.updateCombat(run, time);
     this.updateFlare(run, time);
     this.updateCountdown(run.countdown);
-    this.pauseOverlay.setVisible(run.status === 'paused');
+    const paused = run.status === 'paused';
+    this.pauseOverlay.setVisible(paused);
+    // A hidden container still hit-tests its children: only take clicks while paused.
+    if (this.resumeButton.input) this.resumeButton.input.enabled = paused;
     this.devHud?.update(run, planet?.gravityMultiplier ?? 1, time);
   }
 
@@ -323,27 +328,43 @@ export class HudScene extends Phaser.Scene {
   private createPauseOverlay(): void {
     const dim = this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.55).setOrigin(0);
     const panel = this.add
-      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 760, 300, 0x0e1124, 0.95)
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, 760, 340, 0x0e1124, 0.95)
       .setStrokeStyle(3, 0x3a7bd5);
     const title = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 70, 'Paused', {
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 - 100, 'Paused', {
         fontFamily: FONT,
         fontSize: '64px',
         fontStyle: 'bold',
         color: '#ffffff',
       })
       .setOrigin(0.5);
-    const body = this.add
-      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 50, 'Press P or Esc to resume\nR to restart', {
+    const resume = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 4, '▶  Resume', {
         fontFamily: FONT,
-        fontSize: '30px',
+        fontSize: '34px',
+        fontStyle: 'bold',
+        color: '#0b1026',
+        backgroundColor: '#7ef9ff',
+        padding: { x: 28, y: 10 },
+      })
+      .setOrigin(0.5)
+      .setInteractive({ useHandCursor: true })
+      .setName('pause-resume');
+    this.resumeButton = resume;
+    resume.on('pointerover', () => resume.setBackgroundColor('#c8fcff'));
+    resume.on('pointerout', () => resume.setBackgroundColor('#7ef9ff'));
+    // The running flight scene listens for this (see watchPauseEvents).
+    resume.on('pointerup', () => this.game.events.emit(RESUME_REQUEST));
+    const body = this.add
+      .text(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 100, 'or press P / Esc  ·  R to restart', {
+        fontFamily: FONT,
+        fontSize: '28px',
         color: '#9fb8d9',
         align: 'center',
-        lineSpacing: 10,
       })
       .setOrigin(0.5);
     this.pauseOverlay = this.add
-      .container(0, 0, [dim, panel, title, body])
+      .container(0, 0, [dim, panel, title, resume, body])
       .setVisible(false)
       .setDepth(10);
   }
