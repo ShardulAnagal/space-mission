@@ -7,6 +7,7 @@ import type { RunReport } from '../game/launch';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { formatRunTime } from '../lib/format';
 import { starHint } from './starHint';
+import { ONLINE_FEATURES_BUILT_IN } from '../lib/online';
 
 export interface NextLevelChoice {
   name: string;
@@ -104,7 +105,7 @@ export function ResultsPanel(props: ResultsPanelProps) {
           </p>
         ))}
 
-        {completed && props.levelId && (
+        {completed && props.levelId && ONLINE_FEATURES_BUILT_IN && (
           <div className="segmented segmented--center" role="tablist" aria-label="Results">
             <button
               type="button"

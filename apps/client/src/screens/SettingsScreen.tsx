@@ -10,6 +10,7 @@ import { gameSettings } from '../settings/gameSettings';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { paths } from '../paths';
 import { useProgress } from '../progress/progressContext';
+import { ONLINE_FEATURES_BUILT_IN } from '../lib/online';
 
 export function SettingsScreen() {
   const navigate = useNavigate();
@@ -40,7 +41,7 @@ export function SettingsScreen() {
         ) : (
           <p>
             You are playing as a guest. Your stars and best times are saved in this browser only.
-            Create an account to keep them safe in the cloud.
+            {ONLINE_FEATURES_BUILT_IN && ' Create an account to keep them safe in the cloud.'}
           </p>
         )}
         {account ? null : !confirming ? (

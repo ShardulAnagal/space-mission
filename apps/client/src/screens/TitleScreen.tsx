@@ -8,6 +8,7 @@ import type { GameOptions } from '../game/createGame';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { paths } from '../paths';
 import { useProgress } from '../progress/progressContext';
+import { ONLINE_FEATURES_BUILT_IN } from '../lib/online';
 
 const PREVIEW: GameOptions = { mode: 'preview' };
 
@@ -73,45 +74,48 @@ export function TitleScreen() {
           <SyncBadge pending={snapshot.pendingRuns} offline={snapshot.offline} />
         </div>
 
-        <div className="account-bar" data-testid="account-bar">
-          {account ? (
-            <>
-              <span>
-                Signed in as <strong data-testid="account-name">{account.username}</strong>
-              </span>
-              <button
-                type="button"
-                className="button button--ghost"
-                data-testid="logout"
-                onClick={() => void logout()}
-              >
-                Log out
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="button button--ghost"
-                data-testid="login-link"
-                onClick={() => void navigate(paths.login)}
-              >
-                Log in
-              </button>
-              <button
-                type="button"
-                className="button button--ghost"
-                data-testid="register-link"
-                onClick={() => void navigate(paths.register)}
-              >
-                Create account
-              </button>
-            </>
-          )}
-        </div>
+        {/* Static builds (web portals, the playtest zip) have no accounts: no account bar. */}
+        {(ONLINE_FEATURES_BUILT_IN || account) && (
+          <div className="account-bar" data-testid="account-bar">
+            {account ? (
+              <>
+                <span>
+                  Signed in as <strong data-testid="account-name">{account.username}</strong>
+                </span>
+                <button
+                  type="button"
+                  className="button button--ghost"
+                  data-testid="logout"
+                  onClick={() => void logout()}
+                >
+                  Log out
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="button button--ghost"
+                  data-testid="login-link"
+                  onClick={() => void navigate(paths.login)}
+                >
+                  Log in
+                </button>
+                <button
+                  type="button"
+                  className="button button--ghost"
+                  data-testid="register-link"
+                  onClick={() => void navigate(paths.register)}
+                >
+                  Create account
+                </button>
+              </>
+            )}
+          </div>
+        )}
         <PlaytestTools />
         <div className="title-footer">
-          <ServerStatus />
+          {ONLINE_FEATURES_BUILT_IN && <ServerStatus />}
           <span className="guest-note">
             {account
               ? 'Progress is saved to your account'

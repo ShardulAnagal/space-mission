@@ -109,7 +109,7 @@ async function fullSave() {
 
 const failures = [];
 
-async function runCase({ name, dir, prefix, spa, iframe, hash, strict, maxApiRequests }) {
+async function runCase({ name, dir, prefix, spa, iframe, hash, strict, maxApiRequests, onlineUi }) {
   const host = iframe
     ? `<!doctype html><title>Portal host</title><link rel="icon" href="data:,"><body style="margin:0;background:#222">` +
       `<iframe id="game" src="${prefix}index.html" style="width:1280px;height:760px;border:0" ` +
@@ -159,8 +159,18 @@ async function runCase({ name, dir, prefix, spa, iframe, hash, strict, maxApiReq
     await page.goto(iframe ? `${origin}/` : `${origin}${routeUrl('/')}`);
     await app().waitForSelector('[data-testid="play"]', { timeout: 10000 });
     await page.waitForTimeout(800);
-    const serverText = await text('[data-testid="server-status"]');
-    expect(serverText.includes(OFFLINE_TEXT), `title server status: ${serverText}`);
+    // Online-only UI: in a build with online features (A) it is there and calm; a static build
+    // without them (B) shows none of it.
+    if (onlineUi) {
+      const serverText = await text('[data-testid="server-status"]');
+      expect(serverText.includes(OFFLINE_TEXT), `title server status: ${serverText}`);
+      expect(Boolean(await app().$('[data-testid="login-link"]')), 'A: Log in button shown');
+      expect(Boolean(await app().$('[data-testid="register-link"]')), 'A: Create account shown');
+    } else {
+      for (const id of ['server-status', 'login-link', 'register-link', 'account-bar']) {
+        expect(!(await app().$(`[data-testid="${id}"]`)), `B: no ${id} in a static build`);
+      }
+    }
     await shot('title');
     // Dev tools never reach players: no button, no /dev route, no Andromeda drafts.
     expect(!(await app().$('[data-testid="dev-tools"]')), 'no Dev tools button on the title');
@@ -174,6 +184,10 @@ async function runCase({ name, dir, prefix, spa, iframe, hash, strict, maxApiReq
     // Title → galaxy → Solar System → Mercury intro → play.
     await app().click('[data-testid="play"]');
     await app().waitForSelector('[data-testid="system-sol"]');
+    expect(
+      Boolean(await app().$('[data-testid="global-leaderboard"]')) === onlineUi,
+      `galaxy leaderboard button shown: ${!onlineUi}`,
+    );
     expect(!(await app().$('[data-testid="review-banner"]')), 'no review banner (locks ON)');
     expect(
       (await app().getAttribute('[data-testid="system-hr8799"]', 'data-locked')) === 'true',
@@ -183,12 +197,19 @@ async function runCase({ name, dir, prefix, spa, iframe, hash, strict, maxApiReq
     await app().waitForSelector('[data-testid="planet-sol-mercury-demo"]');
     await app().click('[data-testid="planet-sol-mercury-demo"]');
     await app().waitForSelector('[data-testid="launch"]');
-    // Level intro → its leaderboard tab: calm offline message.
-    await app().click('[data-testid="intro-leaderboard-tab"]');
-    expect(
-      (await text('[data-testid="online-unavailable"]')).includes(OFFLINE_TEXT),
-      'intro leaderboard',
-    );
+    // Level intro → its leaderboard tab: calm offline message (no tab in a static build).
+    if (onlineUi) {
+      await app().click('[data-testid="intro-leaderboard-tab"]');
+      expect(
+        (await text('[data-testid="online-unavailable"]')).includes(OFFLINE_TEXT),
+        'intro leaderboard',
+      );
+    } else {
+      expect(
+        !(await app().$('[data-testid="intro-leaderboard-tab"]')),
+        'B: no intro leaderboard tab',
+      );
+    }
     await app().click('[data-testid="launch"]');
     await app().waitForSelector('canvas', { timeout: 10000 });
     await app().click('canvas'); // focus the game (inside the iframe too)
@@ -214,6 +235,10 @@ async function runCase({ name, dir, prefix, spa, iframe, hash, strict, maxApiReq
     });
     await page.waitForTimeout(800);
     await shot('results');
+    expect(
+      Boolean(await app().$('[data-testid="results-leaderboard-tab"]')) === onlineUi,
+      `results leaderboard tab shown: ${!onlineUi}`,
+    );
     await app().click('[data-testid="back-to-map"]');
     await app().waitForSelector('[data-testid="planet-sol-venus-demo"]');
     expect((await status('sol-mercury-demo')) === 'completed', 'Mercury saved locally');
@@ -352,6 +377,7 @@ if (only !== 'B') {
     hash: false,
     strict: false,
     maxApiRequests: 25 + 3 * (3 + 19) + 2 * LEVELS.length,
+    onlineUi: true,
   });
 }
 if (only !== 'A') {
@@ -375,6 +401,7 @@ if (only !== 'A') {
     hash: true,
     strict: true,
     maxApiRequests: 0,
+    onlineUi: false,
   });
 }
 

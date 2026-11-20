@@ -9,6 +9,7 @@ import { describeGravity, formatGravity, formatRunTime } from '../lib/format';
 import { paths } from '../paths';
 import { useProgress } from '../progress/progressContext';
 import { getLevelInfo, lockReason } from './levelInfo';
+import { ONLINE_FEATURES_BUILT_IN } from '../lib/online';
 
 export function LevelIntroScreen() {
   const { levelId = '' } = useParams();
@@ -68,32 +69,37 @@ export function LevelIntroScreen() {
             </p>
           )}
 
-          <div className="segmented" role="tablist" aria-label="Level details">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'fact'}
-              className={
-                tab === 'fact' ? 'segmented-option segmented-option--on' : 'segmented-option'
-              }
-              onClick={() => setTab('fact')}
-            >
-              Fact card
-            </button>
-            <button
-              type="button"
-              role="tab"
-              data-testid="intro-leaderboard-tab"
-              aria-selected={tab === 'leaderboard'}
-              className={
-                tab === 'leaderboard' ? 'segmented-option segmented-option--on' : 'segmented-option'
-              }
-              onClick={() => setTab('leaderboard')}
-            >
-              Leaderboard
-            </button>
-          </div>
-          {tab === 'fact' ? (
+          {/* Leaderboards need the server: static builds show the fact card only. */}
+          {ONLINE_FEATURES_BUILT_IN && (
+            <div className="segmented" role="tablist" aria-label="Level details">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'fact'}
+                className={
+                  tab === 'fact' ? 'segmented-option segmented-option--on' : 'segmented-option'
+                }
+                onClick={() => setTab('fact')}
+              >
+                Fact card
+              </button>
+              <button
+                type="button"
+                role="tab"
+                data-testid="intro-leaderboard-tab"
+                aria-selected={tab === 'leaderboard'}
+                className={
+                  tab === 'leaderboard'
+                    ? 'segmented-option segmented-option--on'
+                    : 'segmented-option'
+                }
+                onClick={() => setTab('leaderboard')}
+              >
+                Leaderboard
+              </button>
+            </div>
+          )}
+          {tab === 'fact' || !ONLINE_FEATURES_BUILT_IN ? (
             <figure className="fact-card">
               <figcaption>Fact card</figcaption>
               <blockquote>{planet.fact}</blockquote>

@@ -10,6 +10,7 @@ import { formatDistance } from '../lib/format';
 import { GALAXY_NODE_POSITIONS, smoothSegments, spiralArm } from '../lib/mapLayout';
 import { paths } from '../paths';
 import { useProgress } from '../progress/progressContext';
+import { ONLINE_FEATURES_BUILT_IN } from '../lib/online';
 
 /** Decorative Milky Way: two faint spiral arms, a bright core, and scattered stars. */
 function GalaxyBackdrop() {
@@ -98,14 +99,16 @@ export function GalaxyMapScreen() {
         <SyncBadge pending={snapshot.pendingRuns} offline={snapshot.offline} />
         <WalletBadge coins={snapshot.wallet} />
         <StarTotal stars={totalStars(snapshot.progress)} />
-        <button
-          type="button"
-          className="button button--ghost"
-          data-testid="global-leaderboard"
-          onClick={() => void navigate(paths.leaderboards)}
-        >
-          🏆 Leaderboard
-        </button>
+        {ONLINE_FEATURES_BUILT_IN && (
+          <button
+            type="button"
+            className="button button--ghost"
+            data-testid="global-leaderboard"
+            onClick={() => void navigate(paths.leaderboards)}
+          >
+            🏆 Leaderboard
+          </button>
+        )}
       </ScreenHeader>
 
       {reviewMode && (
