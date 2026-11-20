@@ -15,6 +15,7 @@ import {
 } from '../settings/progressionLocks';
 import { ApiProgressRepository } from './ApiProgressRepository';
 import { readDevUnlockAll, writeDevUnlockAll } from './devSettings';
+import { markPendingLogout, settlePendingLogout } from './pendingLogout';
 import { clearPlayStats } from './playStats';
 import { browserStorage, LocalStorageProgressRepository } from './LocalStorageProgressRepository';
 import type { ProgressRepository, ProgressSnapshot } from './ProgressRepository';
@@ -128,6 +129,12 @@ export function ProgressProvider({ children, api: apiProp }: ProgressProviderPro
       })
       .catch(() => undefined);
     const boot = async (): Promise<State> => {
+      // A logout made offline is sent first; until it gets through, stay a guest (otherwise the
+      // still-valid cookie would sign the previous player back in).
+      if (!(await settlePendingLogout(browserStorage(), () => api.post('/auth/logout')))) {
+        rememberAccount(null);
+        return guestState();
+      }
       try {
         const me = await api.get<MeResponse>('/auth/me');
         if (me.user) return await accountState(me.user);
@@ -189,7 +196,8 @@ export function ProgressProvider({ children, api: apiProp }: ProgressProviderPro
     try {
       await api.post('/auth/logout');
     } catch {
-      // Offline: the cookie stays, but the session expires on its own; still leave locally.
+      // Offline: the httpOnly cookie stays, so the logout is sent on the next launch.
+      markPendingLogout(browserStorage());
     }
     rememberAccount(null);
     // Never reuse a save that was merged: start a fresh guest.
