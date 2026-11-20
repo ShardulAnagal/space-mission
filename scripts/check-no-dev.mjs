@@ -5,7 +5,8 @@
 // Three checks per build folder:
 //   1. no dev-only text anywhere in its JavaScript or HTML;
 //   2. every dev method (godMode, skipToBoss, spawn, ...) is compiled to an empty body;
-//   3. the level's keyboard bindings are exactly R, P and ESC (extracted from the bundle).
+//   3. the keyboard bindings of every flight scene (the levels and Deep Space Run) are exactly
+//      R, P and ESC (extracted from the bundle).
 //
 // Usage: node scripts/check-no-dev.mjs [buildDir ...]
 //        (default: apps/client/dist, plus build/playtest/game when it exists)
@@ -34,6 +35,8 @@ export const FORBIDDEN_TEXT = [
   'Flight test',
   'prototype-test', // the Phase 1 test level
   '__SPACE_MISSION_DEBUG__', // debug hook
+  '__SPACE_MISSION_ENDLESS__', // Deep Space Run test hook
+  'Dev run (god mode', // Deep Space Run unsaved-run note
   'Tuning (dev)',
   'gravity override',
   'God mode',
@@ -69,10 +72,23 @@ async function list(dir) {
   return out;
 }
 
-/** Keys bound with the `keydown-${key}` helper in the level scene, or null if not found. */
+/**
+ * Keys bound with a `keydown-${key}` helper, for every scene in this file that defines one
+ * (levels and Deep Space Run); null if a helper can't be read.
+ */
 export function boundKeys(code) {
-  const at = code.indexOf('`keydown-${');
-  if (at < 0) return null;
+  const keys = new Set();
+  let found = false;
+  for (let at = code.indexOf('`keydown-${'); at >= 0; at = code.indexOf('`keydown-${', at + 1)) {
+    const one = boundKeysAt(code, at);
+    if (!one) return null;
+    found = true;
+    for (const key of one) keys.add(key);
+  }
+  return found ? [...keys].sort() : null;
+}
+
+function boundKeysAt(code, at) {
   // The helper is defined, then called once per key: helper(`KEY`, () => ...). Look a little
   // way past the helper for those calls (the scene's other methods follow soon after).
   const window = code.slice(at, at + 1500);

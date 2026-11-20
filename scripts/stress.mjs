@@ -7,8 +7,13 @@
 // object counts grow during the long run, the frame time degrades, or anything is logged to the
 // console as an error or warning.
 //
+// With --endless it checks Deep Space Run instead: one long real-time run with god mode (15 min
+// by default: past Kepler-90 into the second lap), object counts, heap and frame time flat, at
+// most two zone backdrops alive, then back to the title: the run's WebGL context is released.
+//
 // Usage: node scripts/stress.mjs [--url http://localhost:5173] [--restarts 50] [--reentries 20]
 //                                [--minutes 10] [--level kepler90-h]
+//        node scripts/stress.mjs --endless [--minutes 15]
 import { chromium } from 'playwright-core';
 
 const args = process.argv.slice(2);
@@ -19,7 +24,8 @@ const option = (name, fallback) => {
 const url = option('--url', 'http://localhost:5173').replace(/\/$/, '');
 const restarts = Number(option('--restarts', '50'));
 const reentries = Number(option('--reentries', '20'));
-const minutes = Number(option('--minutes', '10'));
+const endless = args.includes('--endless');
+const minutes = Number(option('--minutes', endless ? '15' : '10'));
 const levelId = option('--level', 'kepler90-h');
 
 /** Heap may grow this much (MB) over a part before it counts as a leak. */
@@ -97,6 +103,90 @@ const frameTime = (ms) =>
   );
 const fmt = (m) => `heap ${m.heapMb.toFixed(1)} MB, WebGL live ${m.live} / created ${m.created}`;
 const report = [];
+
+/** Fails on object counts that keep climbing past their early maximum. */
+function checkFlat(samples, keys, label) {
+  for (const key of keys) {
+    const max = Math.max(...samples.slice(1).map((s) => s[key]));
+    // Bursts (explosions, sparkles) come and go; a leak keeps climbing past the early maximum.
+    const earlyMax = Math.max(...samples.slice(1, 4).map((s) => s[key]));
+    if (max > earlyMax * 1.5 + 20)
+      problems.push(`${label}: ${key} grew from ≤ ${earlyMax} to ${max}`);
+  }
+}
+
+if (endless) {
+  const esnap = () => page.evaluate(() => window.__SPACE_MISSION_ENDLESS__.snapshot());
+  await page.goto(`${url}/endless?god=1`, { waitUntil: 'networkidle' });
+  if (await page.$('[data-testid="endless-howto"]')) await page.keyboard.press('Space');
+  await page.waitForFunction(
+    () => window.__SPACE_MISSION_ENDLESS__?.snapshot().status === 'playing',
+    null,
+    { timeout: 20000 },
+  );
+  const before = await measure();
+  const t0 = Date.now();
+  const samples = [];
+  let maxBackdrops = 0;
+  const end = Date.now() + minutes * 60_000;
+  while (Date.now() < end) {
+    // Wander up and down to collect coins and fly through the course (god mode: no crash).
+    for (let i = 0; i < 20 && Date.now() < end; i++) {
+      await page.keyboard.down('ArrowUp');
+      await page.waitForTimeout(120 + Math.random() * 200);
+      await page.keyboard.up('ArrowUp');
+      await page.keyboard.down(Math.random() < 0.5 ? 'ArrowRight' : 'ArrowLeft');
+      await page.waitForTimeout(200 + Math.random() * 300);
+      await page.keyboard.up('ArrowRight');
+      await page.keyboard.up('ArrowLeft');
+      maxBackdrops = Math.max(maxBackdrops, (await esnap()).backdrops);
+    }
+    const s = await esnap();
+    if (s.status !== 'playing') problems.push(`endless: status ${s.status} at ${s.runSeconds}s`);
+    const frame = await frameTime(2000);
+    const m = await measure();
+    samples.push({
+      t: (Date.now() - t0) / 1000,
+      ...s.objects,
+      zone: s.zone,
+      frame,
+      heapMb: m.heapMb,
+    });
+  }
+  const first = samples[1] ?? samples[0];
+  const last = samples[samples.length - 1];
+  report.push(
+    `Deep Space Run, ${minutes} min real time with god mode: ${samples.length} samples, reached zone ${last.zone}, at most ${maxBackdrops} backdrops alive`,
+  );
+  for (const s of [samples[0], first, samples[Math.floor(samples.length / 2)], last]) {
+    report.push(
+      `   t=${s.t.toFixed(0)}s zone ${s.zone}: objects ${s.flight} + hud ${s.hud}, tweens ${s.tweens}, timers ${s.timers}, bodies ${s.bodies}, rocks ${s.rocks}, coins ${s.coins}, hazard layers ${s.hazardLayers}, textures ${s.textures}; frame avg ${s.frame.avg.toFixed(1)} ms worst ${s.frame.worst.toFixed(0)} ms; heap ${s.heapMb.toFixed(1)} MB`,
+    );
+  }
+  checkFlat(samples, ['flight', 'hud', 'tweens', 'timers', 'bodies', 'textures'], 'endless');
+  if (maxBackdrops > 2) problems.push(`endless: ${maxBackdrops} zone backdrops alive at once`);
+  if (last.heapMb - first.heapMb > HEAP_MARGIN_MB)
+    problems.push(`endless: heap grew ${(last.heapMb - first.heapMb).toFixed(1)} MB`);
+  if (last.frame.avg > first.frame.avg * 1.5 + 4)
+    problems.push(
+      `endless: frame time ${first.frame.avg.toFixed(1)} → ${last.frame.avg.toFixed(1)} ms`,
+    );
+  // Leave: the run's game (and its WebGL context) must go; the title's preview has its own.
+  await page.click('.play-bar .button--ghost');
+  await page.waitForSelector('[data-testid="endless"]');
+  await page.waitForTimeout(500);
+  const after = await measure();
+  report.push(`   before ${fmt(before)}; back on the title ${fmt(after)}`);
+  if (after.live > 1) problems.push(`endless: ${after.live} live WebGL contexts after leaving`);
+  await browser.close();
+  console.log(report.join('\n'));
+  if (problems.length > 0) {
+    console.error(`\n${problems.length} problem(s):\n${problems.join('\n')}`);
+    process.exit(1);
+  }
+  console.log('Endless stress OK: objects, heap and frame time flat; WebGL context released.');
+  process.exit(0);
+}
 
 // ── Part 1: R restarts ──
 await page.goto(`${url}/play/${levelId}?dev=1`, { waitUntil: 'networkidle' });
@@ -209,13 +299,7 @@ for (const s of [samples[0], first, samples[Math.floor(samples.length / 2)], las
     `   t=${s.t.toFixed(0)}s objects flight ${s.flight} hud ${s.hud} tweens ${s.tweens} timers ${s.timers} bodies ${s.bodies}; frame avg ${s.frame.avg.toFixed(1)} ms worst ${s.frame.worst.toFixed(0)} ms; heap ${s.heapMb.toFixed(1)} MB`,
   );
 }
-for (const key of ['flight', 'hud', 'tweens', 'timers', 'bodies']) {
-  const max = Math.max(...samples.slice(1).map((s) => s[key]));
-  // Bursts (explosions, sparkles) come and go; a leak keeps climbing past the early maximum.
-  const earlyMax = Math.max(...samples.slice(1, 4).map((s) => s[key]));
-  if (max > earlyMax * 1.5 + 20)
-    problems.push(`long run: ${key} grew from ≤ ${earlyMax} to ${max}`);
-}
+checkFlat(samples, ['flight', 'hud', 'tweens', 'timers', 'bodies'], 'long run');
 if (last.heapMb - first.heapMb > HEAP_MARGIN_MB)
   problems.push(`long run: heap grew ${(last.heapMb - first.heapMb).toFixed(1)} MB`);
 const frameEarly = first.frame.avg;

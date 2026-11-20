@@ -17,7 +17,12 @@ export function PlaytestTools() {
   if (!FEEDBACK_URL && !PLAYTEST_BUILD) return null;
 
   const copy = async () => {
-    const text = playtestSummary(snapshot.progress, readPlayStats(browserStorage()), new Date());
+    const text = playtestSummary(
+      snapshot.progress,
+      readPlayStats(browserStorage()),
+      new Date(),
+      snapshot.endless,
+    );
     setCopied(false);
     try {
       if (!navigator.clipboard) throw new Error('no clipboard');

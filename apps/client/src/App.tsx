@@ -6,6 +6,7 @@ import { paths } from './paths';
 import { ProgressProvider } from './progress/ProgressProvider';
 import { useProgress } from './progress/progressContext';
 import { AuthScreen } from './screens/AuthScreen';
+import { EndlessRoute } from './screens/EndlessScreen';
 import { GalaxyMapScreen } from './screens/GalaxyMapScreen';
 import { GlobalLeaderboardScreen } from './screens/GlobalLeaderboardScreen';
 import { LevelIntroScreen } from './screens/LevelIntroScreen';
@@ -55,6 +56,11 @@ function AudioDirector() {
     return () => document.removeEventListener('click', onClick);
   }, []);
   useEffect(() => {
+    // Deep Space Run reuses the gameplay track.
+    if (pathname === paths.endless) {
+      audio.setMusic('gameplay');
+      return;
+    }
     if (!pathname.startsWith('/play/')) {
       audio.setMusic('menu');
       return;
@@ -87,6 +93,7 @@ export function App() {
           <Route path="/system/:systemId" element={<SystemMapScreen />} />
           <Route path="/level/:levelId" element={<LevelIntroScreen />} />
           <Route path="/play/:levelId" element={<PlayRoute />} />
+          <Route path={paths.endless} element={<EndlessRoute />} />
           <Route path={paths.settings} element={<SettingsScreen />} />
           <Route path={paths.login} element={<AuthScreen mode="login" />} />
           <Route path={paths.register} element={<AuthScreen mode="register" />} />

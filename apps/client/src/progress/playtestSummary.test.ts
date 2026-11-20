@@ -70,4 +70,15 @@ describe('playtestSummary', () => {
       'Totals: 6 attempts, 7 crashes',
     ]);
   });
+
+  it('adds the Deep Space Run best once it has been played', () => {
+    const endless = { bestScore: 4321, bestDistanceM: 3456, furthestZone: 4, runs: 7 };
+    const text = playtestSummary({ levels: {} }, {}, date, endless);
+    expect(text).toContain(
+      'Deep Space Run: best score 4321 · best distance 3456 m · furthest: Jupiter · runs 7',
+    );
+    expect(playtestSummary({ levels: {} }, {}, date, { ...endless, runs: 0 })).not.toContain(
+      'Deep Space Run',
+    );
+  });
 });

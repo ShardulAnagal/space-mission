@@ -1,6 +1,10 @@
 import {
   applyRunResult,
+  EMPTY_ENDLESS_STATS,
   usernameKey,
+  type EndlessRunResponse,
+  type EndlessRunSubmission,
+  type EndlessStats,
   type ProgressResponse,
   type ProgressState,
   type RunOutcome,
@@ -9,17 +13,21 @@ import {
   type RunSubmission,
 } from '@space-mission/shared';
 import { isRetryable, type ApiClient } from '../lib/api';
+import { applyEndlessLocally } from './endlessLocal';
 import { MemoryStorage, type StorageLike } from './LocalStorageProgressRepository';
 import { PendingRunQueue } from './PendingRunQueue';
 import type {
   ProgressRepository,
   ProgressSnapshot,
+  SaveEndlessResponse,
   SaveResultResponse,
 } from './ProgressRepository';
 
 interface CachedProgress {
   levels: ProgressState['levels'];
   wallet: number;
+  /** Missing in caches written before Deep Space Run. */
+  endless?: EndlessStats;
 }
 
 /**
@@ -31,6 +39,8 @@ interface CachedProgress {
 export class ApiProgressRepository implements ProgressRepository {
   private readonly storage: StorageLike;
   private readonly queue: PendingRunQueue;
+  /** Deep Space Runs finished offline, sent with the level runs. */
+  private readonly endlessQueue: PendingRunQueue<EndlessRunSubmission>;
   private readonly cacheKey: string;
   private progress: CachedProgress | undefined;
   private offline = false;
@@ -44,6 +54,10 @@ export class ApiProgressRepository implements ProgressRepository {
     const prefix = `space-mission:account:${usernameKey(username)}`;
     this.cacheKey = `${prefix}:progress`;
     this.queue = new PendingRunQueue(this.storage, `${prefix}:pending`);
+    this.endlessQueue = new PendingRunQueue<EndlessRunSubmission>(
+      this.storage,
+      `${prefix}:pending-endless`,
+    );
   }
 
   async load(): Promise<ProgressSnapshot> {
@@ -93,10 +107,38 @@ export class ApiProgressRepository implements ProgressRepository {
       this.progress = {
         levels: outcome.progress.levels,
         wallet: (this.progress?.wallet ?? 0) + outcome.coinsBanked,
+        endless: this.endless(),
       };
       this.writeCache();
       this.offline = true;
       return { snapshot: this.snapshot(), outcome };
+    }
+  }
+
+  async saveEndlessRun(run: EndlessRunSubmission): Promise<SaveEndlessResponse> {
+    try {
+      const response = await this.api.post<EndlessRunResponse>('/endless/runs', run);
+      this.setProgress(response.progress);
+      this.offline = false;
+      void this.flushQueue().catch(() => undefined);
+      return {
+        snapshot: this.snapshot(),
+        outcome: { ...response.result, stats: response.progress.endless, queued: false },
+      };
+    } catch (error) {
+      if (!isRetryable(error)) throw error;
+      // Offline: check and apply locally (throws for impossible runs), queue for the server.
+      // Coins are banked by the server when the run arrives (it knows today's total).
+      const result = applyEndlessLocally(this.endless(), run);
+      this.endlessQueue.add(run);
+      this.progress = {
+        levels: this.progress?.levels ?? {},
+        wallet: this.progress?.wallet ?? 0,
+        endless: result.stats,
+      };
+      this.writeCache();
+      this.offline = true;
+      return { snapshot: this.snapshot(), outcome: { ...result, coinsBanked: 0, queued: true } };
     }
   }
 
@@ -107,6 +149,7 @@ export class ApiProgressRepository implements ProgressRepository {
   /** Forgets this account's cached progress and queued runs on this device. */
   forgetLocalData(): void {
     this.queue.clear();
+    this.endlessQueue.clear();
     try {
       this.storage.removeItem(this.cacheKey);
     } catch {
@@ -116,11 +159,22 @@ export class ApiProgressRepository implements ProgressRepository {
 
   /** Sends queued runs; the last accepted response becomes the current progress. */
   async flushQueue(): Promise<void> {
-    if (this.queue.size === 0) return;
-    await this.queue.flush(async (submission) => {
-      const response = await this.api.post<RunResponse>('/runs', submission);
-      this.setProgress(response.progress);
-    });
+    if (this.queue.size > 0) {
+      await this.queue.flush(async (submission) => {
+        const response = await this.api.post<RunResponse>('/runs', submission);
+        this.setProgress(response.progress);
+      });
+    }
+    if (this.endlessQueue.size > 0) {
+      await this.endlessQueue.flush(async (submission) => {
+        const response = await this.api.post<EndlessRunResponse>('/endless/runs', submission);
+        this.setProgress(response.progress);
+      });
+    }
+  }
+
+  private endless(): EndlessStats {
+    return this.progress?.endless ?? EMPTY_ENDLESS_STATS;
   }
 
   private current(): ProgressState {
@@ -133,13 +187,18 @@ export class ApiProgressRepository implements ProgressRepository {
       progress: this.current(),
       persistent: true,
       wallet: this.progress?.wallet ?? 0,
-      pendingRuns: this.queue.size,
+      endless: { ...this.endless() },
+      pendingRuns: this.queue.size + this.endlessQueue.size,
       offline: this.offline,
     };
   }
 
   private setProgress(response: ProgressResponse): void {
-    this.progress = { levels: response.levels, wallet: response.wallet };
+    this.progress = {
+      levels: response.levels,
+      wallet: response.wallet,
+      endless: response.endless ?? EMPTY_ENDLESS_STATS,
+    };
     this.writeCache();
   }
 

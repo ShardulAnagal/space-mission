@@ -1452,3 +1452,78 @@ kbd {
   border-radius: 10px;
   color: #d8c8ff;
 }
+
+/* ── Deep Space Run ───────────────────────────────────────────────────────── */
+
+.button--endless {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.button-sub {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.endless-score {
+  margin: 4px 0 6px;
+  font-size: 2.6rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.endless-score-label {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.endless-best {
+  margin: 8px 0 4px;
+  color: #7ef9ff;
+}
+
+.howto-backdrop {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: radial-gradient(ellipse at center, #141a3a 0%, #05060f 75%);
+  animation: fade-in 0.25s ease both;
+  cursor: pointer;
+}
+
+.howto-card {
+  width: min(560px, 100%);
+  padding: 26px 30px;
+  border-radius: 16px;
+  background: rgba(14, 17, 36, 0.97);
+  border: 2px solid #3a7bd5;
+  text-align: center;
+  animation: rise-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.howto-card h2 {
+  margin: 0 0 10px;
+  color: #7ef9ff;
+}
+
+.howto-rules {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin: 0 0 10px;
+}
+
+.howto-detail {
+  color: var(--muted);
+  margin: 0 0 16px;
+}

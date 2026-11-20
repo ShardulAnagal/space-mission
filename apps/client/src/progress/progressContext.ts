@@ -1,7 +1,13 @@
 import { createContext, useContext } from 'react';
-import type { PublicUser, RunOutcome, RunResult, UnlockOptions } from '@space-mission/shared';
+import type {
+  EndlessRunSubmission,
+  PublicUser,
+  RunOutcome,
+  RunResult,
+  UnlockOptions,
+} from '@space-mission/shared';
 import type { LockState } from '../settings/progressionLocks';
-import type { ProgressSnapshot } from './ProgressRepository';
+import type { EndlessOutcome, ProgressSnapshot } from './ProgressRepository';
 
 export interface ProgressContextValue {
   snapshot: ProgressSnapshot;
@@ -14,6 +20,8 @@ export interface ProgressContextValue {
   /** Development builds only: client and server lock settings disagree. */
   locksMismatch: LockState['mismatch'];
   recordRun: (run: RunResult) => Promise<RunOutcome>;
+  /** Saves a finished Deep Space Run (bests, coins; sent to the server when signed in). */
+  recordEndlessRun: (run: EndlessRunSubmission) => Promise<EndlessOutcome>;
   /** Guest saves only. */
   resetProgress: () => Promise<void>;
   /** Signs in, merges any local guest progress into the account, then uses the account. */

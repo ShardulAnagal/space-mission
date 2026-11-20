@@ -42,3 +42,8 @@ export function describeGravity(multiplier: number): string {
   if (multiplier < 2) return 'Heavy: climbing takes real effort.';
   return 'Very heavy: climbing is slow and falls are fast. Stay low.';
 }
+
+/** Whole number with thin-space thousands separators: 12 345. */
+export function grouped(n: number): string {
+  return Math.round(n).toLocaleString('en-GB').replace(/,/g, '\u2009');
+}

@@ -243,6 +243,19 @@ async function runCase({ name, dir, prefix, spa, iframe, hash, strict, maxApiReq
     await app().waitForSelector('[data-testid="planet-sol-venus-demo"]');
     expect((await status('sol-mercury-demo')) === 'completed', 'Mercury saved locally');
     expect((await status('sol-venus-demo')) === 'unlocked', 'Venus unlocked offline');
+    // Deep Space Run stays locked until Earth is completed (locks ON).
+    await go('/');
+    const endlessLocked = await text('[data-testid="endless-locked"]');
+    expect(endlessLocked.includes('Finish Earth to unlock'), `locked text: ${endlessLocked}`);
+    expect(await app().isDisabled('[data-testid="endless"]'), 'Deep Space Run button disabled');
+    await go('/endless');
+    await app().waitForSelector('[data-testid="play"]', { timeout: 8000 });
+    // The title has its own (preview) canvas: check for the title and no run instead.
+    expect(
+      !(await app().$('[data-testid="endless-howto"]')) &&
+        !(await app().$('[data-testid="phaser-container"]:not(.title-backdrop *)')),
+      'a locked /endless goes back to the title',
+    );
 
     // Online screens: one calm message each, nothing else.
     await go('/leaderboards');
@@ -340,12 +353,60 @@ async function runCase({ name, dir, prefix, spa, iframe, hash, strict, maxApiReq
       );
     }
     await shot('kepler90-b');
+
+    // Deep Space Run (Earth is completed in this save): how-to card, a real run until the
+    // first crash, results, "My best" on the title, the route survives a refresh.
+    await go('/');
+    await app().waitForSelector('[data-testid="endless"]:not([disabled])', { timeout: 8000 });
+    await app().click('[data-testid="endless"]');
+    await app().waitForSelector('[data-testid="endless-howto"]', { timeout: 8000 });
+    await app().click('[data-testid="endless-howto"]');
+    await app().waitForSelector('canvas', { timeout: 10000 });
+    await app().click('canvas');
+    expect(
+      await app().evaluate(() => !('__SPACE_MISSION_ENDLESS__' in window)),
+      'no Deep Space Run test hook in this build',
+    );
+    await page.keyboard.press('g'); // dev god mode: nothing in this build
+    await page.waitForTimeout(2300);
+    const runStart = Date.now();
+    // Sweep up and down until something is hit (one life).
+    for (let i = 0; i < 160 && !(await app().$('[data-testid="endless-results"]')); i++) {
+      await page.keyboard.down('ArrowUp');
+      await page.waitForTimeout(500 + (i % 3) * 150);
+      await page.keyboard.up('ArrowUp');
+      await page.waitForTimeout(700);
+    }
+    await app().waitForSelector('[data-testid="endless-results"]', { timeout: 10000 });
+    const furthest = await text('[data-testid="endless-furthest"]');
+    const endlessBest = await text('[data-testid="endless-best"]');
+    expect(endlessBest.startsWith('My best:'), `endless best: ${endlessBest}`);
+    expect(!(await app().$('.results-warning')), 'endless run saved without a warning');
+    await shot('endless-results');
+    console.log(
+      `  Deep Space Run: crashed after ${((Date.now() - runStart) / 1000).toFixed(0)} s, furthest ${furthest.trim()}, "${endlessBest.trim()}"`,
+    );
+    await page.keyboard.press('Escape');
+    await app().waitForSelector('[data-testid="endless-title-best"]', { timeout: 8000 });
+    await go('/endless');
+    await app().evaluate(() => location.reload());
+    await app().waitForSelector('canvas', { timeout: 10000 });
+    expect(!(await app().$('[data-testid="endless-howto"]')), 'the how-to card shows only once');
+    if (iframe) {
+      await go('/');
+      await app().click('[data-testid="copy-results"]');
+      await page.waitForTimeout(400);
+      const copied = (await app().$('[data-testid="results-copied"]'))
+        ? await app().evaluate(() => navigator.clipboard.readText())
+        : await app().inputValue('[data-testid="results-text"]');
+      expect(copied.includes('Deep Space Run: best score'), `copied endless best: ${copied}`);
+    }
     expect(
       apiRequests.length <= maxApiRequests,
       `${apiRequests.length} API requests (max ${maxApiRequests}): ${apiRequests.slice(0, 5).join(', ')}`,
     );
     console.log(
-      `${name}: all screens calm, Mercury played, ${LEVELS.length} levels opened, ${apiRequests.length} API request(s)`,
+      `${name}: all screens calm, Mercury played, ${LEVELS.length} levels opened, Deep Space Run played, ${apiRequests.length} API request(s)`,
     );
   } catch (error) {
     problems.push(`[smoke] ${error instanceof Error ? error.message : String(error)}`);
@@ -376,7 +437,8 @@ if (only !== 'B') {
     iframe: false,
     hash: false,
     strict: false,
-    maxApiRequests: 25 + 3 * (3 + 19) + 2 * LEVELS.length,
+    // Deep Space Run adds 6 page loads (title twice, /endless locked, run, reload, title).
+    maxApiRequests: 25 + 3 * (3 + 19 + 6) + 2 * LEVELS.length,
     onlineUi: true,
   });
 }

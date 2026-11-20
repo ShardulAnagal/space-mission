@@ -64,13 +64,16 @@ export class HazardLayer {
   private readonly chevrons: { graphics: Phaser.GameObjects.Graphics; zone: WindZone }[] = [];
   private readonly fog: Phaser.GameObjects.Image | undefined;
   private readonly wells: WellVisual[] = [];
+  /** Everything this layer added to the scene (Deep Space Run removes layers as it scrolls). */
+  private readonly created: Phaser.GameObjects.GameObject[];
 
   constructor(
-    scene: Phaser.Scene,
+    private readonly scene: Phaser.Scene,
     private readonly hazards: readonly Hazard[],
     dustColour: string,
     windColour: string,
   ) {
+    const before = new Set(scene.children.list);
     const rand = seededRandom(4242);
     const windTint = hexToColour(windColour);
     const dustTint = hexToColour(dustColour);
@@ -180,6 +183,21 @@ export class HazardLayer {
         .setAlpha(0)
         .setDepth(8);
     }
+    this.created = scene.children.list.filter((object) => !before.has(object));
+  }
+
+  /** Removes the layer's visuals (levels keep theirs for the whole run). */
+  destroy(): void {
+    for (const object of this.created) {
+      this.scene.tweens.killTweensOf(object);
+      object.destroy();
+    }
+    this.created.length = 0;
+    this.streaks.length = 0;
+    this.motes.length = 0;
+    this.walls.length = 0;
+    this.chevrons.length = 0;
+    this.wells.length = 0;
   }
 
   /**

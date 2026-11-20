@@ -6,7 +6,6 @@ import {
   getLevel,
   getPlanetById,
   getPlanetPalette,
-  hazardSpan,
   LEVEL_GROUND_Y,
   LEVEL_HEIGHT,
   patrolPosition,
@@ -15,7 +14,6 @@ import {
   wellCentre,
   windAt,
   type AsteroidSpawn,
-  type Hazard,
   type LevelDefinition,
   type Planet,
   type Vec2,
@@ -58,6 +56,8 @@ import { CombatSystem, isCombatLevel, type TutorialEvent } from '../combat/Comba
 import type { HitResult } from '../combat/logic/defense';
 import { COMBAT_TUNING } from '../combat/combatTuning';
 import type { WaveEnemyType } from '@space-mission/shared';
+import { GAS_GIANTS } from '../gasGiants';
+import { hazardWarning } from '../logic/hazardWarning';
 import { BackdropLayers } from './backdrop';
 import { DarknessLayer } from './darknessLayer';
 import { HazardLayer } from './hazardLayer';
@@ -109,56 +109,6 @@ function resolveLevel(levelId: string): LevelDefinition {
 /** Dev-only Andromeda draft (combat) for this id, else undefined (always in production). */
 function draftFor(levelId: string) {
   return import.meta.env.DEV ? getDraftLevel(levelId) : undefined;
-}
-
-/**
- * Planets with no solid surface: their floor is drawn as a glowing cloud deck. All four HR 8799
- * giants, 55 Cancri b, c, f and d and Kepler-90 d–h are gas giants or Neptune-like (NASA), so
- * they get the same look.
- */
-const GAS_GIANTS = new Set([
-  'sol-jupiter',
-  'sol-saturn',
-  'sol-uranus',
-  'sol-neptune',
-  'hr8799-e',
-  'hr8799-d',
-  'hr8799-c',
-  'hr8799-b',
-  '55cnc-b',
-  '55cnc-c',
-  '55cnc-f',
-  '55cnc-d',
-  'kepler90-d',
-  'kepler90-e',
-  'kepler90-f',
-  'kepler90-g',
-  'kepler90-h',
-]);
-
-/** How far ahead (px) the HUD announces a hazard. */
-const WARNING_DISTANCE = 1100;
-
-/** "Wind ahead →" style heads-up for the next hazard within WARNING_DISTANCE, else null. */
-function hazardWarning(hazards: readonly Hazard[] | undefined, x: number): string | null {
-  for (const zone of hazards ?? []) {
-    const start = hazardSpan(zone)[0];
-    const ahead = start - x;
-    if (ahead <= 0 || ahead > WARNING_DISTANCE) continue;
-    if (zone.type === 'well') return 'Gravity well ahead: it pulls you in';
-    if (zone.type === 'dark') return 'Darkness ahead: watch the outlines';
-    if (zone.type === 'dust') return 'Dust storm ahead';
-    if (zone.type === 'geyser') return 'Lava geysers ahead';
-    if (zone.type === 'flare') return 'Flare zone ahead: find shadows';
-    if (Math.abs(zone.force.y) > Math.abs(zone.force.x)) {
-      return zone.force.y > 0 ? 'Downdraft ahead ↓' : 'Updraft ahead ↑';
-    }
-    const arrow = zone.force.x < 0 ? '←' : '→';
-    return zone.gust && zone.gust.minFactor < 0.5
-      ? `Gusty wind ahead ${arrow}`
-      : `Wind ahead ${arrow}`;
-  }
-  return null;
 }
 
 function requirePlanet(id: string): Planet {

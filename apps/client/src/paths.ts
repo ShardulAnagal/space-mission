@@ -10,5 +10,7 @@ export const paths = {
   login: '/login',
   register: '/register',
   leaderboards: '/leaderboards',
+  /** Deep Space Run (endless mode). */
+  endless: '/endless',
   dev: '/dev',
 } as const;

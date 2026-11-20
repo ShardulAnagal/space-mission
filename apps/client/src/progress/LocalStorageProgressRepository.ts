@@ -1,17 +1,22 @@
 import {
   applyRunResult,
   walletFromProgress,
+  type EndlessRunSubmission,
+  type EndlessStats,
   type LevelRecord,
   type RunResult,
 } from '@space-mission/shared';
+import { applyEndlessLocally, bankGuestEndlessCoins } from './endlessLocal';
 import { newGuestId } from './guestId';
 import type {
   ProgressRepository,
   ProgressSnapshot,
+  SaveEndlessResponse,
   SaveResultResponse,
 } from './ProgressRepository';
 import {
   createSave,
+  EMPTY_GUEST_ENDLESS,
   parseSave,
   serializeSave,
   type ParseOptions,
@@ -99,6 +104,23 @@ export class LocalStorageProgressRepository implements ProgressRepository {
     }
   }
 
+  saveEndlessRun(run: EndlessRunSubmission): Promise<SaveEndlessResponse> {
+    try {
+      const current = this.save ?? this.loadSave().save;
+      const before = current.endless ?? EMPTY_GUEST_ENDLESS;
+      const result = applyEndlessLocally(before.stats, run);
+      const now = this.parseOptions.now();
+      const bank = bankGuestEndlessCoins({ ...before, stats: result.stats }, result.coins, now);
+      this.write({ ...current, endless: bank.endless, updatedAt: now.toISOString() });
+      return Promise.resolve({
+        snapshot: this.snapshot(),
+        outcome: { ...result, coinsBanked: bank.banked, queued: false },
+      });
+    } catch (error) {
+      return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+    }
+  }
+
   reset(): Promise<ProgressSnapshot> {
     const guestId = (this.save ?? this.loadSave().save).guestId;
     this.write(createSave(guestId, this.parseOptions.now()));
@@ -106,12 +128,21 @@ export class LocalStorageProgressRepository implements ProgressRepository {
   }
 
   /** The stored guest progress to merge into an account, or null if there is nothing to merge. */
-  guestExport(): { guestId: string; levels: Record<string, LevelRecord> } | null {
+  guestExport(): {
+    guestId: string;
+    levels: Record<string, LevelRecord>;
+    endless?: { stats: EndlessStats; coins: number };
+  } | null {
     const raw = this.read(SAVE_KEY);
     if (raw === null) return null;
     const { save } = parseSave(raw, this.parseOptions);
-    if (Object.keys(save.progress.levels).length === 0) return null;
-    return { guestId: save.guestId, levels: { ...save.progress.levels } };
+    const endless = save.endless && save.endless.stats.runs > 0 ? save.endless : undefined;
+    if (Object.keys(save.progress.levels).length === 0 && !endless) return null;
+    return {
+      guestId: save.guestId,
+      levels: { ...save.progress.levels },
+      ...(endless ? { endless: { stats: { ...endless.stats }, coins: endless.coinsBanked } } : {}),
+    };
   }
 
   /**
@@ -161,7 +192,8 @@ export class LocalStorageProgressRepository implements ProgressRepository {
       guestId: save.guestId,
       progress: save.progress,
       persistent: this.persistent,
-      wallet: walletFromProgress(save.progress),
+      wallet: walletFromProgress(save.progress) + (save.endless?.coinsBanked ?? 0),
+      endless: { ...(save.endless ?? EMPTY_GUEST_ENDLESS).stats },
       pendingRuns: 0,
       offline: false,
     };

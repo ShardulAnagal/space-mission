@@ -33,6 +33,7 @@
     "build:playtest": "node scripts/build-playtest.mjs",
     "smoke:offline": "node scripts/smoke-offline.mjs",
     "smoke:levels": "node scripts/smoke-levels.mjs",
+    "smoke:endless": "node scripts/smoke-endless.mjs",
     "stress": "node scripts/stress.mjs"
   },
   "devDependencies": {

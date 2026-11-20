@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type {
   AuthResponse,
+  EndlessRunSubmission,
   MeResponse,
   MergeResponse,
   PublicUser,
@@ -42,11 +43,14 @@ function rememberedAccount(): string | null {
 }
 
 function mergeNotice(merge: MergeResponse['merge']): string | undefined {
-  if (merge.alreadyMerged || (merge.levelsMerged === 0 && merge.rejected.length === 0)) {
+  if (
+    merge.alreadyMerged ||
+    (merge.levelsMerged === 0 && merge.rejected.length === 0 && !merge.endlessMerged)
+  ) {
     return undefined;
   }
   const parts = [
-    `Your guest progress was added to your account: ${merge.levelsMerged} level${merge.levelsMerged === 1 ? '' : 's'}, ${merge.coinsBanked} coin${merge.coinsBanked === 1 ? '' : 's'}.`,
+    `Your guest progress was added to your account: ${merge.levelsMerged} level${merge.levelsMerged === 1 ? '' : 's'}, ${merge.coinsBanked} coin${merge.coinsBanked === 1 ? '' : 's'}${merge.endlessMerged ? ' and your Deep Space Run best' : ''}.`,
   ];
   if (merge.rejected.length > 0) {
     parts.push(`${merge.rejected.length} result(s) could not be verified and were skipped.`);
@@ -174,6 +178,19 @@ export function ProgressProvider({ children, api: apiProp }: ProgressProviderPro
     [state],
   );
 
+  const recordEndlessRun = useCallback(
+    async (run: EndlessRunSubmission) => {
+      const current = state;
+      if (!current) throw new Error('Progress is not loaded yet');
+      const { snapshot, outcome } = await current.repo.saveEndlessRun(run);
+      setState((previous) =>
+        previous && previous.repo === current.repo ? { ...previous, snapshot } : previous,
+      );
+      return outcome;
+    },
+    [state],
+  );
+
   const resetProgress = useCallback(async () => {
     const current = state;
     if (!current || current.account) return;
@@ -234,6 +251,7 @@ export function ProgressProvider({ children, api: apiProp }: ProgressProviderPro
         reviewMode: !locks.locksEnabled,
         locksMismatch: import.meta.env.DEV ? locks.mismatch : undefined,
         recordRun,
+        recordEndlessRun,
         resetProgress,
         login,
         register,
@@ -248,6 +266,7 @@ export function ProgressProvider({ children, api: apiProp }: ProgressProviderPro
       locks,
       unlockAll,
       recordRun,
+      recordEndlessRun,
       resetProgress,
       login,
       register,

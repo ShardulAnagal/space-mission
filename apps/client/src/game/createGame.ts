@@ -1,5 +1,8 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from './constants';
+import { EndlessHudScene } from './endless/EndlessHudScene';
+import { ENDLESS_REGISTRY, type EndlessLaunch } from './endless/endlessLaunch';
+import { ENDLESS_SCENES, EndlessScene } from './endless/EndlessScene';
 import type { FlightLaunch } from './launch';
 import { REGISTRY_KEYS } from './runState';
 import { SCENES } from './sceneKeys';
@@ -7,12 +10,18 @@ import { FlightScene } from './scenes/FlightScene';
 import { HudScene } from './scenes/HudScene';
 import { StarfieldScene } from './scenes/StarfieldScene';
 
-/** "preview" = decorative starfield behind the menus; "flight" = a playable level. */
-export type GameOptions = { mode: 'preview' } | { mode: 'flight'; launch: FlightLaunch };
+/**
+ * "preview" = decorative starfield behind the menus; "flight" = a playable level;
+ * "endless" = Deep Space Run.
+ */
+export type GameOptions =
+  | { mode: 'preview' }
+  | { mode: 'flight'; launch: FlightLaunch }
+  | { mode: 'endless'; launch: EndlessLaunch };
 
 /** Creates the Phaser game inside the given DOM element. Call `game.destroy(true)` to clean up. */
 export function createGame(parent: HTMLElement, options: GameOptions): Phaser.Game {
-  const flight = options.mode === 'flight';
+  const flight = options.mode !== 'preview';
   const game = new Phaser.Game({
     // AUTO picks WebGL (the Canvas renderer is deprecated in Phaser 4 and only a fallback).
     type: Phaser.AUTO,
@@ -42,10 +51,16 @@ export function createGame(parent: HTMLElement, options: GameOptions): Phaser.Ga
       // Runs before any scene boots, so FlightScene.init() can read the launch from the registry.
       preBoot: (game) => {
         if (options.mode === 'flight') game.registry.set(REGISTRY_KEYS.launch, options.launch);
+        if (options.mode === 'endless') game.registry.set(ENDLESS_REGISTRY.launch, options.launch);
       },
     },
     // Scene order = render order: the HUD draws on top of the flight scene.
-    scene: flight ? [FlightScene, HudScene] : [StarfieldScene],
+    scene:
+      options.mode === 'flight'
+        ? [FlightScene, HudScene]
+        : options.mode === 'endless'
+          ? [EndlessScene, EndlessHudScene]
+          : [StarfieldScene],
   });
   releaseWebGLOnExit(game);
   return game;
@@ -81,6 +96,12 @@ function releaseWebGLOnExit(game: Phaser.Game): void {
     const gl = webgl()?.gl;
     setTimeout(() => loseContext(gl), 0);
   });
+}
+
+/** Starts a new Deep Space Run (a new seed) from the countdown: the results' Run again. */
+export function restartEndless(game: Phaser.Game): void {
+  const scene = game.scene.getScene(ENDLESS_SCENES.play) as Phaser.Scene | null;
+  scene?.scene.restart();
 }
 
 /** Starts the current level again from the countdown (used by the results screen's Retry). */

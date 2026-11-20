@@ -1,10 +1,16 @@
 import { useNavigate } from 'react-router';
-import { allPlayablePlanets, GAME_BRAND, totalStars } from '@space-mission/shared';
+import {
+  allPlayablePlanets,
+  endlessZoneLabel,
+  GAME_BRAND,
+  totalStars,
+} from '@space-mission/shared';
 import { PhaserGame } from '../components/PhaserGame';
 import { PlaytestTools } from '../components/PlaytestTools';
 import { ServerStatus } from '../components/ServerStatus';
 import { StarTotal, SyncBadge, WalletBadge } from '../components/ui';
 import type { GameOptions } from '../game/createGame';
+import { endlessOpen, ENDLESS_LOCKED_TEXT } from '../game/endless/endlessLogic';
 import { useHotkeys } from '../hooks/useHotkeys';
 import { paths } from '../paths';
 import { useProgress } from '../progress/progressContext';
@@ -14,7 +20,8 @@ const PREVIEW: GameOptions = { mode: 'preview' };
 
 export function TitleScreen() {
   const navigate = useNavigate();
-  const { snapshot, account, logout } = useProgress();
+  const { snapshot, account, logout, unlockOptions } = useProgress();
+  const endlessUnlocked = endlessOpen(snapshot.progress, unlockOptions, import.meta.env.DEV);
   const completed = Object.keys(snapshot.progress.levels).length;
   const levelCount = allPlayablePlanets().length;
   const stars = totalStars(snapshot.progress);
@@ -39,6 +46,24 @@ export function TitleScreen() {
             onClick={play}
           >
             ▶ {completed > 0 ? 'Continue' : 'Play'}
+          </button>
+          <button
+            type="button"
+            className="button button--secondary button--endless"
+            data-testid="endless"
+            disabled={!endlessUnlocked}
+            onClick={() => void navigate(paths.endless)}
+          >
+            🚀 Deep Space Run
+            {!endlessUnlocked ? (
+              <span className="button-sub" data-testid="endless-locked">
+                {ENDLESS_LOCKED_TEXT}
+              </span>
+            ) : snapshot.endless.runs > 0 ? (
+              <span className="button-sub" data-testid="endless-title-best">
+                My best: {endlessZoneLabel(snapshot.endless.furthestZone)}
+              </span>
+            ) : null}
           </button>
           <button
             type="button"

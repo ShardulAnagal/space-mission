@@ -23,6 +23,20 @@ const BACKDROP_DIM_BY_PLANET: Readonly<Record<string, number>> = {
 const PLANET_TEXTURE_R = 400;
 const STAR_TEXTURE_R = 96;
 
+/** Options for backdrops that come and go (Deep Space Run zones); levels use the defaults. */
+export interface BackdropOptions {
+  /** Multiplies every parallax scroll factor (long zones scroll the far layers less). */
+  parallaxScale?: number;
+  /** Camera scrollX at which this backdrop's layout starts (as if the level began there). */
+  originScrollX?: number;
+}
+
+/**
+ * Planet and star textures are big. Backdrops that are destroyed during a run release the
+ * textures no live backdrop uses any more (counted per key); levels never destroy theirs.
+ */
+const textureUsers = new Map<string, number>();
+
 interface Particle {
   image: Phaser.GameObjects.Image;
   x: number;
@@ -38,14 +52,43 @@ interface Particle {
  */
 export class BackdropLayers {
   private readonly particles: Particle[] = [];
-  private readonly spec: Backdrop | undefined;
+  private spec: Backdrop | undefined;
+  /** Every object this backdrop created, with its own alpha (for crossfades). */
+  private readonly objects: { object: Phaser.GameObjects.GameObject; alpha: number }[] = [];
+  private readonly textureKeys = new Set<string>();
+  private readonly parallaxScale: number;
+  private readonly originScrollX: number;
 
   constructor(
     private readonly scene: Phaser.Scene,
     planetId: string,
     private readonly levelWidth: number,
     fallbackGlow: number,
+    options: BackdropOptions = {},
   ) {
+    this.parallaxScale = options.parallaxScale ?? 1;
+    this.originScrollX = options.originScrollX ?? 0;
+    const before = new Set(scene.children.list);
+    this.build(planetId, fallbackGlow);
+    // Remember what was added (for crossfades and destroy) and lay it out from the origin.
+    for (const object of scene.children.list) {
+      if (before.has(object)) continue;
+      const alpha = (object as unknown as { alpha?: number }).alpha ?? 1;
+      this.objects.push({ object, alpha });
+      const placed = object as unknown as Partial<Phaser.GameObjects.Components.ScrollFactor> & {
+        x?: number;
+      };
+      const factor = placed.scrollFactorX ?? 0;
+      if (factor > 0 && typeof placed.x === 'number' && placed.setScrollFactor) {
+        const scaled = factor * this.parallaxScale;
+        placed.setScrollFactor(scaled, placed.scrollFactorY ?? 0);
+        placed.x += this.originScrollX * scaled;
+      }
+    }
+  }
+
+  private build(planetId: string, fallbackGlow: number): void {
+    const scene = this.scene;
     this.spec = BACKDROPS[planetId];
     this.createStars(this.spec?.stars ?? 1);
     if (!this.spec) {
@@ -122,8 +165,16 @@ export class BackdropLayers {
 
   private createSun(sun: BodyPlacement, planetId: string, starKey = 'sol'): void {
     const size = Math.ceil(STAR_TEXTURE_R * 6.6);
-    const key = ensureCanvasTexture(this.scene, `star-${starKey}`, size, size, (ctx) =>
-      drawStar(ctx, size / 2, size / 2, STAR_TEXTURE_R, STAR_COLOURS[starKey] ?? STAR_COLOURS.sol),
+    const key = this.useTexture(
+      ensureCanvasTexture(this.scene, `star-${starKey}`, size, size, (ctx) =>
+        drawStar(
+          ctx,
+          size / 2,
+          size / 2,
+          STAR_TEXTURE_R,
+          STAR_COLOURS[starKey] ?? STAR_COLOURS.sol,
+        ),
+      ),
     );
     const image = this.scene.add
       .image(sun.x, sun.y, key)
@@ -148,16 +199,18 @@ export class BackdropLayers {
     if (!art) return;
     const extent = Math.max(1.15, art.rings?.outer ?? 0);
     const size = Math.ceil(PLANET_TEXTURE_R * extent * 2 + 16);
-    const key = ensureCanvasTexture(
-      this.scene,
-      `planet-${artKey}-${horizon ? 'h' : 's'}`,
-      size,
-      size,
-      (ctx) =>
-        drawPlanet(ctx, art, size / 2, size / 2, PLANET_TEXTURE_R, {
-          maxDetailPx: 560,
-          viewTilt: horizon ? 0.75 : 0,
-        }),
+    const key = this.useTexture(
+      ensureCanvasTexture(
+        this.scene,
+        `planet-${artKey}-${horizon ? 'h' : 's'}`,
+        size,
+        size,
+        (ctx) =>
+          drawPlanet(ctx, art, size / 2, size / 2, PLANET_TEXTURE_R, {
+            maxDetailPx: 560,
+            viewTilt: horizon ? 0.75 : 0,
+          }),
+      ),
     );
     this.scene.add
       .image(place.x, place.y, key)
@@ -309,6 +362,48 @@ export class BackdropLayers {
         break;
       }
     }
+  }
+
+  /** Counts this backdrop as a user of a big texture (released on destroy when unused). */
+  private useTexture(key: string): string {
+    if (!this.textureKeys.has(key)) {
+      this.textureKeys.add(key);
+      textureUsers.set(key, (textureUsers.get(key) ?? 0) + 1);
+    }
+    return key;
+  }
+
+  /** Fades the whole backdrop (0–1) relative to each layer's own alpha. */
+  setAlpha(alpha: number): void {
+    for (const { object, alpha: own } of this.objects) {
+      (object as unknown as Phaser.GameObjects.Components.Alpha).setAlpha(own * alpha);
+    }
+  }
+
+  setVisible(visible: boolean): void {
+    for (const { object } of this.objects) {
+      (object as unknown as Phaser.GameObjects.Components.Visible).setVisible(visible);
+    }
+  }
+
+  /** Removes every layer, and the big textures no other live backdrop uses. */
+  destroy(): void {
+    for (const { object } of this.objects) {
+      this.scene.tweens.killTweensOf(object);
+      object.destroy();
+    }
+    this.objects.length = 0;
+    this.particles.length = 0;
+    for (const key of this.textureKeys) {
+      const users = (textureUsers.get(key) ?? 1) - 1;
+      if (users > 0) {
+        textureUsers.set(key, users);
+      } else {
+        textureUsers.delete(key);
+        if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
+      }
+    }
+    this.textureKeys.clear();
   }
 
   /** Moves near-layer particles: their own drift plus parallax with the camera, wrapping around. */

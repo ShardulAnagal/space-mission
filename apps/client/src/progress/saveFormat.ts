@@ -7,7 +7,9 @@
  */
 import {
   calculateScore,
+  EMPTY_ENDLESS_STATS,
   EMPTY_PROGRESS,
+  type EndlessStats,
   getLevel,
   type LevelRecord,
   type ProgressState,
@@ -23,6 +25,34 @@ export interface SaveFile {
   createdAt: string;
   updatedAt: string;
   progress: ProgressState;
+  /**
+   * Deep Space Run (added without a version bump: optional, absent until the first run, and
+   * older saves read as "never played").
+   */
+  endless?: GuestEndless;
+}
+
+/** A guest's Deep Space Run data. */
+export interface GuestEndless {
+  stats: EndlessStats;
+  /** Endless coins banked into this guest's wallet, all time. */
+  coinsBanked: number;
+  /** Local date (YYYY-MM-DD) of `bankedToday`, for the daily coin cap. */
+  day: string;
+  bankedToday: number;
+}
+
+export const EMPTY_GUEST_ENDLESS: GuestEndless = {
+  stats: EMPTY_ENDLESS_STATS,
+  coinsBanked: 0,
+  day: '',
+  bankedToday: 0,
+};
+
+/** YYYY-MM-DD in the player's own time zone. */
+export function localDay(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 /** Upgrades raw save data from version N to N + 1. Keyed by N. */
@@ -112,6 +142,25 @@ function sanitizeRecord(value: unknown): LevelRecord | undefined {
   };
 }
 
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0;
+
+/** A well-formed endless block, or undefined (bad data reads as "never played"). */
+export function sanitizeEndless(value: unknown): GuestEndless | undefined {
+  if (!isRecord(value) || !isRecord(value.stats)) return undefined;
+  const { bestScore, bestDistanceM, furthestZone, runs } = value.stats;
+  if (!isCount(bestScore) || !isCount(bestDistanceM) || !isCount(runs)) return undefined;
+  if (typeof furthestZone !== 'number' || !Number.isInteger(furthestZone) || furthestZone < -1) {
+    return undefined;
+  }
+  return {
+    stats: { bestScore, bestDistanceM, furthestZone, runs },
+    coinsBanked: isCount(value.coinsBanked) ? value.coinsBanked : 0,
+    day: typeof value.day === 'string' ? value.day : '',
+    bankedToday: isCount(value.bankedToday) ? value.bankedToday : 0,
+  };
+}
+
 /** Keeps every well-formed level record and drops the rest. */
 export function sanitizeProgress(value: unknown): ProgressState {
   if (!isRecord(value) || !isRecord(value.levels)) return EMPTY_PROGRESS;
@@ -180,6 +229,8 @@ export function parseSave(raw: string | null, options: ParseOptions): LoadResult
     updatedAt: typeof migrated.updatedAt === 'string' ? migrated.updatedAt : stamp,
     progress: sanitizeProgress(migrated.progress),
   };
+  const endless = sanitizeEndless(migrated.endless);
+  if (endless) save.endless = endless;
   return { save, status: version === currentVersion ? 'loaded' : 'migrated' };
 }
 

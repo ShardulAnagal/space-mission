@@ -1,8 +1,10 @@
 import {
   allPlayablePlanets,
+  endlessZoneLabel,
   GAME_BRAND,
   getLevel,
   totalStars,
+  type EndlessStats,
   type ProgressState,
 } from '@space-mission/shared';
 import { formatRunTime } from '../lib/format';
@@ -19,12 +21,25 @@ function localDate(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-export function playtestSummary(progress: ProgressState, stats: PlayStats, date: Date): string {
+/** The Deep Space Run line (only once it has been played). */
+function endlessLine(endless: EndlessStats | undefined): string[] {
+  if (!endless || endless.runs === 0) return [];
+  return [
+    `Deep Space Run: best score ${endless.bestScore} · best distance ${endless.bestDistanceM} m · furthest: ${endlessZoneLabel(endless.furthestZone)} · runs ${endless.runs}`,
+  ];
+}
+
+export function playtestSummary(
+  progress: ProgressState,
+  stats: PlayStats,
+  date: Date,
+  endless?: EndlessStats,
+): string {
   const planets = allPlayablePlanets();
   const played = planets.filter((p) => progress.levels[p.id] || stats[p.id]);
   const lines = [`${GAME_BRAND.name} playtest results (${localDate(date)})`];
   if (played.length === 0) {
-    lines.push('No levels played yet.');
+    lines.push('No levels played yet.', ...endlessLine(endless));
     return lines.join('\n');
   }
   const reached = played.at(-1);
@@ -53,5 +68,6 @@ export function playtestSummary(progress: ProgressState, stats: PlayStats, date:
     lines.push(`- ${name}: ${result}${best} · attempts ${s.attempts} · crashes ${s.crashes}`);
   }
   lines.push(`Totals: ${attempts} attempts, ${crashes} crashes`);
+  lines.push(...endlessLine(endless));
   return lines.join('\n');
 }
