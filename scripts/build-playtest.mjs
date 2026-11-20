@@ -75,6 +75,7 @@ if (problems.length > 0) {
   process.exit(1);
 }
 run('node', ['scripts/check-size.mjs', gameDir]);
+run('node', ['scripts/check-no-dev.mjs', gameDir]);
 
 // ── Zip (store paths relative to the game folder; index.html at the root) ──
 const name = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).name;

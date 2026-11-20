@@ -715,6 +715,7 @@ export class FlightScene extends Phaser.Scene {
   // ── Per-frame logic ────────────────────────────────────────────────────────
 
   private toggleDebug(): void {
+    if (!import.meta.env.DEV) return; // dev tool: compiled out of production builds
     const next = !this.registry.get(REGISTRY_KEYS.debug);
     this.registry.set(REGISTRY_KEYS.debug, next);
     this.applyDebug(next);
@@ -722,6 +723,7 @@ export class FlightScene extends Phaser.Scene {
 
   /** Dev tool: restart the level under another planet's gravity (undefined = the level's own). */
   selectGravity(planetId: string | undefined): void {
+    if (!import.meta.env.DEV) return; // dev tool: compiled out of production builds
     if (this.runEnded()) return;
     this.registry.set(REGISTRY_KEYS.gravityOverride, planetId);
     this.scene.restart();

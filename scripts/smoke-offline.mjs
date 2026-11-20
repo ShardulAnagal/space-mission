@@ -162,6 +162,14 @@ async function runCase({ name, dir, prefix, spa, iframe, hash, strict, maxApiReq
     const serverText = await text('[data-testid="server-status"]');
     expect(serverText.includes(OFFLINE_TEXT), `title server status: ${serverText}`);
     await shot('title');
+    // Dev tools never reach players: no button, no /dev route, no Andromeda drafts.
+    expect(!(await app().$('[data-testid="dev-tools"]')), 'no Dev tools button on the title');
+    await go('/dev');
+    expect((await text('h1')).includes('Lost in space'), '/dev is not a route in this build');
+    await go('/play/draft-combat-hr8799-e');
+    expect(!(await app().$('canvas')), 'an Andromeda draft URL does not start a level');
+    await go('/');
+    await app().waitForSelector('[data-testid="play"]');
 
     // Title → galaxy → Solar System → Mercury intro → play.
     await app().click('[data-testid="play"]');
@@ -185,6 +193,13 @@ async function runCase({ name, dir, prefix, spa, iframe, hash, strict, maxApiReq
     await app().waitForSelector('canvas', { timeout: 10000 });
     await app().click('canvas'); // focus the game (inside the iframe too)
     // Fly Mercury for real: after the countdown, hold right and tap thrust until the gate.
+    // Debug keys do nothing here: G god mode, K skip to boss, H refill, ` overlay, 1 gravity.
+    for (const key of ['g', 'k', 'h', 'Backquote', 'Digit1', 'Digit0'])
+      await page.keyboard.press(key);
+    expect(
+      await app().evaluate(() => !('__SPACE_MISSION_DEBUG__' in window)),
+      'no debug hook in this build',
+    );
     await page.waitForTimeout(2300);
     await page.keyboard.down('ArrowRight');
     for (let i = 0; i < 40 && !(await app().$('[data-testid="results"]')); i++) {
@@ -293,7 +308,8 @@ if (only !== 'B') {
   }
   // Each page load asks the server a few things once (/config, /auth/me, /health): about two
   // requests per level opened, plus the menus. The cap grows with the level count and still
-  // catches any retry loop (one would add many requests per page).
+  // catches any retry loop (one would add many requests per page). The dev-tools checks load
+  // three more pages (/dev, a draft URL, the title), up to 3 requests each.
   await runCase({
     name: 'A-production-api-down',
     dir,
@@ -302,7 +318,7 @@ if (only !== 'B') {
     iframe: false,
     hash: false,
     strict: false,
-    maxApiRequests: 25 + 2 * LEVELS.length,
+    maxApiRequests: 25 + 3 * 3 + 2 * LEVELS.length,
   });
 }
 if (only !== 'A') {
