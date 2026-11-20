@@ -27,6 +27,7 @@
     "smoke": "node scripts/smoke.mjs",
     "check:credits": "node scripts/check-credits.mjs",
     "report:difficulty": "npm run build -w @space-mission/shared && node scripts/difficulty-report.mjs",
+    "report:endless": "npm run build -w @space-mission/shared && node scripts/endless-report.mjs",
     "check:size": "node scripts/check-size.mjs",
     "check:no-dev": "node scripts/check-no-dev.mjs",
     "build:playtest": "node scripts/build-playtest.mjs",

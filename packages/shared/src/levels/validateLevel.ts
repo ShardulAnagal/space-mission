@@ -101,6 +101,109 @@ export function hazardSpan(zone: Hazard): [number, number] {
 }
 
 /**
+ * The strength, size and timing limits of one hazard zone (HAZARD_LIMITS), independent of where
+ * it sits in a level. Flares also need shelter: static obstacles at most maxShadowGapPx apart.
+ * Shared by level validation and the Deep Space Run course check.
+ */
+export function hazardLimitProblems(zone: Hazard, staticRocks: readonly AsteroidSpawn[]): string[] {
+  const errors: string[] = [];
+  const H = HAZARD_LIMITS;
+  const name = `${zone.type} zone ${zone.id}`;
+  if (zone.type === 'wind' || zone.type === 'dust') {
+    if (zone.gust) {
+      if (!(zone.gust.periodSeconds >= H.minGustPeriodSeconds)) {
+        errors.push(`${name} gust period must be at least ${H.minGustPeriodSeconds}s`);
+      }
+      if (!(zone.gust.minFactor >= -1 && zone.gust.minFactor <= 1)) {
+        errors.push(`${name} gust minFactor must be between -1 and 1`);
+      }
+    }
+    const force = zone.type === 'wind' ? zone.force : zone.push;
+    if (force && (Math.abs(force.x) > H.maxWindX || Math.abs(force.y) > H.maxWindY)) {
+      errors.push(`${name} is stronger than the ship can fight (max ${H.maxWindX}/${H.maxWindY})`);
+    }
+    if (zone.type === 'wind') {
+      const top = zone.top ?? 0;
+      const bottom = zone.bottom ?? LEVEL_GROUND_Y;
+      if (!(top >= 0 && top < bottom && bottom <= LEVEL_GROUND_Y)) {
+        errors.push(`${name} band must satisfy 0 <= top < bottom <= ground`);
+      }
+    } else if (!(zone.density > 0 && zone.density <= H.maxDustDensity)) {
+      errors.push(`${name} density must be in (0, ${H.maxDustDensity}]`);
+    }
+  } else if (zone.type === 'well') {
+    if (!(zone.radius >= H.minWellRadius && zone.radius <= H.maxWellRadius)) {
+      errors.push(`${name} radius must be ${H.minWellRadius}–${H.maxWellRadius}px`);
+    }
+    if (!(zone.strength > 0 && zone.strength <= H.maxWellPull)) {
+      errors.push(`${name} pull must be in (0, ${H.maxWellPull}]`);
+    }
+    const ys = [zone.y, zone.y + (zone.move?.dy ?? 0)];
+    if (
+      Math.min(...ys) - zone.radius < -200 ||
+      Math.max(...ys) + zone.radius > LEVEL_GROUND_Y + 200
+    ) {
+      errors.push(`${name} must mostly lie inside the sky`);
+    }
+    if (zone.move) {
+      if (!(zone.move.periodSeconds >= H.minWellMovePeriodSeconds)) {
+        errors.push(`${name} move period must be at least ${H.minWellMovePeriodSeconds}s`);
+      }
+      if (!(wellMoveSpeed(zone) <= H.maxWellMoveSpeed)) {
+        errors.push(`${name} moves faster than ${H.maxWellMoveSpeed}px/s`);
+      }
+    }
+    if (zone.gust) {
+      if (!(zone.gust.periodSeconds >= H.minGustPeriodSeconds)) {
+        errors.push(`${name} gust period must be at least ${H.minGustPeriodSeconds}s`);
+      }
+      if (!(zone.gust.minFactor >= 0 && zone.gust.minFactor <= 1)) {
+        errors.push(`${name} pulse minFactor must be between 0 and 1 (a well never pushes)`);
+      }
+    }
+  } else if (zone.type === 'dark') {
+    if (!(zone.darkness > 0 && zone.darkness <= H.maxDarkness)) {
+      errors.push(`${name} darkness must be in (0, ${H.maxDarkness}]`);
+    }
+  } else if (zone.type === 'geyser') {
+    if (!(zone.width >= 40 && zone.width <= 160)) errors.push(`${name} width must be 40–160px`);
+    if (!(zone.height >= 120 && zone.height <= 720))
+      errors.push(`${name} height must be 120–720px`);
+    if (!(zone.warnSeconds >= H.minWarningSeconds)) {
+      errors.push(`${name} needs at least ${H.minWarningSeconds}s of warning`);
+    }
+    if (!(zone.eruptSeconds > 0 && zone.eruptSeconds <= 3))
+      errors.push(`${name} eruption must last 0–3s`);
+    if (!(zone.periodSeconds >= zone.warnSeconds + zone.eruptSeconds + 1)) {
+      errors.push(`${name} period must leave at least 1s of calm`);
+    }
+  } else {
+    if (!(zone.warnSeconds >= H.minFlareWarningSeconds)) {
+      errors.push(`${name} needs at least ${H.minFlareWarningSeconds}s of warning`);
+    }
+    if (!(zone.durationSeconds > 0 && zone.durationSeconds <= 2)) {
+      errors.push(`${name} flare must last 0–2s`);
+    }
+    if (!(zone.periodSeconds >= zone.warnSeconds + zone.durationSeconds + 3)) {
+      errors.push(`${name} period must leave at least 3s between flares`);
+    }
+    // Shelter must always be close: shadows (static obstacles) no more than maxShadowGap apart.
+    const shelters = staticRocks
+      .filter((r) => r.x >= zone.fromX && r.x <= zone.toX && r.y + r.radius < LEVEL_GROUND_Y - 60)
+      .map((r) => r.x)
+      .sort((a, b) => a - b);
+    const stops = [zone.fromX, ...shelters, zone.toX];
+    const widest = Math.max(...stops.slice(1).map((x, i) => x - (stops[i] ?? x)));
+    if (widest > H.maxShadowGapPx) {
+      errors.push(
+        `${name} has a stretch of ${Math.round(widest)}px without shelter (max ${H.maxShadowGapPx})`,
+      );
+    }
+  }
+  return errors;
+}
+
+/**
  * Checks a level for authoring mistakes. Returns human-readable problems (empty = valid).
  * Pure, so it runs in unit tests, at load time in development, and on the server.
  */
@@ -244,99 +347,7 @@ export function validateLevel(level: LevelDefinition): string[] {
     }
     if (toX > finish.x) errors.push(`${name} extends past the finish gate`);
 
-    if (zone.type === 'wind' || zone.type === 'dust') {
-      if (zone.gust) {
-        if (!(zone.gust.periodSeconds >= H.minGustPeriodSeconds)) {
-          errors.push(`${name} gust period must be at least ${H.minGustPeriodSeconds}s`);
-        }
-        if (!(zone.gust.minFactor >= -1 && zone.gust.minFactor <= 1)) {
-          errors.push(`${name} gust minFactor must be between -1 and 1`);
-        }
-      }
-      const force = zone.type === 'wind' ? zone.force : zone.push;
-      if (force && (Math.abs(force.x) > H.maxWindX || Math.abs(force.y) > H.maxWindY)) {
-        errors.push(
-          `${name} is stronger than the ship can fight (max ${H.maxWindX}/${H.maxWindY})`,
-        );
-      }
-      if (zone.type === 'wind') {
-        const top = zone.top ?? 0;
-        const bottom = zone.bottom ?? LEVEL_GROUND_Y;
-        if (!(top >= 0 && top < bottom && bottom <= LEVEL_GROUND_Y)) {
-          errors.push(`${name} band must satisfy 0 <= top < bottom <= ground`);
-        }
-      } else if (!(zone.density > 0 && zone.density <= H.maxDustDensity)) {
-        errors.push(`${name} density must be in (0, ${H.maxDustDensity}]`);
-      }
-    } else if (zone.type === 'well') {
-      if (!(zone.radius >= H.minWellRadius && zone.radius <= H.maxWellRadius)) {
-        errors.push(`${name} radius must be ${H.minWellRadius}–${H.maxWellRadius}px`);
-      }
-      if (!(zone.strength > 0 && zone.strength <= H.maxWellPull)) {
-        errors.push(`${name} pull must be in (0, ${H.maxWellPull}]`);
-      }
-      const ys = [zone.y, zone.y + (zone.move?.dy ?? 0)];
-      if (
-        Math.min(...ys) - zone.radius < -200 ||
-        Math.max(...ys) + zone.radius > LEVEL_GROUND_Y + 200
-      ) {
-        errors.push(`${name} must mostly lie inside the sky`);
-      }
-      if (zone.move) {
-        if (!(zone.move.periodSeconds >= H.minWellMovePeriodSeconds)) {
-          errors.push(`${name} move period must be at least ${H.minWellMovePeriodSeconds}s`);
-        }
-        if (!(wellMoveSpeed(zone) <= H.maxWellMoveSpeed)) {
-          errors.push(`${name} moves faster than ${H.maxWellMoveSpeed}px/s`);
-        }
-      }
-      if (zone.gust) {
-        if (!(zone.gust.periodSeconds >= H.minGustPeriodSeconds)) {
-          errors.push(`${name} gust period must be at least ${H.minGustPeriodSeconds}s`);
-        }
-        if (!(zone.gust.minFactor >= 0 && zone.gust.minFactor <= 1)) {
-          errors.push(`${name} pulse minFactor must be between 0 and 1 (a well never pushes)`);
-        }
-      }
-    } else if (zone.type === 'dark') {
-      if (!(zone.darkness > 0 && zone.darkness <= H.maxDarkness)) {
-        errors.push(`${name} darkness must be in (0, ${H.maxDarkness}]`);
-      }
-    } else if (zone.type === 'geyser') {
-      if (!(zone.width >= 40 && zone.width <= 160)) errors.push(`${name} width must be 40–160px`);
-      if (!(zone.height >= 120 && zone.height <= 720))
-        errors.push(`${name} height must be 120–720px`);
-      if (!(zone.warnSeconds >= H.minWarningSeconds)) {
-        errors.push(`${name} needs at least ${H.minWarningSeconds}s of warning`);
-      }
-      if (!(zone.eruptSeconds > 0 && zone.eruptSeconds <= 3))
-        errors.push(`${name} eruption must last 0–3s`);
-      if (!(zone.periodSeconds >= zone.warnSeconds + zone.eruptSeconds + 1)) {
-        errors.push(`${name} period must leave at least 1s of calm`);
-      }
-    } else {
-      if (!(zone.warnSeconds >= H.minFlareWarningSeconds)) {
-        errors.push(`${name} needs at least ${H.minFlareWarningSeconds}s of warning`);
-      }
-      if (!(zone.durationSeconds > 0 && zone.durationSeconds <= 2)) {
-        errors.push(`${name} flare must last 0–2s`);
-      }
-      if (!(zone.periodSeconds >= zone.warnSeconds + zone.durationSeconds + 3)) {
-        errors.push(`${name} period must leave at least 3s between flares`);
-      }
-      // Shelter must always be close: shadows (static obstacles) no more than maxShadowGap apart.
-      const shelters = staticRocks
-        .filter((r) => r.x >= zone.fromX && r.x <= zone.toX && r.y + r.radius < LEVEL_GROUND_Y - 60)
-        .map((r) => r.x)
-        .sort((a, b) => a - b);
-      const stops = [zone.fromX, ...shelters, zone.toX];
-      const widest = Math.max(...stops.slice(1).map((x, i) => x - (stops[i] ?? x)));
-      if (widest > H.maxShadowGapPx) {
-        errors.push(
-          `${name} has a stretch of ${Math.round(widest)}px without shelter (max ${H.maxShadowGapPx})`,
-        );
-      }
-    }
+    errors.push(...hazardLimitProblems(zone, staticRocks));
   }
 
   // ── Enemies, power-ups and the boss ──
