@@ -1176,6 +1176,13 @@ export class FlightScene extends Phaser.Scene {
         onBossStart: () => this.lockArena(),
         onBossDefeated: () => this.openGate(),
         onTutorialEvent: (event) => this.tutorialEvents.add(event),
+        shipPose: () => ({
+          x: this.ship.x,
+          y: this.ship.y,
+          rotation: this.ship.rotation,
+          facing: this.facing,
+          velocity: { x: this.velocity.x + this.drift.x, y: this.velocity.y + this.drift.y },
+        }),
       },
     );
     if (this.godMode) this.combat.setGodMode(true);

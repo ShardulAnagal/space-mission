@@ -29,11 +29,14 @@ import {
   swarmPosition,
 } from './logic/enemyMotion';
 import { rockHp, splitRock } from './logic/rocks';
+import { isAhead, muzzleShot, type ShipPose } from './logic/muzzle';
 import { dueWaves } from './logic/waves';
 import { Weapon } from './logic/weapon';
 
 const T = COMBAT_TUNING;
 const ROCK_PAINTED_RADIUS = OBSTACLE_FRAME / 2 - 3;
+/** The muzzle in the unmirrored, untilted ship sprite's frame (x forward, y down). */
+const NOSE_OFFSET = { x: 34, y: 2 };
 
 /**
  * Whether a level has combat. The Milky Way has none; combat runs only in the Andromeda drafts
@@ -52,6 +55,8 @@ export interface CombatCallbacks {
   onBossStart: () => void;
   onBossDefeated: () => void;
   onTutorialEvent: (event: TutorialEvent) => void;
+  /** The ship's current position, tilt, facing and velocity (shots follow the nose). */
+  shipPose: () => ShipPose;
 }
 
 export interface CombatRock {
@@ -206,7 +211,8 @@ export class CombatSystem {
 
     if (this.defense.update(dt)) audio.play('shieldRecharge');
     if (playing) {
-      const trigger = fireHeld || (gameSettings.get().autoFire && this.hasTargetAhead(cameraRight));
+      const trigger =
+        fireHeld || (gameSettings.get().autoFire && this.hasTargetAhead(cameraLeft, cameraRight));
       const step = this.weapon.update(dt, trigger);
       for (let i = 0; i < step.shots; i++) this.fire();
       if (step.shots > 0) this.callbacks.onTutorialEvent('fire');
@@ -259,19 +265,25 @@ export class CombatSystem {
   // ── Weapon and bullets ─────────────────────────────────────────────────────
 
   private fire(): void {
-    const nose = { x: this.ship.x + 34, y: this.ship.y + 2 };
+    const shot = muzzleShot(this.callbacks.shipPose(), NOSE_OFFSET, T.bulletSpeed);
     const image = this.bulletPool.get(
-      nose.x,
-      nose.y,
+      shot.position.x,
+      shot.position.y,
       ATLAS,
       COMBAT_FRAMES.bolt,
     ) as Phaser.GameObjects.Image | null;
     if (!image) return;
-    image.setActive(true).setVisible(true).setDepth(8).setAlpha(1).setScale(1);
+    image
+      .setActive(true)
+      .setVisible(true)
+      .setDepth(8)
+      .setAlpha(1)
+      .setScale(1)
+      .setRotation(shot.rotation);
     this.bullets.push({
       image,
-      vx: T.bulletSpeed,
-      vy: 0,
+      vx: shot.velocity.x,
+      vy: shot.velocity.y,
       life: T.bulletLifetimeSeconds,
       radius: 6,
     });
@@ -331,12 +343,14 @@ export class CombatSystem {
     list.splice(index, 1);
   }
 
-  private hasTargetAhead(cameraRight: number): boolean {
+  private hasTargetAhead(cameraLeft: number, cameraRight: number): boolean {
+    const pose = this.callbacks.shipPose();
     const ahead = (x: number, y: number) =>
-      x > this.ship.x &&
-      x - this.ship.x < T.autoFireRange &&
+      isAhead(pose, x) &&
+      Math.abs(x - pose.x) < T.autoFireRange &&
+      x > cameraLeft &&
       x < cameraRight &&
-      Math.abs(y - this.ship.y) < 140;
+      Math.abs(y - pose.y) < 140;
     return (
       this.enemies.some((e) => ahead(e.image.x, e.image.y)) ||
       (this.boss !== undefined && ahead(this.boss.hull.x, this.boss.hull.y)) ||
