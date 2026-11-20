@@ -241,6 +241,38 @@ async function runCase({ name, dir, prefix, spa, iframe, hash, strict, maxApiReq
     await app().waitForSelector('[data-testid="reduced-motion"]');
     await shot('settings');
 
+    // Refresh on every route: each one reloads to the same screen (never "Lost in space").
+    const screens = [
+      ['/', '[data-testid="play"]'],
+      ['/galaxy', '[data-testid="system-sol"]'],
+      ['/system/sol', '[data-testid="planet-sol-venus-demo"]'],
+      ['/level/sol-venus-demo', '[data-testid="launch"]'],
+      ['/play/sol-venus-demo', 'canvas'],
+      ['/settings', '[data-testid="reduced-motion"]'],
+      ['/leaderboards', '[data-testid="online-unavailable"]'],
+      ['/login', '[data-testid="online-unavailable"]'],
+      ['/register', '[data-testid="online-unavailable"]'],
+    ];
+    for (const [route, selector] of screens) {
+      await go(route);
+      await app().evaluate(() => location.reload());
+      await app().waitForSelector(selector, { timeout: 10000 });
+      expect(!(await app().$('text=Lost in space')), `refresh on ${route} lost the route`);
+    }
+    // Back button: title → galaxy → system → level → play, then back returns to the level.
+    await go('/');
+    await app().click('[data-testid="play"]');
+    await app().click('[data-testid="system-sol"]');
+    await app().click('[data-testid="planet-sol-venus-demo"]');
+    await app().click('[data-testid="launch"]');
+    await app().waitForSelector('canvas', { timeout: 10000 });
+    // history.back() in the game's frame = the browser's Back button (joint session history;
+    // page.goBack() would wait for a top-level load that an iframe's hash change never makes).
+    await app().evaluate(() => history.back());
+    await app().waitForSelector('[data-testid="launch"]', { timeout: 10000 });
+    await app().evaluate(() => history.back());
+    await app().waitForSelector('[data-testid="planet-sol-venus-demo"]', { timeout: 10000 });
+
     // Run B: "Copy my results" and the feedback link.
     if (iframe) {
       await go('/');
@@ -309,7 +341,8 @@ if (only !== 'B') {
   // Each page load asks the server a few things once (/config, /auth/me, /health): about two
   // requests per level opened, plus the menus. The cap grows with the level count and still
   // catches any retry loop (one would add many requests per page). The dev-tools checks load
-  // three more pages (/dev, a draft URL, the title), up to 3 requests each.
+  // three more pages (/dev, a draft URL, the title), and the refresh checks 19 more, up to 3
+  // requests each.
   await runCase({
     name: 'A-production-api-down',
     dir,
@@ -318,7 +351,7 @@ if (only !== 'B') {
     iframe: false,
     hash: false,
     strict: false,
-    maxApiRequests: 25 + 3 * 3 + 2 * LEVELS.length,
+    maxApiRequests: 25 + 3 * (3 + 19) + 2 * LEVELS.length,
   });
 }
 if (only !== 'A') {
