@@ -163,7 +163,19 @@ if (endless) {
       `   t=${s.t.toFixed(0)}s zone ${s.zone}: objects ${s.flight} + hud ${s.hud}, tweens ${s.tweens}, timers ${s.timers}, bodies ${s.bodies}, rocks ${s.rocks}, coins ${s.coins}, hazard layers ${s.hazardLayers}, textures ${s.textures}; frame avg ${s.frame.avg.toFixed(1)} ms worst ${s.frame.worst.toFixed(0)} ms; heap ${s.heapMb.toFixed(1)} MB`,
     );
   }
-  checkFlat(samples, ['flight', 'hud', 'tweens', 'timers', 'bodies', 'textures'], 'endless');
+  // The course gets denser zone by zone (more rocks, hazard layers), so counts may rise with it;
+  // a leak would keep climbing past these ceilings (several times the densest zone's needs).
+  const CEILINGS = { flight: 700, hud: 30, tweens: 30, timers: 5, bodies: 150, textures: 45 };
+  for (const [key, max] of Object.entries(CEILINGS)) {
+    const worst = Math.max(...samples.map((s) => s[key]));
+    if (worst > max) problems.push(`endless: ${key} reached ${worst} (ceiling ${max})`);
+  }
+  // The run must never restart by itself (zones only go up).
+  samples.forEach((s, i) => {
+    const prev = samples[i - 1];
+    if (prev && s.zone < prev.zone)
+      problems.push(`endless: zone went back ${prev.zone} → ${s.zone}`);
+  });
   if (maxBackdrops > 2) problems.push(`endless: ${maxBackdrops} zone backdrops alive at once`);
   if (last.heapMb - first.heapMb > HEAP_MARGIN_MB)
     problems.push(`endless: heap grew ${(last.heapMb - first.heapMb).toFixed(1)} MB`);
