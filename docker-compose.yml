@@ -5,6 +5,8 @@ services:
     container_name: space-mission-db
     restart: unless-stopped
     environment:
+      # Default credentials are for local development only: never use them for a real database.
+      # Production requires its own DATABASE_URL.
       POSTGRES_USER: ${POSTGRES_USER:-space}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-space}
       POSTGRES_DB: ${POSTGRES_DB:-space_mission}

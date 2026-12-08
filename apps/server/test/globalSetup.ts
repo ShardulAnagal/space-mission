@@ -15,6 +15,8 @@ declare module 'vitest' {
   }
 }
 
+// Local development only (the docker-compose.yml defaults): never use these credentials for a
+// real database. Production requires its own DATABASE_URL.
 const DEFAULT_URL = 'postgresql://space:space@localhost:5433/space_mission';
 
 export default async function setup(project: TestProject) {

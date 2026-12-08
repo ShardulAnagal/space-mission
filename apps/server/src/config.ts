@@ -37,6 +37,8 @@ export interface ServerConfig {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+// Local development only: never use these credentials for a real database. Production requires
+// its own DATABASE_URL (loadConfig throws without one).
 const DEFAULT_DATABASE_URL = 'postgresql://space:space@localhost:5433/space_mission?schema=public';
 
 function int(env: NodeJS.ProcessEnv, key: string, fallback: number, min = 1): number {
