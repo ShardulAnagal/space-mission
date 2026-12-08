@@ -42,6 +42,8 @@ export class EndlessHudScene extends Phaser.Scene {
   private warningText!: Phaser.GameObjects.Text;
   private countdownText!: Phaser.GameObjects.Text;
   private devText: Phaser.GameObjects.Text | undefined;
+  /** Dev builds without `?clean` (screenshots): the dev line and the god mode label. */
+  private devHud = false;
   private pauseOverlay!: Phaser.GameObjects.Container;
   private resumeButton!: Phaser.GameObjects.Text;
   private shownCountdown: number | null = null;
@@ -54,6 +56,7 @@ export class EndlessHudScene extends Phaser.Scene {
   create(): void {
     this.shown.clear();
     this.shownCountdown = null;
+    this.devHud = import.meta.env.DEV && !new URLSearchParams(window.location.search).has('clean');
     this.scoreText = this.add.text(32, 20, '', textStyle(40, '#ffffff'));
     this.coinText = this.add.text(34, 70, '', textStyle(24, '#ffd23f'));
     this.shieldText = this.add
@@ -117,7 +120,7 @@ export class EndlessHudScene extends Phaser.Scene {
       })
       .setOrigin(0.5)
       .setVisible(false);
-    if (import.meta.env.DEV) {
+    if (import.meta.env.DEV && this.devHud) {
       this.devText = this.add.text(32, GAME_HEIGHT - 70, '', textStyle(18, '#ff9b7d', false));
     }
     const overlay = createPauseOverlay(this);
@@ -134,9 +137,11 @@ export class EndlessHudScene extends Phaser.Scene {
     this.setText(this.distanceText, `${grouped(run.distanceM)} m`);
     this.setText(
       this.zoneText,
-      run.zoneName + (import.meta.env.DEV && run.godMode ? '  (god mode)' : ''),
+      run.zoneName + (import.meta.env.DEV && this.devHud && run.godMode ? '  (god mode)' : ''),
     );
-    this.zoneText.setColor(import.meta.env.DEV && run.godMode ? '#ff9b7d' : '#9fb8d9');
+    this.zoneText.setColor(
+      import.meta.env.DEV && this.devHud && run.godMode ? '#ff9b7d' : '#9fb8d9',
+    );
     this.setText(this.multiplierText, `coins ×${run.multiplier.toFixed(2).replace(/\.?0+$/, '')}`);
     this.hintText.setVisible(run.status === 'countdown');
 
