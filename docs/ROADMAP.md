@@ -158,7 +158,7 @@ Each phase ends with: typecheck, lint, tests green; docs updated; a local git co
 - [ ] Switch the simulation to a **fixed timestep** (groundwork for input replay; see ARCHITECTURE "Determinism")
 - [ ] Foundations of a **seeded level generator** and a **level modifiers** system
 - [ ] Particles and juice (respecting reduced motion), performance pass
-- [ ] Playtest/tester build without dev keys: done (`npm run build:playtest`)
+- [x] Playtest/tester build without dev keys (`npm run build:playtest`)
 
 ### Layer 1: engagement
 

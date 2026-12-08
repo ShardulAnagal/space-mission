@@ -165,7 +165,12 @@ if (endless) {
   }
   // The course gets denser zone by zone (more rocks, hazard layers), so counts may rise with it;
   // a leak would keep climbing past these ceilings (several times the densest zone's needs).
-  const CEILINGS = { flight: 700, hud: 30, tweens: 30, timers: 5, bodies: 150, textures: 45 };
+  // Textures are different: small fixed-key textures are cached for the whole run by design (one
+  // sky gradient per backdrop, one dust fog per zone colour, hazard art), Text objects own one
+  // each, and only the big planet textures are reference-counted. That cache fills up over the
+  // first laps as random courses meet each zone's hazards (measured: 49 after lap 1, 58 peak over
+  // 4 laps) and is bounded by the zone list. A per-segment leak would add dozens a lap.
+  const CEILINGS = { flight: 700, hud: 30, tweens: 30, timers: 5, bodies: 150, textures: 80 };
   for (const [key, max] of Object.entries(CEILINGS)) {
     const worst = Math.max(...samples.map((s) => s[key]));
     if (worst > max) problems.push(`endless: ${key} reached ${worst} (ceiling ${max})`);
