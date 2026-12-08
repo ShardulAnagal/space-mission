@@ -2,6 +2,7 @@
   "name": "@space-mission/server",
   "version": "0.0.0",
   "private": true,
+  "license": "UNLICENSED",
   "description": "Space Mission API server (Fastify + Prisma + PostgreSQL).",
   "type": "module",
   "main": "dist/index.js",

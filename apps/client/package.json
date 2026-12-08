@@ -2,6 +2,7 @@
   "name": "@space-mission/client",
   "version": "0.0.0",
   "private": true,
+  "license": "UNLICENSED",
   "description": "Space Mission web client (Vite + React + Phaser 4).",
   "type": "module",
   "scripts": {

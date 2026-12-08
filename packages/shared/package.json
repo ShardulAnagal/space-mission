@@ -2,6 +2,7 @@
   "name": "@space-mission/shared",
   "version": "0.0.0",
   "private": true,
+  "license": "UNLICENSED",
   "description": "Shared types and game content data for Space Mission.",
   "type": "module",
   "sideEffects": false,

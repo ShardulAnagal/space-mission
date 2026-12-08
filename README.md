@@ -192,3 +192,7 @@ docs/            Design documents
 ## Assets
 
 This project uses no copyrighted assets. Future art and audio will be original, CC0/free-licensed, or public-domain (e.g. NASA imagery), with sources and licences credited.
+
+## Licence
+
+All rights reserved, see [LICENSE](LICENSE). Third-party libraries and assets keep their own licences ([CREDITS.md](CREDITS.md)).

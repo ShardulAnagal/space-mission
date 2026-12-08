@@ -1,6 +1,7 @@
 {
   "name": "space-mission",
   "private": true,
+  "license": "UNLICENSED",
   "version": "0.0.0",
   "description": "Space Mission: a full-stack 2D space progression game.",
   "type": "module",

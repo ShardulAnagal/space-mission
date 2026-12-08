@@ -8,6 +8,9 @@ Allowed sources (see docs/ARCHITECTURE.md, "Asset pipeline"): CC0 packs (e.g. Ke
 OpenGameArt items marked CC0), public-domain NASA imagery (credited to NASA, never the NASA
 insignia), and art or sound generated in code.
 
+The project itself is all rights reserved (see [LICENSE](LICENSE)). Everything listed here as
+third-party keeps its own licence.
+
 ## Asset files
 
 Files shipped from `apps/client/public/assets/`. One row per file; the path must match exactly.
@@ -20,8 +23,8 @@ are downloaded or shipped.
 
 ## Generated in code
 
-Created for this project by its authors, under the project's own licence. No third-party
-material is used.
+Created for this project by Shardul Anagal and covered by the project licence (all rights
+reserved, see [LICENSE](LICENSE)). No third-party material is used.
 
 | What                                                                                                                                                                                                                                                                                                                                       | Code                                                                                        | Notes                                                                                                                                                        |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
